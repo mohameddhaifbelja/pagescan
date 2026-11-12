@@ -144,9 +144,12 @@ class _CropScreenState extends State<CropScreen> {
                           : Text(
                               'Corners overlap. Drag them apart to confirm.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
                             ),
                     ),
                     FilledButton(

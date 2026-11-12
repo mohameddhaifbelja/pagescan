@@ -144,6 +144,21 @@ void main() {
     );
   });
 
+  testWidgets('the overlap message never resizes the photo', (tester) async {
+    tester.view.physicalSize = const Size(720, 1136);
+    tester.view.devicePixelRatio = 2;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpCrop(tester);
+    final before = imageRect(tester);
+
+    await drag(tester, 0, Offset(before.width * 0.85, before.height * 0.85));
+
+    expect(find.textContaining('Corners overlap'), findsOneWidget);
+    expect(imageRect(tester), before);
+  });
+
   testWidgets('handles stay inside the image', (tester) async {
     final h = await pumpCrop(tester);
     final rect = imageRect(tester);
