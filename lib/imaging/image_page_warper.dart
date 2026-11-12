@@ -1,0 +1,106 @@
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
+
+import 'package:image/image.dart' as img;
+
+import '../core/model/corners.dart';
+import '../core/model/page_size.dart';
+import '../core/model/scan_filter.dart';
+import '../core/page_warper.dart';
+import 'homography.dart';
+import 'raster.dart';
+
+enum WarpFailure {
+  sourceMissing,
+  sourceUndecodable,
+  nonConvexQuad,
+  invalidOutputSize,
+}
+
+/// Why [ImagePageWarper.warp] refused or failed.
+final class WarpException implements Exception {
+  const WarpException(this.reason, this.message);
+
+  final WarpFailure reason;
+  final String message;
+
+  @override
+  String toString() => 'WarpException(${reason.name}): $message';
+}
+
+/// Pure-Dart [PageWarper]: decode, homography warp, filter and JPEG encode on a worker isolate.
+final class ImagePageWarper implements PageWarper {
+  const ImagePageWarper({this.jpegQuality = 95});
+
+  final int jpegQuality;
+
+  @override
+  Future<void> warp({
+    required String sourcePath,
+    required Corners corners,
+    required PixelSize output,
+    required ScanFilter filter,
+    required String outputPath,
+  }) async {
+    if (output.width <= 0 || output.height <= 0) {
+      throw WarpException(WarpFailure.invalidOutputSize, '$output');
+    }
+    if (!corners.isConvex) {
+      throw WarpException(WarpFailure.nonConvexQuad, '$corners');
+    }
+    final quality = jpegQuality;
+    final jpeg = await Isolate.run(
+      () => _render(sourcePath, corners, output, filter, quality),
+    );
+    await File(outputPath).writeAsBytes(jpeg, flush: true);
+  }
+}
+
+Uint8List _render(
+  String sourcePath,
+  Corners corners,
+  PixelSize output,
+  ScanFilter filter,
+  int quality,
+) {
+  final src = _decodeUpright(sourcePath);
+  final w = output.width.toDouble();
+  final h = output.height.toDouble();
+  final toSource = Homography.between(
+    [(0, 0), (w, 0), (w, h), (0, h)],
+    [for (final p in corners.asList) (p.x * src.width, p.y * src.height)],
+  );
+  final warped = warpPerspective(src, toSource, output.width, output.height);
+  final page = switch (filter) {
+    ScanFilter.color => warped,
+    ScanFilter.grayscale => toGrayscale(warped),
+    ScanFilter.blackWhite => binarize(toGrayscale(warped)),
+  };
+  final image = img.Image.fromBytes(
+    width: page.width,
+    height: page.height,
+    bytes: page.bytes.buffer,
+    numChannels: page.channels,
+  );
+  // The JPEG encoder reads one-channel pixels as red only, so widen gray to RGB.
+  return img.encodeJpg(image.convert(numChannels: 3), quality: quality);
+}
+
+Raster _decodeUpright(String path) {
+  final file = File(path);
+  if (!file.existsSync()) {
+    throw WarpException(WarpFailure.sourceMissing, path);
+  }
+  final decoded = img.decodeImage(file.readAsBytesSync());
+  if (decoded == null) {
+    throw WarpException(WarpFailure.sourceUndecodable, path);
+  }
+  final upright = img.bakeOrientation(decoded);
+  return Raster(
+    upright.width,
+    upright.height,
+    3,
+    upright.getBytes(order: img.ChannelOrder.rgb),
+  );
+}
