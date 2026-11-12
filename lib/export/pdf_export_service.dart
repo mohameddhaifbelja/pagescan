@@ -1,0 +1,70 @@
+import 'dart:io';
+
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../core/pdf_exporter.dart';
+import '../session/scan_session.dart';
+import 'jpeg_pdf_exporter.dart';
+import 'pdf_export_exception.dart';
+
+/// Writes the session's pages to a PDF in the app documents directory and shares it.
+class PdfExportService {
+  PdfExportService({
+    required this.exporter,
+    required this.documentsDirectory,
+    required this.share,
+  });
+
+  /// Wired to the real exporter, path_provider and the Android share sheet.
+  factory PdfExportService.platform() => PdfExportService(
+    exporter: const JpegPdfExporter(),
+    documentsDirectory: getApplicationDocumentsDirectory,
+    share: _shareSheet,
+  );
+
+  final PdfExporter exporter;
+  final Future<Directory> Function() documentsDirectory;
+  final Future<void> Function(String pdfPath) share;
+
+  /// Returns the written PDF's path.
+  Future<String> exportAndShare(
+    ScanSession session, {
+    required int jpegQuality,
+    required String fileName,
+  }) async {
+    final pages = session.pages;
+    final paths = [
+      for (final (i, page) in pages.indexed)
+        page.renderedPath ?? (throw PageNotRenderedException(i + 1)),
+    ];
+    final name = sanitizeFileName(fileName);
+    final dir = await documentsDirectory();
+    final outputPath = '${dir.path}/$name.pdf';
+    await exporter.export(
+      pageImagePaths: paths,
+      pageSize: session.pageSize,
+      jpegQuality: jpegQuality,
+      outputPath: outputPath,
+    );
+    await share(outputPath);
+    return outputPath;
+  }
+}
+
+/// A file-system-safe base name without the .pdf extension.
+String sanitizeFileName(String raw) {
+  var name = raw
+      .replaceAll(RegExp(r'[^A-Za-z0-9 ._-]+'), '_')
+      .replaceFirst(RegExp(r'\.pdf\s*$', caseSensitive: false), '')
+      .replaceAll(RegExp(r'^[ ._]+|[ ._]+$'), '');
+  if (name.length > 100) name = name.substring(0, 100).trimRight();
+  if (name.isEmpty) throw InvalidFileNameException(raw);
+  return name;
+}
+
+Future<void> _shareSheet(String pdfPath) async {
+  await SharePlus.instance.share(
+    ShareParams(files: [XFile(pdfPath, mimeType: 'application/pdf')]),
+  );
+}

@@ -30,3 +30,8 @@ class PageImageUndecodableException extends PdfExportException {
   PageImageUndecodableException(String path)
     : super('Page image is not a readable JPEG: $path');
 }
+
+class InvalidFileNameException extends PdfExportException {
+  InvalidFileNameException(String name)
+    : super('"$name" is not a usable file name.');
+}
