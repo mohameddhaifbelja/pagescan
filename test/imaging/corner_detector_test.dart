@@ -115,6 +115,10 @@ void main() {
     await _expectCorners(image, _skewed);
   });
 
+  test('finds a plain page in a 1500x2000 photo', () async {
+    await _expectCorners(_scene(_skewed, width: 1500, height: 2000), _skewed);
+  });
+
   test('finds the page on a noisy textured background', () async {
     final random = math.Random(7);
     final image = _scene(_skewed);
