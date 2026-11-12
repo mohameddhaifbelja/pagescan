@@ -186,6 +186,18 @@ void main() {
     expect(h.cameras.single.isOpen, isFalse);
   });
 
+  testWidgets('the camera close button returns to the pages', (tester) async {
+    await pumpView(tester);
+    await tester.tap(find.text('Scan'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Close camera'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No pages yet'), findsOneWidget);
+    expect(h.cameras.single.isOpen, isFalse);
+  });
+
   testWidgets('export passes the rendered pages to the exporter', (
     tester,
   ) async {

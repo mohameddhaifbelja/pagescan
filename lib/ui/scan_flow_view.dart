@@ -91,6 +91,7 @@ class _ScanFlowViewState extends State<ScanFlowView> {
       key: ObjectKey(camera),
       camera: camera,
       onCaptured: _flow.captured,
+      onClose: _flow.cancel,
     ),
     DetectingStage() => const Scaffold(backgroundColor: Colors.black),
     CropStage(:final photoPath, :final corners) => CropScreen(

@@ -44,7 +44,11 @@ Future<List<String>> pumpCapture(WidgetTester tester, FakeCamera camera) async {
   final captured = <String>[];
   await tester.pumpWidget(
     MaterialApp(
-      home: CaptureScreen(camera: camera, onCaptured: captured.add),
+      home: CaptureScreen(
+        camera: camera,
+        onCaptured: captured.add,
+        onClose: () {},
+      ),
     ),
   );
   await tester.pump();

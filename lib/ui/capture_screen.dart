@@ -8,10 +8,14 @@ class CaptureScreen extends StatefulWidget {
     super.key,
     required this.camera,
     required this.onCaptured,
+    required this.onClose,
   });
 
   final CaptureCamera camera;
   final ValueChanged<String> onCaptured;
+
+  /// Leaves the camera, as the back button does.
+  final VoidCallback onClose;
 
   @override
   State<CaptureScreen> createState() => _CaptureScreenState();
@@ -102,27 +106,37 @@ class _CaptureScreenState extends State<CaptureScreen>
     final failure = _failure;
     return Scaffold(
       backgroundColor: Colors.black,
-      body: failure != null
-          ? _FailureView(failure: failure, onRetry: _retry)
-          : !_ready
-          ? const Center(child: CircularProgressIndicator())
-          : Stack(
-              children: [
-                Center(child: widget.camera.buildPreview()),
-                Align(
-                  alignment: Alignment.bottomCenter,
-                  child: SafeArea(
-                    minimum: const EdgeInsets.only(bottom: 24),
-                    child: IconButton.filled(
-                      tooltip: 'Take picture',
-                      iconSize: 48,
-                      onPressed: _busy ? null : _shoot,
-                      icon: const Icon(Icons.camera_alt),
-                    ),
-                  ),
+      body: Stack(
+        children: [
+          if (failure != null)
+            _FailureView(failure: failure, onRetry: _retry)
+          else if (!_ready)
+            const Center(child: CircularProgressIndicator())
+          else ...[
+            Center(child: widget.camera.buildPreview()),
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: SafeArea(
+                minimum: const EdgeInsets.only(bottom: 24),
+                child: IconButton.filled(
+                  tooltip: 'Take picture',
+                  iconSize: 48,
+                  onPressed: _busy ? null : _shoot,
+                  icon: const Icon(Icons.camera_alt),
                 ),
-              ],
+              ),
             ),
+          ],
+          SafeArea(
+            child: IconButton(
+              tooltip: 'Close camera',
+              color: Colors.white,
+              onPressed: widget.onClose,
+              icon: const Icon(Icons.close),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
