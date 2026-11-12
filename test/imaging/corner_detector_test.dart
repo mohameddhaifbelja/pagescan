@@ -1,0 +1,248 @@
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:pagescan/core/model/corners.dart';
+import 'package:pagescan/core/model/norm_point.dart';
+import 'package:pagescan/imaging/corner_detector_impl.dart';
+
+const _w = 600;
+const _h = 800;
+const _tolerance = 0.01;
+
+late Directory _dir;
+var _fileCount = 0;
+
+/// Paints a page polygon (normalized corners) over a background and returns the image.
+img.Image _scene(
+  List<NormPoint> page, {
+  int background = 40,
+  int pageGrey = 245,
+  int width = _w,
+  int height = _h,
+}) {
+  final image = img.Image(width: width, height: height);
+  img.fill(image, color: img.ColorRgb8(background, background, background));
+  if (page.isEmpty) return image;
+  return img.fillPolygon(
+    image,
+    vertices: [for (final p in page) img.Point(p.x * width, p.y * height)],
+    color: img.ColorRgb8(pageGrey, pageGrey, pageGrey),
+  );
+}
+
+String _save(img.Image image) {
+  final file = File('${_dir.path}/scene${_fileCount++}.jpg')
+    ..writeAsBytesSync(img.encodeJpg(image, quality: 92));
+  return file.path;
+}
+
+double _maxCornerError(Corners actual, List<NormPoint> truth) {
+  final expected = Corners.fromUnordered(truth).asList;
+  var worst = 0.0;
+  for (var i = 0; i < 4; i++) {
+    final a = actual.asList[i];
+    final e = expected[i];
+    worst = math.max(
+      worst,
+      math.sqrt(math.pow(a.x - e.x, 2) + math.pow(a.y - e.y, 2)),
+    );
+  }
+  return worst;
+}
+
+Future<void> _expectCorners(img.Image image, List<NormPoint> truth) async {
+  final corners = await const ImageCornerDetector().detect(_save(image));
+  expect(corners, isNotNull, reason: 'a page should be found');
+  expect(_maxCornerError(corners!, truth), lessThan(_tolerance));
+}
+
+Future<Corners?> _detect(img.Image image) =>
+    const ImageCornerDetector().detect(_save(image));
+
+const _axisAligned = [
+  NormPoint(0.2, 0.15),
+  NormPoint(0.8, 0.15),
+  NormPoint(0.8, 0.85),
+  NormPoint(0.2, 0.85),
+];
+
+const _skewed = [
+  NormPoint(0.25, 0.12),
+  NormPoint(0.82, 0.2),
+  NormPoint(0.74, 0.9),
+  NormPoint(0.14, 0.8),
+];
+
+void main() {
+  setUpAll(() => _dir = Directory.systemTemp.createTempSync('corner_detector'));
+  tearDownAll(() => _dir.deleteSync(recursive: true));
+
+  test('finds an axis-aligned white page on a dark background', () async {
+    await _expectCorners(_scene(_axisAligned), _axisAligned);
+  });
+
+  test('finds a rotated page under perspective skew', () async {
+    await _expectCorners(_scene(_skewed), _skewed);
+  });
+
+  test('ignores text-like dark marks inside the page', () async {
+    final image = _scene(_skewed);
+    for (var row = 0; row < 14; row++) {
+      final y = (0.25 + row * 0.04) * _h;
+      img.fillRect(
+        image,
+        x1: (0.3 * _w).round(),
+        y1: y.round(),
+        x2: (0.65 * _w).round(),
+        y2: (y + 8).round(),
+        color: img.ColorRgb8(20, 20, 20),
+      );
+    }
+    await _expectCorners(image, _skewed);
+  });
+
+  test('finds a page holding a large dark picture', () async {
+    final image = img.fillRect(
+      _scene(_skewed),
+      x1: (0.3 * _w).round(),
+      y1: (0.3 * _h).round(),
+      x2: (0.65 * _w).round(),
+      y2: (0.65 * _h).round(),
+      color: img.ColorRgb8(15, 15, 15),
+    );
+    await _expectCorners(image, _skewed);
+  });
+
+  test('finds the page on a noisy textured background', () async {
+    final random = math.Random(7);
+    final image = _scene(_skewed);
+    for (final p in image) {
+      final onPage = p.r > 200;
+      final stripe = (p.x ~/ 12).isEven ? 30 : 0;
+      final base = onPage ? 230 : 40 + stripe;
+      final v = (base + random.nextInt(40) - 20).clamp(0, 255);
+      p.setRgb(v, v, v);
+    }
+    await _expectCorners(image, _skewed);
+  });
+
+  test('returns the visible part of a page cut off by the frame', () async {
+    const visible = [
+      NormPoint(0.3, 0.2),
+      NormPoint(1, 0.2),
+      NormPoint(1, 0.85),
+      NormPoint(0.35, 0.85),
+    ];
+    const page = [
+      NormPoint(0.3, 0.2),
+      NormPoint(1.3, 0.2),
+      NormPoint(1.3, 0.85),
+      NormPoint(0.35, 0.85),
+    ];
+    await _expectCorners(_scene(page), visible);
+  });
+
+  test('returns null for a blank image', () async {
+    expect(await _detect(_scene(const [], background: 128)), isNull);
+  });
+
+  test('returns null for pure noise', () async {
+    final random = math.Random(3);
+    final image = img.Image(width: _w, height: _h);
+    for (final p in image) {
+      final v = random.nextInt(256);
+      p.setRgb(v, v, v);
+    }
+    expect(await _detect(image), isNull);
+  });
+
+  test('returns null for coarse blotchy noise with strong contrast', () async {
+    final random = math.Random(5);
+    final image = img.Image(width: _w, height: _h);
+    for (var y = 0; y < _h; y += 50) {
+      for (var x = 0; x < _w; x += 50) {
+        final v = random.nextBool() ? 230 : 30;
+        img.fillRect(
+          image,
+          x1: x,
+          y1: y,
+          x2: x + 49,
+          y2: y + 49,
+          color: img.ColorRgb8(v, v, v),
+        );
+      }
+    }
+    expect(await _detect(image), isNull);
+  });
+
+  test('returns null for an L-shaped region a quad cannot describe', () async {
+    const lShape = [
+      NormPoint(0.1, 0.1),
+      NormPoint(0.5, 0.1),
+      NormPoint(0.5, 0.5),
+      NormPoint(0.9, 0.5),
+      NormPoint(0.9, 0.9),
+      NormPoint(0.1, 0.9),
+    ];
+    expect(await _detect(_scene(lShape)), isNull);
+  });
+
+  test('returns null when page and background barely differ', () async {
+    expect(
+      await _detect(_scene(_skewed, background: 250, pageGrey: 238)),
+      isNull,
+    );
+  });
+
+  test('returns null when the page covers too little of the frame', () async {
+    const small = [
+      NormPoint(0.35, 0.35),
+      NormPoint(0.65, 0.35),
+      NormPoint(0.65, 0.65),
+      NormPoint(0.35, 0.65),
+    ];
+    expect(await _detect(_scene(small)), isNull);
+  });
+
+  test('returns null for a triangle, which is not page-shaped', () async {
+    const triangle = [
+      NormPoint(0.1, 0.9),
+      NormPoint(0.5, 0.05),
+      NormPoint(0.9, 0.9),
+    ];
+    expect(await _detect(_scene(triangle)), isNull);
+  });
+
+  test('reports corners in the upright image of an EXIF-rotated JPEG', () async {
+    final upright = _scene(_skewed);
+    // Orientation 6 means the viewer rotates the stored pixels 90 degrees clockwise.
+    final stored = img.copyRotate(upright, angle: -90)
+      ..exif.imageIfd.orientation = 6;
+    await _expectCorners(stored, _skewed);
+  });
+
+  test('finds a light grey page on a white background', () async {
+    await _expectCorners(
+      _scene(_skewed, background: 250, pageGrey: 205),
+      _skewed,
+    );
+  });
+
+  test('throws CornerImageException for a missing file', () {
+    expect(
+      const ImageCornerDetector().detect('${_dir.path}/missing.jpg'),
+      throwsA(isA<CornerImageException>()),
+    );
+  });
+
+  test('throws CornerImageException for an undecodable file', () {
+    final file = File('${_dir.path}/garbage.jpg')
+      ..writeAsStringSync('not an image');
+    expect(
+      const ImageCornerDetector().detect(file.path),
+      throwsA(isA<CornerImageException>()),
+    );
+  });
+}
