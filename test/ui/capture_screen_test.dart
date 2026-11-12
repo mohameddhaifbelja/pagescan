@@ -1,20 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/ui/capture_camera.dart';
 import 'package:pagescan/ui/capture_screen.dart';
 
 class FakeCamera implements CaptureCamera {
-  FakeCamera({this.failure});
+  FakeCamera({this.failure, this.gate});
 
   CameraFailure? failure;
+  Completer<void>? gate;
   int opens = 0;
   int closes = 0;
+  bool isOpen = false;
 
   @override
   Future<void> open() async {
     opens++;
+    await gate?.future;
     final f = failure;
     if (f != null) throw CameraError(f);
+    isOpen = true;
   }
 
   @override
@@ -28,7 +34,10 @@ class FakeCamera implements CaptureCamera {
   Future<String> takePicture() async => '/tmp/shot.jpg';
 
   @override
-  Future<void> close() async => closes++;
+  Future<void> close() async {
+    closes++;
+    isOpen = false;
+  }
 }
 
 Future<List<String>> pumpCapture(WidgetTester tester, FakeCamera camera) async {
@@ -101,5 +110,52 @@ void main() {
     await tester.pumpWidget(const SizedBox());
 
     expect(camera.closes, 1);
+  });
+
+  testWidgets('pause and resume while opening opens the camera once', (
+    tester,
+  ) async {
+    final camera = FakeCamera(gate: Completer());
+    await pumpCapture(tester, camera);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    camera.gate!.complete();
+    await tester.pump();
+
+    expect(camera.opens, 1);
+    expect(camera.isOpen, isTrue);
+    expect(find.byKey(const Key('fake-preview')), findsOneWidget);
+  });
+
+  testWidgets('an open that finishes while paused closes, resume reopens', (
+    tester,
+  ) async {
+    final camera = FakeCamera(gate: Completer());
+    await pumpCapture(tester, camera);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    camera.gate!.complete();
+    await tester.pump();
+    expect(camera.isOpen, isFalse);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(camera.opens, 2);
+    expect(camera.isOpen, isTrue);
+    expect(find.byKey(const Key('fake-preview')), findsOneWidget);
+  });
+
+  testWidgets('an open that finishes after the screen went away closes', (
+    tester,
+  ) async {
+    final camera = FakeCamera(gate: Completer());
+    await pumpCapture(tester, camera);
+
+    await tester.pumpWidget(const SizedBox());
+    camera.gate!.complete();
+    await tester.pump();
+
+    expect(camera.isOpen, isFalse);
   });
 }

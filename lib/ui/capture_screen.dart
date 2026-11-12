@@ -58,16 +58,20 @@ class _CaptureScreenState extends State<CaptureScreen>
   }
 
   Future<void> _open() async {
+    final camera = widget.camera;
     try {
-      await widget.camera.open();
+      await camera.open();
     } on CameraError catch (e) {
       if (mounted) setState(() => _failure = e.failure);
       return;
     }
-    if (!mounted) return;
+    if (!mounted) {
+      await camera.close();
+      return;
+    }
     if (!_foreground) {
       _closedForPause = true;
-      await widget.camera.close();
+      await camera.close();
       return;
     }
     setState(() => _ready = true);
