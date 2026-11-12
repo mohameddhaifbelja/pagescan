@@ -138,7 +138,17 @@ class _CropScreenState extends State<CropScreen> {
                       onPressed: widget.onRetake,
                       child: const Text('Retake'),
                     ),
-                    const Spacer(),
+                    Expanded(
+                      child: convex
+                          ? const SizedBox.shrink()
+                          : Text(
+                              'Corners overlap. Drag them apart to confirm.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                    ),
                     FilledButton(
                       onPressed: convex && photo != null ? _confirm : null,
                       child: const Text('Confirm'),

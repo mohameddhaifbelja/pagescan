@@ -128,13 +128,20 @@ void main() {
     expect(find.byType(RawMagnifier), findsNothing);
   });
 
-  testWidgets('a non-convex quad disables Confirm', (tester) async {
+  testWidgets('a non-convex quad disables Confirm and says why', (
+    tester,
+  ) async {
     await pumpCrop(tester);
     final rect = imageRect(tester);
 
+    expect(find.textContaining('Corners overlap'), findsNothing);
     await drag(tester, 0, Offset(rect.width * 0.85, rect.height * 0.85));
 
     expect(confirmButton(tester).onPressed, isNull);
+    expect(
+      find.text('Corners overlap. Drag them apart to confirm.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('handles stay inside the image', (tester) async {
