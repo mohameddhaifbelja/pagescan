@@ -1,0 +1,232 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import 'core/corner_detector.dart';
+import 'core/model/corners.dart';
+import 'core/model/page_size.dart';
+import 'core/model/scan_filter.dart';
+import 'core/model/scan_page.dart';
+import 'core/page_warper.dart';
+import 'imaging/corner_detector_impl.dart';
+import 'imaging/image_page_warper.dart';
+import 'session/scan_session.dart';
+import 'ui/capture_camera.dart';
+
+/// Pages are rendered at this resolution; the PDF page keeps its physical size.
+const int renderDpi = 200;
+
+/// Which screen the scan flow shows.
+sealed class ScanStage {
+  const ScanStage();
+}
+
+final class PagesStage extends ScanStage {
+  const PagesStage();
+}
+
+final class CaptureStage extends ScanStage {
+  const CaptureStage(this.camera);
+
+  final CaptureCamera camera;
+}
+
+final class DetectingStage extends ScanStage {
+  const DetectingStage();
+}
+
+final class CropStage extends ScanStage {
+  const CropStage({
+    required this.pageId,
+    required this.photoPath,
+    required this.corners,
+  });
+
+  final String pageId;
+  final String photoPath;
+  final Corners corners;
+}
+
+/// Drives capture, detection, crop and rendering into [session]; owns no widgets.
+class ScanFlow extends ChangeNotifier {
+  ScanFlow({
+    required this.session,
+    required this.detector,
+    required this.warper,
+    required this.newCamera,
+    required this.storageDirectory,
+  });
+
+  final ScanSession session;
+  final CornerDetector detector;
+  final PageWarper warper;
+  final CaptureCamera Function() newCamera;
+
+  /// App-owned root; photos and rendered pages live in subdirectories.
+  final Future<Directory> Function() storageDirectory;
+
+  ScanStage _stage = const PagesStage();
+  String? _progress;
+  String? _notice;
+  int _sequence = 0;
+
+  ScanStage get stage => _stage;
+
+  /// Non-null while work runs; the UI blocks input and shows it.
+  String? get progress => _progress;
+
+  /// Returns the pending user message once, then null.
+  String? takeNotice() {
+    final notice = _notice;
+    _notice = null;
+    return notice;
+  }
+
+  void scan() {
+    if (_progress != null) return;
+    _show(CaptureStage(newCamera()));
+  }
+
+  /// Copies the plugin's photo into app storage and detects its corners.
+  Future<void> captured(String cachePath) async {
+    if (_stage is! CaptureStage || _progress != null) return;
+    final id = _newId();
+    _progress = 'Finding the page';
+    _show(const DetectingStage());
+    try {
+      final photo = '${(await _subdirectory('photos')).path}/$id.jpg';
+      await File(cachePath).copy(photo);
+      final corners = await _detect(photo);
+      _stage = CropStage(pageId: id, photoPath: photo, corners: corners);
+    } catch (e) {
+      // UI boundary: the user must see any failure, then gets a fresh camera.
+      _notice = 'Could not read the photo: $e';
+      _stage = CaptureStage(newCamera());
+    }
+    _progress = null;
+    notifyListeners();
+  }
+
+  /// Renders the cropped page, and every earlier page when [pageSize] changes.
+  Future<void> confirm({
+    required Corners corners,
+    required PageSize pageSize,
+    required ScanFilter filter,
+  }) async {
+    final stage = _stage;
+    if (stage is! CropStage || _progress != null) return;
+    final page = ScanPage(
+      id: stage.pageId,
+      sourcePath: stage.photoPath,
+      corners: corners,
+      filter: filter,
+    );
+    final earlier = pageSize == session.pageSize
+        ? const <ScanPage>[]
+        : session.pages;
+    final rendered = await _renderAll([...earlier, page], pageSize);
+    _progress = null;
+    if (rendered == null) {
+      notifyListeners();
+      return;
+    }
+    session.setPageSize(pageSize);
+    for (final page in rendered.take(earlier.length)) {
+      final stale = session.pages.firstWhere((p) => p.id == page.id);
+      session.update(page);
+      await _deleteQuietly(stale.renderedPath);
+    }
+    session.add(rendered.last);
+    _show(const PagesStage());
+  }
+
+  Future<void> retake() async {
+    final stage = _stage;
+    if (stage is! CropStage || _progress != null) return;
+    _show(CaptureStage(newCamera()));
+    await _deleteQuietly(stage.photoPath);
+  }
+
+  /// Back to the pages screen, dropping an uncropped photo.
+  Future<void> cancel() async {
+    final stage = _stage;
+    if (_progress != null) return;
+    _show(const PagesStage());
+    if (stage is CropStage) await _deleteQuietly(stage.photoPath);
+  }
+
+  /// All pages rendered at [size], or null after showing why one failed.
+  Future<List<ScanPage>?> _renderAll(
+    List<ScanPage> pages,
+    PageSize size,
+  ) async {
+    final pixels = size.toPixels(renderDpi);
+    final done = <ScanPage>[];
+    try {
+      for (final (i, page) in pages.indexed) {
+        _progress = pages.length == 1
+            ? 'Rendering the page'
+            : 'Rendering page ${i + 1} of ${pages.length}';
+        notifyListeners();
+        done.add(page.copyWith(renderedPath: await _render(page, pixels)));
+      }
+      return done;
+    } catch (e) {
+      // UI boundary: nothing is committed, so the document stays as it was.
+      _notice =
+          'Could not render the page: ${e is WarpException ? e.message : e}';
+      for (final page in done) {
+        await _deleteQuietly(page.renderedPath);
+      }
+      return null;
+    }
+  }
+
+  /// Warps to a temporary name and renames, so a crash never leaves half a page.
+  Future<String> _render(ScanPage page, PixelSize pixels) async {
+    final path = '${(await _subdirectory('pages')).path}/${_newId()}.jpg';
+    final partial = File('$path.part');
+    try {
+      await warper.warp(
+        sourcePath: page.sourcePath,
+        corners: page.corners,
+        output: pixels,
+        filter: page.filter,
+        outputPath: partial.path,
+      );
+      await partial.rename(path);
+    } finally {
+      if (await partial.exists()) await partial.delete();
+    }
+    return path;
+  }
+
+  Future<Corners> _detect(String photo) async {
+    try {
+      return await detector.detect(photo) ?? Corners.inset();
+    } on CornerImageException {
+      return Corners.inset();
+    }
+  }
+
+  Future<Directory> _subdirectory(String name) async => Directory(
+    '${(await storageDirectory()).path}/$name',
+  ).create(recursive: true);
+
+  String _newId() => '${DateTime.now().microsecondsSinceEpoch}-${_sequence++}';
+
+  void _show(ScanStage stage) {
+    _stage = stage;
+    notifyListeners();
+  }
+
+  /// A leftover file only wastes space, so a failed delete is logged, not shown.
+  static Future<void> _deleteQuietly(String? path) async {
+    if (path == null) return;
+    try {
+      await File(path).delete();
+    } on FileSystemException catch (e) {
+      debugPrint('Could not delete $path: ${e.message}');
+    }
+  }
+}
