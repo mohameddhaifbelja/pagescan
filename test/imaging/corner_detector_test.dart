@@ -273,6 +273,16 @@ void main() {
     },
   );
 
+  test('finds a page filling all but a thin rim of the frame', () async {
+    const filling = [
+      NormPoint(0.008, 0.008),
+      NormPoint(0.992, 0.008),
+      NormPoint(0.992, 0.992),
+      NormPoint(0.008, 0.992),
+    ];
+    await _expectCorners(_scene(filling), filling);
+  });
+
   test('returns null for a blank image', () async {
     expect(await _detect(_scene(const [], background: 128)), isNull);
   });

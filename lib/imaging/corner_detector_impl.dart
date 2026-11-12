@@ -16,9 +16,6 @@ const workingLongSide = 320;
 /// A page must cover at least this fraction of the frame.
 const minAreaFraction = 0.15;
 
-/// A region covering more than this fraction is the background, not a page.
-const maxAreaFraction = 0.95;
-
 /// Minimum share of its convex hull the hole-filled region must cover.
 const minSolidity = 0.9;
 
@@ -275,9 +272,7 @@ Corners? _pageQuad(_Region region) {
   if (onFrame.length > maxCornersOnFrame) return null;
   final frame = (region.width * region.height).toDouble();
   final area = polygonArea(quad);
-  if (area < minAreaFraction * frame || area > maxAreaFraction * frame) {
-    return null;
-  }
+  if (area < minAreaFraction * frame) return null;
   final hullArea = polygonArea(hull);
   if (region.filledArea / hullArea < minSolidity ||
       area / hullArea < minQuadFit) {
