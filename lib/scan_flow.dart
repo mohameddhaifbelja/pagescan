@@ -177,6 +177,16 @@ class ScanFlow extends ChangeNotifier {
     if (stage is CropStage) await _deleteQuietly(stage.photoPath);
   }
 
+  /// Deletes the files of a page that left the document, unless a page still uses them.
+  Future<void> discard(ScanPage page) async {
+    final inUse = {
+      for (final p in session.pages) ...[p.sourcePath, p.renderedPath],
+    };
+    for (final path in [page.sourcePath, page.renderedPath]) {
+      if (!inUse.contains(path)) await _deleteQuietly(path);
+    }
+  }
+
   /// All pages rendered at [size], or null after showing why one failed.
   Future<List<ScanPage>?> _renderAll(
     List<ScanPage> pages,

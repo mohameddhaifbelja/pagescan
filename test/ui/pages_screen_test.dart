@@ -25,9 +25,15 @@ Future<void> pumpScreen(
   ScanSession session, {
   VoidCallback? onScan,
   ExportCallback? onExport,
+  ValueChanged<ScanPage>? onDiscard,
 }) => tester.pumpWidget(
   MaterialApp(
-    home: PagesScreen(session: session, onScan: onScan, onExport: onExport),
+    home: PagesScreen(
+      session: session,
+      onScan: onScan,
+      onExport: onExport,
+      onDiscard: onDiscard ?? (_) {},
+    ),
   ),
 );
 
@@ -216,6 +222,56 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.textContaining('Disk full'), findsOneWidget);
     expect(exportEnabled(tester), isTrue);
+  });
+
+  testWidgets('undo keeps a deleted page from being discarded', (tester) async {
+    final discarded = <String>[];
+    final session = sessionOf(['a', 'b']);
+    await pumpScreen(tester, session, onDiscard: (p) => discarded.add(p.id));
+
+    await tester.tap(find.byTooltip('Delete page 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Undo'));
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    expect(ids(session), ['a', 'b']);
+    expect(discarded, isEmpty);
+  });
+
+  testWidgets('a deleted page is discarded once its undo expires', (
+    tester,
+  ) async {
+    final discarded = <String>[];
+    await pumpScreen(
+      tester,
+      sessionOf(['a', 'b']),
+      onDiscard: (p) => discarded.add(p.id),
+    );
+
+    await tester.tap(find.byTooltip('Delete page 1'));
+    await tester.pumpAndSettle();
+    expect(discarded, isEmpty);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
+    expect(discarded, ['a']);
+  });
+
+  testWidgets('a second delete discards the first page', (tester) async {
+    final discarded = <String>[];
+    await pumpScreen(
+      tester,
+      sessionOf(['a', 'b']),
+      onDiscard: (p) => discarded.add(p.id),
+    );
+
+    await tester.tap(find.byTooltip('Delete page 1'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Delete page 1'));
+    await tester.pumpAndSettle();
+
+    expect(discarded, ['a']);
   });
 
   testWidgets('the undo snackbar times out', (tester) async {

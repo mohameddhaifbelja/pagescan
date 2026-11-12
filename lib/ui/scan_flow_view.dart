@@ -61,6 +61,7 @@ class _ScanFlowViewState extends State<ScanFlowView> {
             jpegQuality: jpegQuality,
             fileName: fileName,
           ),
+      onDiscard: _flow.discard,
     ),
     CaptureStage(:final camera) => CaptureScreen(
       key: ObjectKey(camera),

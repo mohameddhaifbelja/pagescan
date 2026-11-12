@@ -8,6 +8,7 @@ import 'package:pagescan/core/model/corners.dart';
 import 'package:pagescan/core/model/norm_point.dart';
 import 'package:pagescan/core/model/page_size.dart';
 import 'package:pagescan/core/model/scan_filter.dart';
+import 'package:pagescan/core/model/scan_page.dart';
 import 'package:pagescan/core/page_warper.dart';
 import 'package:pagescan/imaging/corner_detector_impl.dart';
 import 'package:pagescan/imaging/image_page_warper.dart';
@@ -332,6 +333,36 @@ void main() {
       Directory('${h.root.path}/store/pages').listSync().map((f) => f.path),
       [before.renderedPath],
     );
+  });
+
+  test('discard deletes a removed page\'s photo and rendered page', () async {
+    await h.scanPage();
+    final page = h.session.pages.single;
+    h.session.remove(page.id);
+    await h.flow.discard(page);
+
+    expect(File(page.sourcePath).existsSync(), isFalse);
+    expect(File(page.renderedPath!).existsSync(), isFalse);
+  });
+
+  test('discard keeps files that a page in the session uses', () async {
+    await h.scanPage();
+    final page = h.session.pages.single;
+    h.session
+      ..remove(page.id)
+      ..add(
+        ScanPage(
+          id: 'copy',
+          sourcePath: page.sourcePath,
+          corners: page.corners,
+          filter: page.filter,
+          renderedPath: page.renderedPath,
+        ),
+      );
+    await h.flow.discard(page);
+
+    expect(File(page.sourcePath).existsSync(), isTrue);
+    expect(File(page.renderedPath!).existsSync(), isTrue);
   });
 
   test('cancel from the crop drops the photo', () async {

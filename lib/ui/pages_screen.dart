@@ -23,6 +23,7 @@ class PagesScreen extends StatefulWidget {
     required this.session,
     required this.onScan,
     this.onExport,
+    required this.onDiscard,
   });
 
   final ScanSession session;
@@ -32,6 +33,9 @@ class PagesScreen extends StatefulWidget {
 
   /// Null disables export.
   final ExportCallback? onExport;
+
+  /// Called with a deleted page once its Undo is gone.
+  final ValueChanged<ScanPage> onDiscard;
 
   @override
   State<PagesScreen> createState() => _PagesScreenState();
@@ -76,23 +80,28 @@ class _PagesScreenState extends State<PagesScreen> {
   void _delete(int index) {
     final page = _session.pages[index];
     _session.remove(page.id);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Page ${index + 1} deleted'),
-          persist: false,
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () => _session
-              ..add(page)
-              ..move(
-                _session.pages.length - 1,
-                index.clamp(0, _session.pages.length - 1),
-              ),
+    final onDiscard = widget.onDiscard;
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    messenger
+        .showSnackBar(
+          SnackBar(
+            content: Text('Page ${index + 1} deleted'),
+            persist: false,
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () => _session
+                ..add(page)
+                ..move(
+                  _session.pages.length - 1,
+                  index.clamp(0, _session.pages.length - 1),
+                ),
+            ),
           ),
-        ),
-      );
+        )
+        .closed
+        .then((reason) {
+          if (reason != SnackBarClosedReason.action) onDiscard(page);
+        });
   }
 
   @override
