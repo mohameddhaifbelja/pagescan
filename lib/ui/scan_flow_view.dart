@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/model/scan_filter.dart';
 import '../export/pdf_export_service.dart';
@@ -51,6 +52,29 @@ class _ScanFlowViewState extends State<ScanFlowView> {
     _flow.scan();
   }
 
+  // The document lives only in memory, so leaving the app loses it.
+  Future<void> _confirmExit() async {
+    final count = _flow.session.pages.length;
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Discard $count ${count == 1 ? 'page' : 'pages'}?'),
+        content: const Text('The document is not saved when the app closes.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (discard ?? false) await SystemNavigator.pop();
+  }
+
   Widget _screen(ScanStage stage) => switch (stage) {
     PagesStage() => PagesScreen(
       session: _flow.session,
@@ -83,13 +107,15 @@ class _ScanFlowViewState extends State<ScanFlowView> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: _flow,
+      listenable: Listenable.merge([_flow, _flow.session]),
       builder: (context, _) {
         final progress = _flow.progress;
+        final onPages = _flow.stage is PagesStage;
         return PopScope(
-          canPop: _flow.stage is PagesStage,
+          canPop: onPages && _flow.session.pages.isEmpty,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _flow.cancel();
+            if (didPop) return;
+            onPages ? _confirmExit() : _flow.cancel();
           },
           child: Stack(
             children: [

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/page_size.dart';
 import 'package:pagescan/core/pdf_exporter.dart';
@@ -116,6 +117,61 @@ void main() {
 
     expect(find.textContaining('boom'), findsOneWidget);
     expect(h.cameras.last.isOpen, isTrue);
+  });
+
+  /// Records the app asking Android to close it.
+  List<String> recordExits(WidgetTester tester) {
+    final exits = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'SystemNavigator.pop') exits.add(call.method);
+        return null;
+      },
+    );
+    return exits;
+  }
+
+  testWidgets('back on an empty document exits without asking', (tester) async {
+    final exits = recordExits(tester);
+    await pumpView(tester);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(exits, hasLength(1));
+  });
+
+  testWidgets('back with pages asks first and Keep keeps them', (tester) async {
+    final exits = recordExits(tester);
+    await pumpView(tester);
+    await captureAndConfirm(tester);
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard 1 page?'), findsOneWidget);
+
+    await tester.tap(find.text('Keep'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Page 1'), findsOneWidget);
+    expect(exits, isEmpty);
+  });
+
+  testWidgets('Discard on back exits the app', (tester) async {
+    final exits = recordExits(tester);
+    await pumpView(tester);
+    await captureAndConfirm(tester);
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Discard'));
+    await tester.pumpAndSettle();
+
+    expect(exits, hasLength(1));
   });
 
   testWidgets('back from the camera returns to the pages', (tester) async {
