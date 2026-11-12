@@ -110,8 +110,9 @@ command to choose a device. Emulators work too.
 - A white page on a desk lighter than the page may be outlined as the desk
   (drag the corners onto the page), or not found at all (the default quad is
   shown).
-- A page whose edge bows by more than about 7% of its length, such as a curled
-  book page or a receipt, is not found and the default quad is shown.
+- A page whose edges bow outward by 5% to 8% of their length, such as a curled
+  book page or a receipt, is not found and the default quad is shown. A bow of
+  about 3% is still found. The limit lies between the two.
 - There are no landscape pages except through a Custom size.
 - Dependency versions are held back by the Dart 3.11 that ships with Flutter
   3.41.2: `image` 4.10.x, `pdf` 3.12, `camera` 0.12.0. Because of that `image`
