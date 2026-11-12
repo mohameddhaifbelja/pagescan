@@ -31,8 +31,13 @@ abstract interface class CaptureCamera {
 class PluginCaptureCamera implements CaptureCamera {
   CameraController? _controller;
 
+  // The plugin's dispose unbinds shared CameraX state, so a new open waits for
+  // the previous close to finish or the old unbind could kill the new preview.
+  Future<void>? _closing;
+
   @override
   Future<void> open() async {
+    await _closing;
     if (_controller != null) return;
     final controller = CameraController(
       await _backCamera(),
@@ -68,7 +73,8 @@ class PluginCaptureCamera implements CaptureCamera {
   Future<void> close() async {
     final controller = _controller;
     _controller = null;
-    await controller?.dispose();
+    if (controller != null) _closing = controller.dispose();
+    await _closing;
   }
 
   static Future<CameraDescription> _backCamera() async {
