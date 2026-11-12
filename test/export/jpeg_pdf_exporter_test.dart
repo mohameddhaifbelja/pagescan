@@ -153,6 +153,14 @@ void main() {
 
     expect(exportPdf([path]), throwsA(isA<PageImageUndecodableException>()));
   });
+
+  test('keeps the original when the re-encode would be larger', () async {
+    final path = writeJpeg('low', quality: 30);
+
+    final pdf = await exportPdf([path], jpegQuality: 90);
+
+    expect(_indexOf(pdf, File(path).readAsBytesSync()), isNonNegative);
+  });
 }
 
 /// A real JPEG cut to its first 300 bytes: headers intact, image data gone.
