@@ -44,16 +44,20 @@ Uint8List _pageJpeg(String path, int quality) {
   final file = File(path);
   if (!file.existsSync()) throw PageImageMissingException(path);
   final bytes = file.readAsBytesSync();
-  if (bytes.length < 2 || bytes[0] != 0xFF || bytes[1] != 0xD8) {
+  final n = bytes.length;
+  if (n < 4 ||
+      bytes[0] != 0xFF ||
+      bytes[1] != 0xD8 ||
+      bytes[n - 2] != 0xFF ||
+      bytes[n - 1] != 0xD9) {
     throw PageImageUndecodableException(path);
   }
   if (quality == 100) return bytes;
   final img.Image? decoded;
   try {
     decoded = img.decodeJpg(bytes);
-  } on img.ImageException {
-    throw PageImageUndecodableException(path);
-  } on RangeError {
+  } catch (_) {
+    // Catch-all on one third-party decoder call: damaged bytes make it throw any Error.
     throw PageImageUndecodableException(path);
   }
   if (decoded == null) throw PageImageUndecodableException(path);

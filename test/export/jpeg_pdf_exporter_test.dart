@@ -130,17 +130,30 @@ void main() {
     expect(exportPdf([path]), throwsA(isA<PageImageUndecodableException>()));
   });
 
-  test('rejects a truncated JPEG when re-encoding', () {
-    final path = writeTruncatedJpeg();
+  for (final quality in [100, 80]) {
+    test('rejects a truncated JPEG at quality $quality', () {
+      final path = writeTruncatedJpeg();
 
-    expect(
-      exportPdf([path], jpegQuality: 80),
-      throwsA(isA<PageImageUndecodableException>()),
-    );
-  });
+      expect(
+        exportPdf([path], jpegQuality: quality),
+        throwsA(isA<PageImageUndecodableException>()),
+      );
+    });
+  }
+
+  for (final (seed, error) in [(11, 'LateError'), (73, '_TypeError')]) {
+    test('rejects a damaged JPEG whose decoder throws $error', () {
+      final path = writeDamagedJpeg(seed);
+
+      expect(
+        exportPdf([path], jpegQuality: 80),
+        throwsA(isA<PageImageUndecodableException>()),
+      );
+    });
+  }
 
   test('embeds the bytes at quality 100 without decoding them', () async {
-    final path = writeTruncatedJpeg();
+    final path = writeDamagedJpeg(11);
 
     final pdf = await exportPdf([path]);
 
@@ -150,6 +163,15 @@ void main() {
   test('rejects a JPEG with no frame header at quality 100', () {
     final path = '${tmp.path}/headless.jpg';
     File(path).writeAsBytesSync([0xFF, 0xD8, ...'garbage'.codeUnits]);
+
+    expect(exportPdf([path]), throwsA(isA<PageImageUndecodableException>()));
+  });
+
+  test('rejects a frame header cut off before the end marker', () {
+    final path = '${tmp.path}/short.jpg';
+    File(
+      path,
+    ).writeAsBytesSync([0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x11, 0xFF, 0xD9]);
 
     expect(exportPdf([path]), throwsA(isA<PageImageUndecodableException>()));
   });
@@ -169,6 +191,16 @@ String writeTruncatedJpeg() {
   return (File(
     '${tmp.path}/truncated.jpg',
   )..writeAsBytesSync(bytes.sublist(0, 300))).path;
+}
+
+/// A real JPEG with 5 header bytes overwritten; seeds 11 and 73 break the decoder.
+String writeDamagedJpeg(int seed) {
+  final bytes = File(writeJpeg('whole')).readAsBytesSync();
+  final rng = Random(seed);
+  for (var k = 0; k < 5; k++) {
+    bytes[2 + rng.nextInt(400)] = rng.nextInt(256);
+  }
+  return (File('${tmp.path}/damaged.jpg')..writeAsBytesSync(bytes)).path;
 }
 
 int _indexOf(List<int> haystack, List<int> needle) {
