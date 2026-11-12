@@ -30,7 +30,7 @@ class JpegPdfExporter implements PdfExporter {
     await Isolate.run(() async {
       final doc = PdfDocument(compress: false);
       for (final path in paths) {
-        final jpeg = PdfImage.jpeg(doc, image: _pageJpeg(path, jpegQuality));
+        final jpeg = _embed(doc, path, _pageJpeg(path, jpegQuality));
         final page = PdfPage(doc, pageFormat: PdfPageFormat(width, height));
         page.getGraphics().drawImage(jpeg, 0, 0, width, height);
       }
@@ -44,14 +44,30 @@ Uint8List _pageJpeg(String path, int quality) {
   final file = File(path);
   if (!file.existsSync()) throw PageImageMissingException(path);
   final bytes = file.readAsBytesSync();
+  if (bytes.length < 2 || bytes[0] != 0xFF || bytes[1] != 0xD8) {
+    throw PageImageUndecodableException(path);
+  }
+  if (quality == 100) return bytes;
   final img.Image? decoded;
   try {
     decoded = img.decodeJpg(bytes);
   } on img.ImageException {
     throw PageImageUndecodableException(path);
+  } on RangeError {
+    throw PageImageUndecodableException(path);
   }
   if (decoded == null) throw PageImageUndecodableException(path);
-  if (quality == 100) return bytes;
   final smaller = img.encodeJpg(decoded, quality: quality);
   return smaller.length < bytes.length ? smaller : bytes;
+}
+
+/// The pdf package throws a String or a RangeError when it finds no frame header.
+PdfImage _embed(PdfDocument doc, String path, Uint8List jpeg) {
+  try {
+    return PdfImage.jpeg(doc, image: jpeg);
+  } on String {
+    throw PageImageUndecodableException(path);
+  } on RangeError {
+    throw PageImageUndecodableException(path);
+  }
 }

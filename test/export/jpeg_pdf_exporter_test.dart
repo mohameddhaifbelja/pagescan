@@ -11,14 +11,19 @@ const _exporter = JpegPdfExporter();
 late Directory tmp;
 
 /// Writes a noisy JPEG so quality changes move its size.
-String writeJpeg(String name, {int width = 210, int height = 297}) {
+String writeJpeg(
+  String name, {
+  int width = 210,
+  int height = 297,
+  int quality = 95,
+}) {
   final rng = Random(name.hashCode);
   final image = img.Image(width: width, height: height);
   for (final p in image) {
     p.setRgb(rng.nextInt(256), rng.nextInt(256), rng.nextInt(256));
   }
   final file = File('${tmp.path}/$name.jpg')
-    ..writeAsBytesSync(img.encodeJpg(image, quality: 95));
+    ..writeAsBytesSync(img.encodeJpg(image, quality: quality));
   return file.path;
 }
 
@@ -124,6 +129,38 @@ void main() {
 
     expect(exportPdf([path]), throwsA(isA<PageImageUndecodableException>()));
   });
+
+  test('rejects a truncated JPEG when re-encoding', () {
+    final path = writeTruncatedJpeg();
+
+    expect(
+      exportPdf([path], jpegQuality: 80),
+      throwsA(isA<PageImageUndecodableException>()),
+    );
+  });
+
+  test('embeds the bytes at quality 100 without decoding them', () async {
+    final path = writeTruncatedJpeg();
+
+    final pdf = await exportPdf([path]);
+
+    expect(_indexOf(pdf, File(path).readAsBytesSync()), isNonNegative);
+  });
+
+  test('rejects a JPEG with no frame header at quality 100', () {
+    final path = '${tmp.path}/headless.jpg';
+    File(path).writeAsBytesSync([0xFF, 0xD8, ...'garbage'.codeUnits]);
+
+    expect(exportPdf([path]), throwsA(isA<PageImageUndecodableException>()));
+  });
+}
+
+/// A real JPEG cut to its first 300 bytes: headers intact, image data gone.
+String writeTruncatedJpeg() {
+  final bytes = File(writeJpeg('whole')).readAsBytesSync();
+  return (File(
+    '${tmp.path}/truncated.jpg',
+  )..writeAsBytesSync(bytes.sublist(0, 300))).path;
 }
 
 int _indexOf(List<int> haystack, List<int> needle) {
