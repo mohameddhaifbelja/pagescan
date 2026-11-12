@@ -185,6 +185,19 @@ void main() {
     expect((await confirm(tester, h)).pageSize, CustomPageSize(100, 150.5));
   });
 
+  testWidgets('a custom size accepts a decimal comma', (tester) async {
+    final h = await pumpCrop(tester);
+
+    await tester.tap(find.textContaining('Custom'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('custom-height')), '150,5');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Enter 1 to 1000 mm'), findsNothing);
+    expect((await confirm(tester, h)).pageSize.heightMm, 150.5);
+  });
+
   testWidgets('Retake calls onRetake', (tester) async {
     final h = await pumpCrop(tester);
 

@@ -55,7 +55,7 @@ String _mm(double v) =>
     v == v.roundToDouble() ? v.toInt().toString() : v.toString();
 
 double? _parseMm(String? text) {
-  final v = double.tryParse(text?.trim() ?? '');
+  final v = double.tryParse(text?.trim().replaceAll(',', '.') ?? '');
   return v != null && v >= 1 && v <= 1000 ? v : null;
 }
 
