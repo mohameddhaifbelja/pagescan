@@ -248,6 +248,21 @@ void main() {
     expect(Directory('${h.root.path}/store/pages').listSync(), hasLength(2));
   });
 
+  test('a re-render keeps every page file the session references', () async {
+    await h.scanPage();
+    final missing = <String>[];
+    h.session.addListener(() {
+      for (final page in h.session.pages) {
+        if (!File(page.renderedPath!).existsSync()) {
+          missing.add(page.renderedPath!);
+        }
+      }
+    });
+    await h.scanPage(const Letter());
+
+    expect(missing, isEmpty);
+  });
+
   test('a failed re-render leaves the document unchanged', () async {
     await h.scanPage();
     final before = h.session.pages.single;
