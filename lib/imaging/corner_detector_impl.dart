@@ -118,6 +118,7 @@ Corners? _detectCorners(_GreyImage grey) {
       for (final v in grey.pixels) (v > threshold) == bright ? 1 : 0,
     ]);
     final corners = _pageQuad(_largestRegion(mask, grey.width, grey.height));
+    // shortcut: a white page on a lighter desk returns the desk outline and the user drags the corners; feature/detect-light-desk holds a refinement attempt that needs real photos to tune.
     if (corners != null) return corners;
   }
   return null;

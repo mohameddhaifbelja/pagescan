@@ -57,6 +57,17 @@ img.Image _block(
   color: img.ColorRgb8(grey, grey, grey),
 );
 
+/// Scales every pixel by [factor] at its normalized position, for shadows and lighting falloff.
+img.Image _shade(img.Image image, double Function(double x, double y) factor) {
+  for (final p in image) {
+    final v = (p.r * factor(p.x / image.width, p.y / image.height))
+        .round()
+        .clamp(0, 255);
+    p.setRgb(v, v, v);
+  }
+  return image;
+}
+
 String _save(img.Image image) {
   final file = File('${_dir.path}/scene${_fileCount++}.jpg')
     ..writeAsBytesSync(img.encodeJpg(image, quality: 92));
@@ -125,6 +136,13 @@ const _smallPage = [
   NormPoint(0.7, 0.52),
   NormPoint(0.68, 0.93),
   NormPoint(0.28, 0.9),
+];
+
+const _large = [
+  NormPoint(0.12, 0.1),
+  NormPoint(0.88, 0.11),
+  NormPoint(0.87, 0.9),
+  NormPoint(0.13, 0.89),
 ];
 
 const _skewed = [
@@ -213,6 +231,120 @@ void main() {
       NormPoint(0.35, 0.85),
     ];
     await _expectCorners(_scene(page), visible);
+  });
+
+  test(
+    'returns the desk outline for a white page on a lighter desk over a dark floor, a known limit',
+    () async {
+      const desk = [
+        NormPoint(0.08, 0.1),
+        NormPoint(0.92, 0.1),
+        NormPoint(0.97, 0.95),
+        NormPoint(0.03, 0.95),
+      ];
+      const page = [
+        NormPoint(0.25, 0.2),
+        NormPoint(0.75, 0.22),
+        NormPoint(0.73, 0.75),
+        NormPoint(0.27, 0.73),
+      ];
+      await _expectCorners(_paint(_scene(desk, pageGrey: 190), page), desk);
+    },
+  );
+
+  group('returns the paper edge, not a bold box printed on the page', () {
+    const paper = [
+      NormPoint(0.12, 0.1),
+      NormPoint(0.88, 0.1),
+      NormPoint(0.88, 0.9),
+      NormPoint(0.12, 0.9),
+    ];
+
+    /// The paper with a 3 px (about 1.4 mm on A4) dark box line, a dark [header] band of that height inside the box, and [rows] dark text rows [gap] apart from the top.
+    img.Image boxed({
+      required double top,
+      required int rows,
+      double gap = 0.022,
+      double header = 0,
+    }) {
+      const line = 3;
+      final image = _block(
+        _scene(paper),
+        30,
+        x0: 0.17,
+        y0: top,
+        x1: 0.83,
+        y1: 0.86,
+      );
+      _block(
+        image,
+        245,
+        x0: 0.17 + line / _w,
+        y0: top + line / _h,
+        x1: 0.83 - line / _w,
+        y1: 0.86 - line / _h,
+      );
+      _block(image, 30, x0: 0.17, y0: top, x1: 0.83, y1: top + header);
+      for (var row = 0; row < rows; row++) {
+        final y = 0.16 + row * gap;
+        _block(image, 40, x0: 0.2, y0: y, x1: 0.8, y1: y + 0.01);
+      }
+      return image;
+    }
+
+    test('a box 5% inside the paper', () async {
+      await _expectCorners(boxed(top: 0.14, rows: 0), paper);
+    });
+
+    test('a box 5% inside the paper, full of text', () async {
+      await _expectCorners(boxed(top: 0.14, rows: 30), paper);
+    });
+
+    test('a bordered table over the lower half, text above it', () async {
+      await _expectCorners(boxed(top: 0.4, rows: 10), paper);
+    });
+
+    test('a bordered table over the lower half, dense text above it', () async {
+      await _expectCorners(boxed(top: 0.4, rows: 17, gap: 0.014), paper);
+    });
+
+    test('a box with a dark header band', () async {
+      await _expectCorners(boxed(top: 0.14, rows: 0, header: 0.15), paper);
+    });
+  });
+
+  group('returns the whole page when lighting splits it', () {
+    test('a shadow over 40% of the page at 0.85 brightness', () async {
+      await _expectCorners(
+        _shade(_scene(_large), (x, y) => x < 0.45 ? 0.85 : 1),
+        _large,
+      );
+    });
+
+    test('a left-to-right lighting gradient', () async {
+      await _expectCorners(
+        _shade(_scene(_large, pageGrey: 235), (x, y) => 1.08 - 0.4 * x),
+        _large,
+      );
+    });
+
+    test('an open book with one brighter page', () async {
+      const spread = [
+        NormPoint(0.05, 0.2),
+        NormPoint(0.95, 0.2),
+        NormPoint(0.95, 0.8),
+        NormPoint(0.05, 0.8),
+      ];
+      final image = _block(
+        _scene(spread, pageGrey: 225),
+        250,
+        x0: 0.05,
+        y0: 0.2,
+        x1: 0.5,
+        y1: 0.8,
+      );
+      await _expectCorners(image, spread);
+    });
   });
 
   group('returns null for scenery cut off by the frame', () {
