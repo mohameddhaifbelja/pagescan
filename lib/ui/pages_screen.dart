@@ -147,6 +147,7 @@ class _PagesScreenState extends State<PagesScreen> {
                         pages: _session.pages,
                         onMove: _session.move,
                         onDelete: _delete,
+                        locked: _exporting,
                       ),
               ),
             ],
@@ -167,17 +168,22 @@ class _PageList extends StatelessWidget {
     required this.pages,
     required this.onMove,
     required this.onDelete,
+    required this.locked,
   });
 
   final List<ScanPage> pages;
   final void Function(int from, int to) onMove;
   final void Function(int index) onDelete;
 
+  /// True while an export reads the pages' files: no deleting or reordering.
+  final bool locked;
+
   @override
   Widget build(BuildContext context) {
     return ReorderableListView.builder(
       padding: const EdgeInsets.only(bottom: 88),
       itemCount: pages.length,
+      buildDefaultDragHandles: !locked,
       // ReorderableListView reports the target index as if the item were still in place.
       onReorder: (from, to) => onMove(from, to > from ? to - 1 : to),
       itemBuilder: (context, i) => ListTile(
@@ -188,7 +194,7 @@ class _PageList extends StatelessWidget {
         trailing: IconButton(
           tooltip: 'Delete page ${i + 1}',
           icon: const Icon(Icons.delete_outline),
-          onPressed: () => onDelete(i),
+          onPressed: locked ? null : () => onDelete(i),
         ),
       ),
     );

@@ -224,6 +224,41 @@ void main() {
     expect(exportEnabled(tester), isTrue);
   });
 
+  testWidgets('pages cannot be deleted or reordered while exporting', (
+    tester,
+  ) async {
+    final discarded = <String>[];
+    final done = Completer<String>();
+    final session = sessionOf(['a', 'b']);
+    await pumpScreen(
+      tester,
+      session,
+      onExport: ({required jpegQuality, required fileName}) => done.future,
+      onDiscard: (p) => discarded.add(p.id),
+    );
+
+    await tester.tap(exportButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Export'));
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Delete page 1'));
+    await tester.pump(const Duration(seconds: 10));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('Page 1')),
+    );
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+    await gesture.moveBy(const Offset(0, 200));
+    await gesture.up();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(ids(session), ['a', 'b']);
+    expect(discarded, isEmpty);
+
+    done.complete('/docs/x.pdf');
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('undo keeps a deleted page from being discarded', (tester) async {
     final discarded = <String>[];
     final session = sessionOf(['a', 'b']);
