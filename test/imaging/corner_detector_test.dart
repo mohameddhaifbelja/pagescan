@@ -124,6 +124,15 @@ Future<void> _expectCorners(img.Image image, List<NormPoint> truth) async {
 Future<Corners?> _detect(img.Image image) =>
     const ImageCornerDetector().detect(_save(image));
 
+/// [_axisAligned] with its top and right sides bowed outward by [bow] pixels at their midpoints.
+List<NormPoint> _bowed(double bow) => [
+  for (var k = 0; k <= 40; k++)
+    NormPoint(0.2 + 0.6 * k / 40, 0.15 - bow / _h * math.sin(math.pi * k / 40)),
+  for (var k = 0; k <= 40; k++)
+    NormPoint(0.8 + bow / _w * math.sin(math.pi * k / 40), 0.15 + 0.7 * k / 40),
+  const NormPoint(0.2, 0.85),
+];
+
 const _axisAligned = [
   NormPoint(0.2, 0.15),
   NormPoint(0.8, 0.15),
@@ -514,6 +523,15 @@ void main() {
       NormPoint(0.27, 0.73),
     ];
     expect(await _detect(_scene(folded)), isNotNull);
+  });
+
+  test('finds a page whose top and right edges bow 10 px', () async {
+    // The fitted corners sit 0.016 off, beyond _tolerance, before and after the outline gate.
+    expect(await _detect(_scene(_bowed(10))), isNotNull);
+  });
+
+  test('returns null for a page whose top and right edges bow 30 px', () async {
+    expect(await _detect(_scene(_bowed(30))), isNull);
   });
 
   test('returns null when page and background barely differ', () async {

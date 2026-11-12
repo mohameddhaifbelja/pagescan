@@ -30,6 +30,7 @@ const maxCornerAngleDeg = 135.0;
 const maxCornersOnFrame = 2;
 
 /// Minimum share of outline points within [maxSideDistance] working pixels of a quad side; rounded or many-sided shapes fall short.
+/// A page edge bowed outward by more than about 7% of its length, such as a curled book page or receipt, also falls short and returns null.
 const minOnSideShare = 0.8;
 const maxSideDistance = 3.0;
 
