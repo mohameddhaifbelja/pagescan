@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../export/pdf_export_exception.dart';
+import '../export/pdf_export_service.dart';
+
 /// What the user chose in the export sheet.
 typedef ExportRequest = ({int jpegQuality, String fileName});
 
@@ -56,9 +59,10 @@ class _ExportSheetState extends State<ExportSheet> {
           const SizedBox(height: 16),
           TextField(
             controller: _name,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'File name',
               suffixText: '.pdf',
+              helperText: _cleanedNameHint(_name.text),
             ),
             onChanged: (_) => setState(() {}),
           ),
@@ -80,5 +84,15 @@ class _ExportSheetState extends State<ExportSheet> {
         ],
       ),
     );
+  }
+}
+
+/// The name the PDF will get, when it differs from what was typed.
+String? _cleanedNameHint(String typed) {
+  try {
+    final cleaned = sanitizeFileName(typed);
+    return cleaned == typed.trim() ? null : 'Saved as $cleaned.pdf';
+  } on InvalidFileNameException {
+    return null;
   }
 }

@@ -301,6 +301,20 @@ void main() {
     );
   });
 
+  testWidgets('shows the cleaned file name while typing', (tester) async {
+    await pumpScreen(tester, sessionOf(['a']), onExport: noExport);
+
+    await tester.tap(exportButton);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Receipts');
+    await tester.pump();
+    expect(find.textContaining('Saved as'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'a/b');
+    await tester.pump();
+    expect(find.text('Saved as a_b.pdf'), findsOneWidget);
+  });
+
   testWidgets('says which file was saved', (tester) async {
     await pumpScreen(tester, sessionOf(['a']), onExport: noExport);
 
