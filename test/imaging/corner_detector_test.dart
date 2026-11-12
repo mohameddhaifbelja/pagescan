@@ -512,6 +512,19 @@ void main() {
       ];
       expect(await _detect(_scene(chamfered)), isNull);
     });
+
+    test('a square with two opposite corners chamfered', () async {
+      const c = 0.11;
+      const chamfered = [
+        NormPoint(0.2 + c, 0.2),
+        NormPoint(0.8, 0.2),
+        NormPoint(0.8, 0.8 - c * 0.75),
+        NormPoint(0.8 - c, 0.8),
+        NormPoint(0.2, 0.8),
+        NormPoint(0.2, 0.2 + c * 0.75),
+      ];
+      expect(await _detect(_scene(chamfered)), isNull);
+    });
   });
 
   test('finds a page with a small folded corner', () async {
