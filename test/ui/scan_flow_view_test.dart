@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -16,6 +17,9 @@ typedef ExportCall = ({List<String> paths, int jpegQuality});
 class FakeExporter implements PdfExporter {
   final calls = <ExportCall>[];
 
+  /// While set and not completed, an export does not finish.
+  Completer<void>? hold;
+
   @override
   Future<void> export({
     required List<String> pageImagePaths,
@@ -24,6 +28,7 @@ class FakeExporter implements PdfExporter {
     required String outputPath,
   }) async {
     calls.add((paths: pageImagePaths, jpegQuality: jpegQuality));
+    await hold?.future;
   }
 }
 
@@ -244,5 +249,36 @@ void main() {
 
     expect(exporter.calls.single.paths, [h.session.pages.single.renderedPath]);
     expect(exporter.calls.single.jpegQuality, 80);
+  });
+
+  testWidgets('Scan is disabled while an export runs', (tester) async {
+    exporter.hold = Completer<void>();
+    await pumpView(tester);
+    await captureAndConfirm(tester);
+
+    await tester.tap(find.byTooltip('Export PDF'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Export'));
+    await settle(tester, () => exporter.calls.isNotEmpty);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Scan'));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byTooltip('Take picture'), findsNothing);
+    expect(find.text('Page 1'), findsOneWidget);
+    expect(
+      tester
+          .widget<IconButton>(
+            find.widgetWithIcon(IconButton, Icons.delete_outline),
+          )
+          .onPressed,
+      isNull,
+    );
+
+    exporter.hold!.complete();
+    await settle(
+      tester,
+      () => find.textContaining('Saved').evaluate().isNotEmpty,
+    );
   });
 }

@@ -153,7 +153,7 @@ class _PagesScreenState extends State<PagesScreen> {
             ],
           ),
           floatingActionButton: FloatingActionButton.extended(
-            onPressed: widget.onScan,
+            onPressed: _exporting ? null : widget.onScan,
             icon: const Icon(Icons.document_scanner_outlined),
             label: const Text('Scan'),
           ),
