@@ -24,13 +24,37 @@ img.Image _scene(
 }) {
   final image = img.Image(width: width, height: height);
   img.fill(image, color: img.ColorRgb8(background, background, background));
-  if (page.isEmpty) return image;
+  return _paint(image, page, grey: pageGrey);
+}
+
+/// Paints a polygon given in normalized corners over [image].
+img.Image _paint(img.Image image, List<NormPoint> polygon, {int grey = 245}) {
+  if (polygon.isEmpty) return image;
   return img.fillPolygon(
     image,
-    vertices: [for (final p in page) img.Point(p.x * width, p.y * height)],
-    color: img.ColorRgb8(pageGrey, pageGrey, pageGrey),
+    vertices: [
+      for (final p in polygon) img.Point(p.x * image.width, p.y * image.height),
+    ],
+    color: img.ColorRgb8(grey, grey, grey),
   );
 }
+
+/// Paints a grey rectangle given in normalized coordinates, for scenery such as a wall or desk.
+img.Image _block(
+  img.Image image,
+  int grey, {
+  double x0 = 0,
+  double y0 = 0,
+  double x1 = 1,
+  double y1 = 1,
+}) => img.fillRect(
+  image,
+  x1: (x0 * image.width).round(),
+  y1: (y0 * image.height).round(),
+  x2: (x1 * image.width).round() - 1,
+  y2: (y1 * image.height).round() - 1,
+  color: img.ColorRgb8(grey, grey, grey),
+);
 
 String _save(img.Image image) {
   final file = File('${_dir.path}/scene${_fileCount++}.jpg')
@@ -66,6 +90,13 @@ const _axisAligned = [
   NormPoint(0.8, 0.15),
   NormPoint(0.8, 0.85),
   NormPoint(0.2, 0.85),
+];
+
+const _smallPage = [
+  NormPoint(0.3, 0.5),
+  NormPoint(0.7, 0.52),
+  NormPoint(0.68, 0.93),
+  NormPoint(0.28, 0.9),
 ];
 
 const _skewed = [
@@ -146,6 +177,47 @@ void main() {
       NormPoint(0.35, 0.85),
     ];
     await _expectCorners(_scene(page), visible);
+  });
+
+  group('returns null for scenery cut off by the frame', () {
+    test('a bright wall above a small page on a dark desk', () async {
+      final image = _block(_scene(const []), 235, y1: 0.4);
+      expect(await _detect(_paint(image, _smallPage)), isNull);
+    });
+
+    test('a light desk under the page filling the top of the frame', () async {
+      const page = [
+        NormPoint(0.25, 0.1),
+        NormPoint(0.75, 0.12),
+        NormPoint(0.72, 0.6),
+        NormPoint(0.22, 0.58),
+      ];
+      final image = _block(_scene(const []), 190, y1: 0.7);
+      expect(await _detect(_paint(image, page)), isNull);
+    });
+
+    test('a bright block in the bottom-right of the frame', () async {
+      final image = _block(_scene(const []), 245, x0: 0.5, y0: 0.3);
+      expect(await _detect(image), isNull);
+    });
+
+    test('the dark background below a bright strip', () async {
+      expect(await _detect(_block(_scene(const []), 235, y1: 0.12)), isNull);
+    });
+
+    test(
+      'the dark background around a small page under a bright strip',
+      () async {
+        const page = [
+          NormPoint(0.35, 0.4),
+          NormPoint(0.65, 0.4),
+          NormPoint(0.65, 0.7),
+          NormPoint(0.35, 0.7),
+        ];
+        final image = _block(_scene(const []), 235, y1: 0.12);
+        expect(await _detect(_paint(image, page)), isNull);
+      },
+    );
   });
 
   test('returns null for a blank image', () async {

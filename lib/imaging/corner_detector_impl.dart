@@ -29,6 +29,9 @@ const minQuadFit = 0.9;
 const minCornerAngleDeg = 45.0;
 const maxCornerAngleDeg = 135.0;
 
+/// A quad with more corners than this on the frame border is scenery cut off by the frame, such as a wall or desk.
+const maxCornersOnFrame = 2;
+
 /// Minimum gap between the mean grey of the two Otsu classes, on a 0..255 scale.
 const minContrast = 20.0;
 
@@ -263,6 +266,14 @@ Corners? _pageQuad(_Region region) {
   if (rough == null) return null;
   final quad = refineQuad(rough, region.outline);
   if (quad == null) return null;
+  final onFrame = quad.where(
+    (p) =>
+        p.x <= 1 ||
+        p.y <= 1 ||
+        p.x >= region.width - 1 ||
+        p.y >= region.height - 1,
+  );
+  if (onFrame.length > maxCornersOnFrame) return null;
   final frame = (region.width * region.height).toDouble();
   final area = polygonArea(quad);
   if (area < minAreaFraction * frame || area > maxAreaFraction * frame) {
