@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -49,6 +50,8 @@ typedef WarpCall = ({String sourcePath, PixelSize output, String outputPath});
 class FakeWarper implements PageWarper {
   final calls = <WarpCall>[];
   Object? error;
+  int failOnCall = 1;
+  Completer<void>? gate;
 
   @override
   Future<void> warp({
@@ -59,7 +62,8 @@ class FakeWarper implements PageWarper {
     required String outputPath,
   }) async {
     calls.add((sourcePath: sourcePath, output: output, outputPath: outputPath));
-    if (error case final e?) throw e;
+    await gate?.future;
+    if (error case final e? when calls.length >= failOnCall) throw e;
     await File(outputPath).writeAsBytes([1, 2, 3]);
   }
 }
@@ -262,6 +266,57 @@ void main() {
       expect(File(page.sourcePath).existsSync(), isTrue);
       expect(File(page.renderedPath!).existsSync(), isTrue);
     }
+  });
+
+  test('a re-render failing midway deletes the pages it rendered', () async {
+    await h.scanPage();
+    final before = h.session.pages.single;
+    h.warper
+      ..error = const WarpException(WarpFailure.sourceMissing, 'gone')
+      ..failOnCall = 3;
+    await h.scanPage(const Letter());
+
+    expect(h.warper.calls, hasLength(3));
+    expect(h.session.pageSize, const A4());
+    expect(h.session.pages, [before]);
+    expect(
+      Directory('${h.root.path}/store/pages').listSync().map((f) => f.path),
+      [before.renderedPath],
+    );
+  });
+
+  test('cancel from the crop drops the photo', () async {
+    h.flow.scan();
+    await h.flow.captured(h.cachePhoto);
+    final photo = (h.flow.stage as CropStage).photoPath;
+    await h.flow.cancel();
+
+    expect(h.flow.stage, isA<PagesStage>());
+    expect(File(photo).existsSync(), isFalse);
+  });
+
+  test('cancel and retake do nothing while a page renders', () async {
+    h.flow.scan();
+    await h.flow.captured(h.cachePhoto);
+    final crop = h.flow.stage as CropStage;
+    h.warper.gate = Completer();
+    final confirming = h.flow.confirm(
+      corners: detected,
+      pageSize: const A4(),
+      filter: ScanFilter.grayscale,
+    );
+    await pumpEventQueue();
+    expect(h.flow.progress, isNotNull);
+
+    await h.flow.cancel();
+    await h.flow.retake();
+
+    expect(h.flow.stage, same(crop));
+    expect(h.cameras, hasLength(1));
+    expect(File(crop.photoPath).existsSync(), isTrue);
+    h.warper.gate!.complete();
+    await confirming;
+    expect(h.session.pages.single.sourcePath, crop.photoPath);
   });
 
   test('retake drops the photo and opens a new camera', () async {
