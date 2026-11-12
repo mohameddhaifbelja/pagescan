@@ -64,11 +64,12 @@ Corners? _detectCornersInFile(String path) {
     throw CornerImageException(path, e.message);
   }
   final img.Image? image;
+  // Catch-all: on damaged bytes this one third-party decoder call also throws RangeError, TypeError and more.
   try {
     // The JPEG decoder bakes in the EXIF orientation itself.
     image = img.decodeJpg(bytes);
-  } on img.ImageException catch (e) {
-    throw CornerImageException(path, e.message);
+  } catch (e) {
+    throw CornerImageException(path, '$e');
   }
   if (image == null) throw CornerImageException(path, 'not a decodable JPEG');
   return _detectCorners(_GreyImage.working(image));

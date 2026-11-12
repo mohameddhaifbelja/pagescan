@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
@@ -60,6 +61,23 @@ String _save(img.Image image) {
   final file = File('${_dir.path}/scene${_fileCount++}.jpg')
     ..writeAsBytesSync(img.encodeJpg(image, quality: 92));
   return file.path;
+}
+
+String _saveBytes(Uint8List bytes) {
+  final file = File('${_dir.path}/damaged${_fileCount++}.jpg')
+    ..writeAsBytesSync(bytes);
+  return file.path;
+}
+
+/// A small JPEG with the byte at [offset] past its first Huffman table marker set to [value].
+Uint8List _damagedHuffmanTable({required int offset, required int value}) {
+  final bytes = img.encodeJpg(_scene(_skewed, width: 64, height: 64));
+  for (var i = 0; i < bytes.length - 1; i++) {
+    if (bytes[i] == 0xFF && bytes[i + 1] == 0xC4) {
+      return bytes..[i + offset] = value;
+    }
+  }
+  throw StateError('no Huffman table marker');
 }
 
 double _maxCornerError(Corners actual, List<NormPoint> truth) {
@@ -382,6 +400,26 @@ void main() {
       );
     },
   );
+
+  group('throws CornerImageException for a damaged Huffman table', () {
+    test('whose code counts overrun the segment', () {
+      final bytes = _damagedHuffmanTable(offset: 5, value: 0xFF);
+      expect(() => img.decodeJpg(bytes), throwsRangeError);
+      expect(
+        const ImageCornerDetector().detect(_saveBytes(bytes)),
+        throwsA(isA<CornerImageException>()),
+      );
+    });
+
+    test('whose id matches no component', () {
+      final bytes = _damagedHuffmanTable(offset: 4, value: 0x01);
+      expect(() => img.decodeJpg(bytes), throwsA(isA<TypeError>()));
+      expect(
+        const ImageCornerDetector().detect(_saveBytes(bytes)),
+        throwsA(isA<CornerImageException>()),
+      );
+    });
+  });
 
   test('throws CornerImageException for an undecodable file', () {
     final file = File('${_dir.path}/garbage.jpg')
