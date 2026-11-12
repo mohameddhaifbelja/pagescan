@@ -2,9 +2,49 @@
 
 Offline Android document scanner: adjustable corners, fixed page size, PDF export.
 
-It runs on Android only (tested target: Pixel 7, Android 14 to 16). It has no
-accounts, no cloud and no network access: the release manifest declares no
-`INTERNET` permission, and a test enforces that.
+It runs on Android only. Package id: `com.pagescan.pagescan`. It has no accounts
+and no cloud, and the release build cannot reach the network: its manifest
+declares no `INTERNET` permission, and a test enforces that (see Permissions).
+
+## Using the app
+
+1. Tap **Scan**, aim the camera at the page and tap the shutter. The close
+   button at the top left, or Android back, returns to the page list.
+2. Adjust the corners. The app guesses them; drag each handle onto a page
+   corner. A magnifier shows the area under your finger while you drag. If the
+   corners cross, Confirm turns off and a line of text says why. **Retake**
+   drops the photo.
+3. Choose the page size: A4, Letter, or Custom (width and height in mm, 1 to
+   1000). A document has one page size. Choosing another one re-renders every
+   earlier page at the new size.
+4. Choose a filter (Color, Gray, B&W) and tap **Confirm**.
+5. On the page list, drag a page to reorder it. Delete a page with its bin
+   icon; **Undo** in the message brings it back for a few seconds.
+6. Tap the PDF icon to export. Pick the JPEG quality (10 to 100, default 80)
+   and the file name. Characters that are not safe in a file name become `_`;
+   the cleaned name shows under the field. The app refuses to overwrite an
+   existing PDF of the same name. After saving it opens the Android share
+   sheet.
+
+The app runs in portrait only.
+
+## Where things are stored
+
+- The document (the page list) lives in memory only. It is lost when the app
+  is closed or killed. Android back on a page list with pages asks
+  "Discard N pages?" first; back on an empty list closes the app at once.
+- Working photos and rendered pages are in the app support directory
+  (`files/photos`, `files/pages`). A deleted page's files are removed once its
+  Undo is gone. Anything left over is deleted at the next start.
+- Exported PDFs are in the app's private documents directory. Other apps
+  cannot see it; the only way out is the share sheet.
+
+## Permissions
+
+Measured from the release APK: `CAMERA`, `WRITE_EXTERNAL_STORAGE` (maxSdk 28),
+`READ_EXTERNAL_STORAGE` and `ACCESS_NETWORK_STATE`. There is no `INTERNET` and
+no `RECORD_AUDIO` in release. The debug build adds `INTERNET`, which the
+Flutter tooling needs.
 
 ## Build
 
@@ -17,6 +57,11 @@ flutter build apk --release   # build/app/outputs/flutter-apk/app-release.apk
 ```
 
 The release build is signed with the debug key until a release key is set up.
+
+The release APK measured 55,181,415 bytes. It holds three ABIs: arm64-v8a,
+armeabi-v7a and x86_64. `flutter build apk --split-per-abi` builds one smaller
+APK per ABI instead (`app-arm64-v8a-release.apk` is the one for a Pixel 7);
+Flutter documents this option and adds `ABI * 1000` to each APK's version code.
 
 ## Gates
 
@@ -31,12 +76,38 @@ pre-commit run --all-files    # run every gate by hand
 The hooks call `tool/flutter.sh`, which finds Flutter through `FLUTTER_ROOT`,
 then `PATH`, then `~/flutter`, so they work when Flutter is not on `PATH`.
 
+## On-device test
+
+`integration_test/pipeline_test.dart` runs detection, warping and PDF export on
+a device:
+
+```sh
+flutter test integration_test -d <device>
+```
+
+It replaces `build/app/outputs/flutter-apk/app-debug.apk` with a test build and
+installs that build on the device. Rebuild and reinstall the app afterwards.
+
 ## Install on a device
 
 Enable USB debugging on the phone, connect it, then run:
 
 ```sh
+adb devices                   # lists phones and running emulators
 adb install -r build/app/outputs/flutter-apk/app-debug.apk
 ```
 
-`flutter install` does the same for the release APK.
+`flutter install` installs the release APK, but it uninstalls the existing app
+first, which wipes the app's data. Add `-d <device>` to either `flutter`
+command to choose a device. Emulators work too.
+
+## Known limits
+
+- Tested on an Android 14 emulator only, never on a real Pixel 7.
+- Automatic corner detection was tuned on synthetic images and has never seen
+  a real photo. When it finds no page it shows a default quad to drag.
+- A page on a desk lighter than the page may be outlined as the desk.
+- There are no landscape pages except through a Custom size.
+- Dependency versions are held back by the Dart 3.11 that ships with Flutter
+  3.41.2: `image` 4.10.x, `pdf` 3.12, `camera` 0.12.0. Because of that `image`
+  version, detection decodes the photo at full size.
