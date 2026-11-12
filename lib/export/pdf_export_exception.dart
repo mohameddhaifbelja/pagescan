@@ -40,3 +40,11 @@ class PdfAlreadyExistsException extends PdfExportException {
   PdfAlreadyExistsException(String fileName)
     : super('"$fileName" already exists. Pick another name.');
 }
+
+/// The PDF was written to [pdfPath]; only the share step failed.
+class PdfShareFailedException extends PdfExportException {
+  PdfShareFailedException(this.pdfPath, Exception cause)
+    : super('Saved ${pdfPath.split('/').last}, but sharing failed: $cause');
+
+  final String pdfPath;
+}

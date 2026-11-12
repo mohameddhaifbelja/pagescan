@@ -27,7 +27,7 @@ class PdfExportService {
   final Future<Directory> Function() documentsDirectory;
   final Future<void> Function(String pdfPath) share;
 
-  /// Returns the written PDF's path.
+  /// Returns the written PDF's path; throws [PdfShareFailedException] if only sharing failed.
   Future<String> exportAndShare(
     ScanSession session, {
     required int jpegQuality,
@@ -50,7 +50,11 @@ class PdfExportService {
       jpegQuality: jpegQuality,
       outputPath: outputPath,
     );
-    await share(outputPath);
+    try {
+      await share(outputPath);
+    } on Exception catch (e) {
+      throw PdfShareFailedException(outputPath, e);
+    }
     return outputPath;
   }
 }

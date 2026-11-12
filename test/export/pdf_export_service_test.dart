@@ -141,4 +141,27 @@ void main() {
     expect(shared, isEmpty);
     expect(existing.readAsStringSync(), 'old');
   });
+
+  test('reports a saved PDF whose sharing failed', () async {
+    service = PdfExportService(
+      exporter: exporter,
+      documentsDirectory: () async => Directory('/docs'),
+      share: (_) async => throw const FileSystemException('no share target'),
+    );
+    final session = ScanSession()..add(page('a', rendered: '/r/a.jpg'));
+
+    await expectLater(
+      service.exportAndShare(session, jpegQuality: 80, fileName: 'Receipts'),
+      throwsA(
+        isA<PdfShareFailedException>()
+            .having((e) => e.pdfPath, 'pdfPath', '/docs/Receipts.pdf')
+            .having(
+              (e) => e.message,
+              'message',
+              startsWith('Saved Receipts.pdf'),
+            ),
+      ),
+    );
+    expect(exporter.output, '/docs/Receipts.pdf');
+  });
 }
