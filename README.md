@@ -107,12 +107,13 @@ command to choose a device. Emulators work too.
 - Tested on an Android 14 emulator only, never on a real Pixel 7.
 - Automatic corner detection was tuned on synthetic images and has never seen
   a real photo. When it finds no page it shows a default quad to drag.
-- A white page on a desk lighter than the page may be outlined as the desk
-  (drag the corners onto the page), or not found at all (the default quad is
-  shown).
-- A page whose edges bow outward by 5% to 8% of their length, such as a curled
-  book page or a receipt, is not found and the default quad is shown. A bow of
-  about 3% is still found. The limit lies between the two.
+- A white page on a light-grey desk (darker than the page, lighter than the
+  floor around it) may be outlined as the desk (drag the corners onto the
+  page), or not found at all (the default quad is shown).
+- A page whose edges bow outward by about 3% of their length is found with its
+  corners slightly off (measured 0.016 of the image size, beyond the suite's
+  0.01 tolerance). Edges bowed 5% to 8% are not found and the default quad is
+  shown.
 - There are no landscape pages except through a Custom size.
 - Dependency versions are held back by the Dart 3.11 that ships with Flutter
   3.41.2: `image` 4.10.x, `pdf` 3.12, `camera` 0.12.0. Because of that `image`
