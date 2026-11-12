@@ -28,6 +28,7 @@ class CropScreen extends StatefulWidget {
     required this.imagePath,
     required this.initialCorners,
     required this.initialPageSize,
+    required this.initialFilter,
     required this.onConfirm,
     required this.onRetake,
   });
@@ -35,6 +36,7 @@ class CropScreen extends StatefulWidget {
   final String imagePath;
   final Corners initialCorners;
   final PageSize initialPageSize;
+  final ScanFilter initialFilter;
   final CropConfirm onConfirm;
   final VoidCallback onRetake;
 
@@ -45,7 +47,7 @@ class CropScreen extends StatefulWidget {
 class _CropScreenState extends State<CropScreen> {
   late Corners _corners = widget.initialCorners;
   late PageSize _pageSize = widget.initialPageSize;
-  ScanFilter _filter = ScanFilter.color;
+  late ScanFilter _filter = widget.initialFilter;
   ImageInfo? _photo;
   bool _photoFailed = false;
   late final ImageStream _stream;

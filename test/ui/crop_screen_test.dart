@@ -39,7 +39,10 @@ Future<void> precache(String path) async {
   stream.removeListener(listener);
 }
 
-Future<Harness> pumpCrop(WidgetTester tester) async {
+Future<Harness> pumpCrop(
+  WidgetTester tester, {
+  ScanFilter initialFilter = ScanFilter.color,
+}) async {
   final path = (await tester.runAsync(() async {
     final p = await writePng(200, 400);
     await precache(p);
@@ -52,6 +55,7 @@ Future<Harness> pumpCrop(WidgetTester tester) async {
         imagePath: path,
         initialCorners: Corners.inset(),
         initialPageSize: const A4(),
+        initialFilter: initialFilter,
         onConfirm: ({required corners, required pageSize, required filter}) => h
             .confirmed
             .add((corners: corners, pageSize: pageSize, filter: filter)),
@@ -153,6 +157,12 @@ void main() {
 
     expect(result.pageSize, const Letter());
     expect(result.filter, ScanFilter.grayscale);
+  });
+
+  testWidgets('starts on the initial filter', (tester) async {
+    final h = await pumpCrop(tester, initialFilter: ScanFilter.blackWhite);
+
+    expect((await confirm(tester, h)).filter, ScanFilter.blackWhite);
   });
 
   testWidgets('a custom size is validated before it is used', (tester) async {
