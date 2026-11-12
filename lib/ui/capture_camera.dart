@@ -1,4 +1,5 @@
 import 'package:camera/camera.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 enum CameraFailure { noCamera, permissionDenied, failed }
@@ -47,7 +48,7 @@ class PluginCaptureCamera implements CaptureCamera {
     try {
       await controller.initialize();
     } on CameraException catch (e) {
-      await controller.dispose();
+      await _dispose(controller);
       throw CameraError(
         e.code == 'CameraAccessDenied'
             ? CameraFailure.permissionDenied
@@ -73,8 +74,18 @@ class PluginCaptureCamera implements CaptureCamera {
   Future<void> close() async {
     final controller = _controller;
     _controller = null;
-    if (controller != null) _closing = controller.dispose();
+    if (controller != null) _closing = _dispose(controller);
     await _closing;
+  }
+
+  // A failed dispose is only logged: the stored future must not fail every
+  // later open.
+  static Future<void> _dispose(CameraController controller) async {
+    try {
+      await controller.dispose();
+    } on PlatformException catch (e) {
+      debugPrint('Camera dispose failed: ${e.code}');
+    }
   }
 
   static Future<CameraDescription> _backCamera() async {
@@ -82,6 +93,8 @@ class PluginCaptureCamera implements CaptureCamera {
     try {
       cameras = await availableCameras();
     } on CameraException {
+      throw const CameraError(CameraFailure.failed);
+    } on PlatformException {
       throw const CameraError(CameraFailure.failed);
     }
     if (cameras.isEmpty) throw const CameraError(CameraFailure.noCamera);
