@@ -12,7 +12,7 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    button at the top left, or Android back, returns to the page list.
 2. Adjust the corners. The app guesses them; drag each handle onto a page
    corner. A magnifier shows the area under your finger while you drag. If the
-   corners cross, Confirm turns off and a line of text says why. **Retake**
+   corners cross, Confirm turns off and a short message says why. **Retake**
    drops the photo.
 3. Choose the page size: A4, Letter, or Custom (width and height in mm, 1 to
    1000). A document has one page size. Choosing another one re-renders every
@@ -58,10 +58,9 @@ flutter build apk --release   # build/app/outputs/flutter-apk/app-release.apk
 
 The release build is signed with the debug key until a release key is set up.
 
-The release APK measured 55,181,415 bytes. It holds three ABIs: arm64-v8a,
+The release APK measured 55,181,435 bytes. It holds three ABIs: arm64-v8a,
 armeabi-v7a and x86_64. `flutter build apk --split-per-abi` builds one smaller
-APK per ABI instead (`app-arm64-v8a-release.apk` is the one for a Pixel 7);
-Flutter documents this option and adds `ABI * 1000` to each APK's version code.
+APK per ABI instead (`app-arm64-v8a-release.apk` is the one for a Pixel 7).
 
 ## Gates
 
@@ -85,8 +84,10 @@ a device:
 flutter test integration_test -d <device>
 ```
 
-It replaces `build/app/outputs/flutter-apk/app-debug.apk` with a test build and
-installs that build on the device. Rebuild and reinstall the app afterwards.
+It replaces `build/app/outputs/flutter-apk/app-debug.apk` with a test build,
+installs it on the device, runs it, then uninstalls the app. Uninstalling
+deletes the app's data, including every exported PDF. Reinstall the app
+afterwards.
 
 ## Install on a device
 
@@ -98,7 +99,7 @@ adb install -r build/app/outputs/flutter-apk/app-debug.apk
 ```
 
 `flutter install` installs the release APK, but it uninstalls the existing app
-first, which wipes the app's data. Add `-d <device>` to either `flutter`
+first, which wipes the app's data, including exported PDFs. Add `-d <device>` to either `flutter`
 command to choose a device. Emulators work too.
 
 ## Known limits
@@ -106,7 +107,11 @@ command to choose a device. Emulators work too.
 - Tested on an Android 14 emulator only, never on a real Pixel 7.
 - Automatic corner detection was tuned on synthetic images and has never seen
   a real photo. When it finds no page it shows a default quad to drag.
-- A page on a desk lighter than the page may be outlined as the desk.
+- A white page on a desk lighter than the page may be outlined as the desk
+  (drag the corners onto the page), or not found at all (the default quad is
+  shown).
+- A page whose edge bows by more than about 7% of its length, such as a curled
+  book page or a receipt, is not found and the default quad is shown.
 - There are no landscape pages except through a Custom size.
 - Dependency versions are held back by the Dart 3.11 that ships with Flutter
   3.41.2: `image` 4.10.x, `pdf` 3.12, `camera` 0.12.0. Because of that `image`
