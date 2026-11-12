@@ -62,10 +62,13 @@ class PdfExportService {
 /// A file-system-safe base name without the .pdf extension.
 String sanitizeFileName(String raw) {
   var name = raw
-      .replaceAll(RegExp(r'[^\p{L}\p{N} ._-]+', unicode: true), '_')
+      .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N} ._-]+', unicode: true), '_')
       .replaceFirst(RegExp(r'\.pdf\s*$', caseSensitive: false), '')
       .replaceAll(RegExp(r'^[ ._]+|[ ._]+$'), '');
-  if (name.length > 100) name = name.substring(0, 100).trimRight();
+  // 60 runes of at most 4 UTF-8 bytes each, plus .pdf, stays under the 255-byte limit.
+  if (name.runes.length > 60) {
+    name = String.fromCharCodes(name.runes.take(60)).trimRight();
+  }
   if (name.isEmpty) throw InvalidFileNameException(raw);
   return name;
 }

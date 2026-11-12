@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -93,6 +94,10 @@ void main() {
     ('  .hidden  ', 'hidden.pdf'),
     ('Reçu été', 'Reçu été.pdf'),
     ('فاتورة ٢٠٢٦', 'فاتورة ٢٠٢٦.pdf'),
+    ('हिन्दी', 'हिन्दी.pdf'),
+    ('e\u0301te', 'e\u0301te.pdf'),
+    ('中' * 120, '${'中' * 60}.pdf'),
+    ('${'a' * 59}\u{20000}${'b' * 50}', '${'a' * 59}\u{20000}.pdf'),
   ]) {
     test('sanitises "$input" to "$expected"', () async {
       final session = ScanSession()..add(page('a', rendered: '/r/a.jpg'));
@@ -104,6 +109,7 @@ void main() {
       );
 
       expect(path, '/docs/$expected');
+      expect(utf8.encode(expected).length, lessThanOrEqualTo(255));
     });
   }
 
