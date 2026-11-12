@@ -46,7 +46,8 @@ final class ImagePageWarper implements PageWarper {
     if (output.width <= 0 || output.height <= 0) {
       throw WarpException(WarpFailure.invalidOutputSize, '$output');
     }
-    if (!corners.isConvex) {
+    final finite = corners.asList.every((p) => p.x.isFinite && p.y.isFinite);
+    if (!finite || !corners.isConvex) {
       throw WarpException(WarpFailure.nonConvexQuad, '$corners');
     }
     final quality = jpegQuality;

@@ -211,6 +211,16 @@ void main() {
       );
     });
 
+    for (final bad in [double.nan, double.infinity]) {
+      test('on a $bad corner coordinate', () {
+        final corners = Corners.inset().copyWithCorner(2, NormPoint(bad, 0.9));
+        expect(
+          warpTo('${dir.path}/any.jpg', corners, const PixelSize(1, 1)),
+          failsWith(WarpFailure.nonConvexQuad),
+        );
+      });
+    }
+
     test('on a non-positive output size', () {
       expect(
         warpTo('${dir.path}/any.jpg', Corners.inset(), const PixelSize(0, 10)),
