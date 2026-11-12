@@ -8,6 +8,7 @@ import 'package:pagescan/core/model/corners.dart';
 import 'package:pagescan/core/model/page_size.dart';
 import 'package:pagescan/core/model/scan_filter.dart';
 import 'package:pagescan/core/model/scan_page.dart';
+import 'package:pagescan/export/pdf_export_exception.dart';
 import 'package:pagescan/session/scan_session.dart';
 import 'package:pagescan/ui/pages_screen.dart';
 
@@ -50,10 +51,10 @@ bool exportEnabled(WidgetTester tester) =>
         .onPressed !=
     null;
 
-Future<void> noExport({
+Future<String> noExport({
   required int jpegQuality,
   required String fileName,
-}) async {}
+}) async => '/docs/$fileName.pdf';
 
 void main() {
   testWidgets('shows the empty state when there are no pages', (tester) async {
@@ -173,8 +174,10 @@ void main() {
     await pumpScreen(
       tester,
       sessionOf(['a']),
-      onExport: ({required jpegQuality, required fileName}) async =>
-          calls.add((jpegQuality, fileName)),
+      onExport: ({required jpegQuality, required fileName}) async {
+        calls.add((jpegQuality, fileName));
+        return '/docs/$fileName.pdf';
+      },
     );
 
     await tester.tap(exportButton);
@@ -192,7 +195,7 @@ void main() {
   testWidgets('shows progress while exporting and the error if it fails', (
     tester,
   ) async {
-    final done = Completer<void>();
+    final done = Completer<String>();
     await pumpScreen(
       tester,
       sessionOf(['a']),
@@ -240,5 +243,37 @@ void main() {
       name.text,
       matches(RegExp(r'^Scan \d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}$')),
     );
+  });
+
+  testWidgets('says which file was saved', (tester) async {
+    await pumpScreen(tester, sessionOf(['a']), onExport: noExport);
+
+    await tester.tap(exportButton);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Receipts');
+    await tester.tap(find.widgetWithText(FilledButton, 'Export'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Saved Receipts.pdf'), findsOneWidget);
+  });
+
+  testWidgets('a share failure reports the PDF as saved', (tester) async {
+    await pumpScreen(
+      tester,
+      sessionOf(['a']),
+      onExport: ({required jpegQuality, required fileName}) async =>
+          throw PdfShareFailedException(
+            '/docs/x.pdf',
+            const FileSystemException('no target'),
+          ),
+    );
+
+    await tester.tap(exportButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Export'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Saved x.pdf, but sharing failed'), findsOne);
+    expect(find.textContaining('Export failed'), findsNothing);
   });
 }

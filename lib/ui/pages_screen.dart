@@ -5,12 +5,16 @@ import 'package:flutter/material.dart';
 import '../core/model/page_size.dart';
 import '../core/model/scan_filter.dart';
 import '../core/model/scan_page.dart';
+import '../export/pdf_export_exception.dart';
 import '../session/scan_session.dart';
 import 'export_sheet.dart';
 
-/// Exports the session; an [Exception] it throws is shown on the screen.
+/// Exports the session and returns the saved PDF's path; an [Exception] it throws is shown.
 typedef ExportCallback =
-    Future<void> Function({required int jpegQuality, required String fileName});
+    Future<String> Function({
+      required int jpegQuality,
+      required String fileName,
+    });
 
 /// The document's pages: reorder, delete, scan another, or export them as a PDF.
 class PagesScreen extends StatefulWidget {
@@ -50,10 +54,17 @@ class _PagesScreenState extends State<PagesScreen> {
       _error = null;
     });
     try {
-      await onExport(
+      final pdfPath = await onExport(
         jpegQuality: request.jpegQuality,
         fileName: request.fileName,
       );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Saved ${pdfPath.split('/').last}')),
+        );
+      }
+    } on PdfShareFailedException catch (e) {
+      if (mounted) setState(() => _error = e.message);
     } on Exception catch (e) {
       if (mounted) setState(() => _error = 'Export failed: $e');
     } finally {
