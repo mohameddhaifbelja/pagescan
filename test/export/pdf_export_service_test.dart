@@ -115,4 +115,30 @@ void main() {
       throwsA(isA<InvalidFileNameException>()),
     );
   });
+
+  test('refuses to overwrite an existing PDF and shares nothing', () async {
+    final dir = Directory.systemTemp.createTempSync('export_service_test');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final existing = File('${dir.path}/Receipts.pdf')..writeAsStringSync('old');
+    service = PdfExportService(
+      exporter: exporter,
+      documentsDirectory: () async => dir,
+      share: (path) async => shared.add(path),
+    );
+    final session = ScanSession()..add(page('a', rendered: '/r/a.jpg'));
+
+    await expectLater(
+      service.exportAndShare(session, jpegQuality: 80, fileName: 'Receipts'),
+      throwsA(
+        isA<PdfAlreadyExistsException>().having(
+          (e) => e.message,
+          'message',
+          contains('Pick another name'),
+        ),
+      ),
+    );
+    expect(exporter.paths, isNull);
+    expect(shared, isEmpty);
+    expect(existing.readAsStringSync(), 'old');
+  });
 }

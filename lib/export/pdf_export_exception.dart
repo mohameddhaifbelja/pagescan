@@ -35,3 +35,8 @@ class InvalidFileNameException extends PdfExportException {
   InvalidFileNameException(String name)
     : super('"$name" is not a usable file name.');
 }
+
+class PdfAlreadyExistsException extends PdfExportException {
+  PdfAlreadyExistsException(String fileName)
+    : super('"$fileName" already exists. Pick another name.');
+}

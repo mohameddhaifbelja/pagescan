@@ -41,6 +41,9 @@ class PdfExportService {
     final name = sanitizeFileName(fileName);
     final dir = await documentsDirectory();
     final outputPath = '${dir.path}/$name.pdf';
+    if (File(outputPath).existsSync()) {
+      throw PdfAlreadyExistsException('$name.pdf');
+    }
     await exporter.export(
       pageImagePaths: paths,
       pageSize: session.pageSize,
