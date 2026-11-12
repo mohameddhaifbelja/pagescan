@@ -103,7 +103,7 @@ void main() {
         await timed(
           'photo$i',
           timings,
-          () => writePhoto(photo, page, sensorRotated: i == 1),
+          () => writePhoto(photo, page, sensorRotated: i == 0),
         );
 
         final corners = await timed(
@@ -112,7 +112,7 @@ void main() {
           () => const ImageCornerDetector().detect(photo),
         );
         expect(corners, isNotNull, reason: 'page $i found');
-        expect(maxCornerError(corners!, page), lessThan(0.02));
+        expect(maxCornerError(corners!, page), lessThan(0.005));
 
         final out = '${dir.path}/page$i.jpg';
         await timed(
