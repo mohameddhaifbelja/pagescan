@@ -29,11 +29,11 @@ final class WarpException implements Exception {
   String toString() => 'WarpException(${reason.name}): $message';
 }
 
+const _jpegQuality = 95;
+
 /// Pure-Dart [PageWarper]: decode, homography warp, filter and JPEG encode on a worker isolate.
 final class ImagePageWarper implements PageWarper {
-  const ImagePageWarper({this.jpegQuality = 95});
-
-  final int jpegQuality;
+  const ImagePageWarper();
 
   @override
   Future<void> warp({
@@ -50,9 +50,8 @@ final class ImagePageWarper implements PageWarper {
     if (!finite || !corners.isConvex) {
       throw WarpException(WarpFailure.nonConvexQuad, '$corners');
     }
-    final quality = jpegQuality;
     final jpeg = await Isolate.run(
-      () => _render(sourcePath, corners, output, filter, quality),
+      () => _render(sourcePath, corners, output, filter),
     );
     await File(outputPath).writeAsBytes(jpeg, flush: true);
   }
@@ -63,7 +62,6 @@ Uint8List _render(
   Corners corners,
   PixelSize output,
   ScanFilter filter,
-  int quality,
 ) {
   final src = _decodeUpright(sourcePath);
   final w = output.width.toDouble();
@@ -85,7 +83,8 @@ Uint8List _render(
     numChannels: page.channels,
   );
   // The JPEG encoder reads one-channel pixels as red only, so widen gray to RGB.
-  return img.encodeJpg(image.convert(numChannels: 3), quality: quality);
+  final rgb = page.channels == 1 ? image.convert(numChannels: 3) : image;
+  return img.encodeJpg(rgb, quality: _jpegQuality);
 }
 
 Raster _decodeUpright(String path) {
@@ -97,7 +96,10 @@ Raster _decodeUpright(String path) {
   if (decoded == null) {
     throw WarpException(WarpFailure.sourceUndecodable, path);
   }
-  final upright = img.bakeOrientation(decoded);
+  // decodeJpg already bakes EXIF orientation and clears the tag; only other formats keep it.
+  final upright = decoded.exif.imageIfd.hasOrientation
+      ? img.bakeOrientation(decoded)
+      : decoded;
   return Raster(
     upright.width,
     upright.height,
