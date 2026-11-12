@@ -55,7 +55,7 @@ class PdfExportService {
 /// A file-system-safe base name without the .pdf extension.
 String sanitizeFileName(String raw) {
   var name = raw
-      .replaceAll(RegExp(r'[^A-Za-z0-9 ._-]+'), '_')
+      .replaceAll(RegExp(r'[^\p{L}\p{N} ._-]+', unicode: true), '_')
       .replaceFirst(RegExp(r'\.pdf\s*$', caseSensitive: false), '')
       .replaceAll(RegExp(r'^[ ._]+|[ ._]+$'), '');
   if (name.length > 100) name = name.substring(0, 100).trimRight();

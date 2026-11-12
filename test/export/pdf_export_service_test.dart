@@ -91,6 +91,8 @@ void main() {
     ('../../etc/passwd', 'etc_passwd.pdf'),
     ('a/b:c*?.PDF', 'a_b_c.pdf'),
     ('  .hidden  ', 'hidden.pdf'),
+    ('Reçu été', 'Reçu été.pdf'),
+    ('فاتورة ٢٠٢٦', 'فاتورة ٢٠٢٦.pdf'),
   ]) {
     test('sanitises "$input" to "$expected"', () async {
       final session = ScanSession()..add(page('a', rendered: '/r/a.jpg'));
