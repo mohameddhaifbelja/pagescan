@@ -174,6 +174,39 @@ void main() {
     expect(exits, hasLength(1));
   });
 
+  testWidgets('Scan after a delete discards the deleted page\'s files', (
+    tester,
+  ) async {
+    await pumpView(tester);
+    await captureAndConfirm(tester);
+    await tester.pumpAndSettle();
+    final page = h.session.pages.single;
+    final files = [File(page.sourcePath), File(page.renderedPath!)];
+    expect(files.every((f) => f.existsSync()), isTrue);
+
+    await tester.tap(find.byTooltip('Delete page 1'));
+    await tester.pump();
+    await tester.tap(find.text('Scan'));
+    await settle(tester, () => files.every((f) => !f.existsSync()));
+  });
+
+  testWidgets('back after deleting the only page exits without asking', (
+    tester,
+  ) async {
+    final exits = recordExits(tester);
+    await pumpView(tester);
+    await captureAndConfirm(tester);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Delete page 1'));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(exits, hasLength(1));
+  });
+
   testWidgets('back from the camera returns to the pages', (tester) async {
     await pumpView(tester);
     await tester.tap(find.text('Scan'));
