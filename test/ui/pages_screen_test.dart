@@ -226,4 +226,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Undo'), findsNothing);
   });
+
+  testWidgets('the default file name carries the date and time', (
+    tester,
+  ) async {
+    await pumpScreen(tester, sessionOf(['a']), onExport: noExport);
+
+    await tester.tap(exportButton);
+    await tester.pumpAndSettle();
+
+    final name = tester.widget<TextField>(find.byType(TextField)).controller!;
+    expect(
+      name.text,
+      matches(RegExp(r'^Scan \d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}$')),
+    );
+  });
 }
