@@ -144,6 +144,13 @@ void main() {
   for (final (seed, error) in [(11, 'LateError'), (73, '_TypeError')]) {
     test('rejects a damaged JPEG whose decoder throws $error', () {
       final path = writeDamagedJpeg(seed);
+      expect(
+        () => img.decodeJpg(File(path).readAsBytesSync()),
+        throwsA(
+          allOf(isNot(isA<RangeError>()), isNot(isA<img.ImageException>())),
+        ),
+        reason: 'the fixture must still hit the catch-all, not a typed error',
+      );
 
       expect(
         exportPdf([path], jpegQuality: 80),

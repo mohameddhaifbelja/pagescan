@@ -32,9 +32,9 @@ abstract interface class CaptureCamera {
 class PluginCaptureCamera implements CaptureCamera {
   CameraController? _controller;
 
-  // The plugin's dispose unbinds shared CameraX state, so a new open waits for
-  // the previous close to finish or the old unbind could kill the new preview.
-  Future<void>? _closing;
+  // The plugin's dispose unbinds app-wide CameraX state, so any instance's open
+  // waits for the last close to finish or the old unbind could kill the new preview.
+  static Future<void>? _closing;
 
   @override
   Future<void> open() async {
@@ -63,8 +63,10 @@ class PluginCaptureCamera implements CaptureCamera {
 
   @override
   Future<String> takePicture() async {
+    final controller = _controller;
+    if (controller == null) throw const CameraError(CameraFailure.failed);
     try {
-      return (await _controller!.takePicture()).path;
+      return (await controller.takePicture()).path;
     } on CameraException {
       throw const CameraError(CameraFailure.failed);
     }

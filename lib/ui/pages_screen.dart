@@ -9,7 +9,7 @@ import '../export/pdf_export_exception.dart';
 import '../session/scan_session.dart';
 import 'export_sheet.dart';
 
-/// Exports the session and returns the saved PDF's path; an [Exception] it throws is shown.
+/// Exports the session and returns the saved PDF's path; anything it throws is shown.
 typedef ExportCallback =
     Future<String> Function({
       required int jpegQuality,

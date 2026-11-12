@@ -113,4 +113,33 @@ void main() {
     await opening;
     expect(platform.created, 2);
   });
+
+  test('a new camera waits for another camera\'s dispose to finish', () async {
+    final first = PluginCaptureCamera();
+    await first.open();
+    platform.disposeGate = Completer();
+    final closing = first.close();
+    final opening = PluginCaptureCamera().open();
+    await pumpEventQueue();
+
+    expect(platform.created, 1);
+
+    platform.disposeGate!.complete();
+    await closing;
+    await opening;
+    expect(platform.created, 2);
+  });
+
+  test('taking a picture with a closed camera is a CameraError', () async {
+    await expectLater(
+      PluginCaptureCamera().takePicture(),
+      throwsA(
+        isA<CameraError>().having(
+          (e) => e.failure,
+          'failure',
+          CameraFailure.failed,
+        ),
+      ),
+    );
+  });
 }
