@@ -34,8 +34,12 @@ const _pages = [
   ],
 ];
 
-/// A light page quad on a dark desk, as a camera-sized JPEG.
-Future<void> writePhoto(String path, List<NormPoint> page) => Isolate.run(() {
+/// A light page quad on a dark desk; [sensorRotated] stores it as a phone does.
+Future<void> writePhoto(
+  String path,
+  List<NormPoint> page, {
+  required bool sensorRotated,
+}) => Isolate.run(() {
   final image = img.Image(width: _photoWidth, height: _photoHeight);
   img.fill(image, color: img.ColorRgb8(40, 40, 40));
   img.fillPolygon(
@@ -45,7 +49,10 @@ Future<void> writePhoto(String path, List<NormPoint> page) => Isolate.run(() {
     ],
     color: img.ColorRgb8(240, 240, 235),
   );
-  File(path).writeAsBytesSync(img.encodeJpg(image, quality: 92));
+  final stored = sensorRotated
+      ? (img.copyRotate(image, angle: -90)..exif.imageIfd.orientation = 6)
+      : image;
+  File(path).writeAsBytesSync(img.encodeJpg(stored, quality: 92));
 });
 
 double maxCornerError(Corners actual, List<NormPoint> truth) {
@@ -93,7 +100,11 @@ void main() {
 
       for (final (i, page) in _pages.indexed) {
         final photo = '${dir.path}/photo$i.jpg';
-        await timed('photo$i', timings, () => writePhoto(photo, page));
+        await timed(
+          'photo$i',
+          timings,
+          () => writePhoto(photo, page, sensorRotated: i == 1),
+        );
 
         final corners = await timed(
           'detect$i',
