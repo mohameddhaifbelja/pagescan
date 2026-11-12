@@ -32,13 +32,20 @@ abstract interface class CaptureCamera {
 class PluginCaptureCamera implements CaptureCamera {
   CameraController? _controller;
 
-  // The plugin's dispose unbinds app-wide CameraX state, so any instance's open
-  // waits for the last close to finish or the old unbind could kill the new preview.
-  static Future<void>? _closing;
+  // The plugin's dispose unbinds app-wide CameraX state, so every open and close
+  // of every instance runs in turn, or an old unbind could kill a new preview.
+  static Future<void> _turn = Future.value();
+
+  static Future<void> _inTurn(Future<void> Function() body) {
+    final result = _turn.then((_) => body());
+    _turn = result.then((_) {}, onError: (_) {});
+    return result;
+  }
 
   @override
-  Future<void> open() async {
-    await _closing;
+  Future<void> open() => _inTurn(_open);
+
+  Future<void> _open() async {
     if (_controller != null) return;
     final controller = CameraController(
       await _backCamera(),
@@ -73,15 +80,13 @@ class PluginCaptureCamera implements CaptureCamera {
   }
 
   @override
-  Future<void> close() async {
+  Future<void> close() => _inTurn(() async {
     final controller = _controller;
     _controller = null;
-    if (controller != null) _closing = _dispose(controller);
-    await _closing;
-  }
+    if (controller != null) await _dispose(controller);
+  });
 
-  // A failed dispose is only logged: the stored future must not fail every
-  // later open.
+  // A failed dispose is only logged: the camera is gone either way.
   static Future<void> _dispose(CameraController controller) async {
     try {
       await controller.dispose();

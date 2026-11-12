@@ -11,7 +11,9 @@ class _FakeCameraPlatform extends CameraPlatform
   bool listThrows = false;
   bool disposeThrows = false;
   Completer<void>? disposeGate;
+  Completer<void>? initializeGate;
   int created = 0;
+  final log = <String>[];
 
   @override
   Future<List<CameraDescription>> availableCameras() async {
@@ -29,7 +31,10 @@ class _FakeCameraPlatform extends CameraPlatform
   Future<int> createCameraWithSettings(
     CameraDescription description,
     MediaSettings? settings,
-  ) async => ++created;
+  ) async {
+    log.add('init ${++created}');
+    return created;
+  }
 
   @override
   Stream<DeviceOrientationChangedEvent> onDeviceOrientationChanged() =>
@@ -57,10 +62,11 @@ class _FakeCameraPlatform extends CameraPlatform
   Future<void> initializeCamera(
     int cameraId, {
     ImageFormatGroup imageFormatGroup = ImageFormatGroup.unknown,
-  }) async {}
+  }) async => initializeGate?.future;
 
   @override
   Future<void> dispose(int cameraId) async {
+    log.add('dispose $cameraId');
     await disposeGate?.future;
     if (disposeThrows) throw PlatformException(code: 'unbind');
   }
@@ -129,6 +135,27 @@ void main() {
     await opening;
     expect(platform.created, 2);
   });
+
+  test(
+    'a camera closed while opening is disposed before the next opens',
+    () async {
+      platform.initializeGate = Completer();
+      final first = PluginCaptureCamera();
+      final firstOpening = first.open();
+      await pumpEventQueue();
+      final closing = first.close();
+      final opening = PluginCaptureCamera().open();
+      await pumpEventQueue();
+
+      expect(platform.log, ['init 1']);
+
+      platform.initializeGate!.complete();
+      await firstOpening;
+      await closing;
+      await opening;
+      expect(platform.log, ['init 1', 'dispose 1', 'init 2']);
+    },
+  );
 
   test('taking a picture with a closed camera is a CameraError', () async {
     await expectLater(
