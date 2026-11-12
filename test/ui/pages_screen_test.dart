@@ -214,4 +214,16 @@ void main() {
     expect(find.textContaining('Disk full'), findsOneWidget);
     expect(exportEnabled(tester), isTrue);
   });
+
+  testWidgets('the undo snackbar times out', (tester) async {
+    await pumpScreen(tester, sessionOf(['a', 'b']));
+
+    await tester.tap(find.byTooltip('Delete page 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Undo'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('Undo'), findsNothing);
+  });
 }

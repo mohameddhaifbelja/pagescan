@@ -69,6 +69,7 @@ class _PagesScreenState extends State<PagesScreen> {
       ..showSnackBar(
         SnackBar(
           content: Text('Page ${index + 1} deleted'),
+          persist: false,
           action: SnackBarAction(
             label: 'Undo',
             onPressed: () => _session
