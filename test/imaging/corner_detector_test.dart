@@ -265,6 +265,32 @@ void main() {
     expect(await _detect(_scene(lShape)), isNull);
   });
 
+  test(
+    'returns null for a hexagon, whose best quad leaves out too much',
+    () async {
+      final hexagon = [
+        for (var i = 0; i < 6; i++)
+          NormPoint(
+            0.5 + 230 / _w * math.cos(2 * math.pi * i / 6),
+            0.5 + 230 / _h * math.sin(2 * math.pi * i / 6),
+          ),
+      ];
+      expect(await _detect(_scene(hexagon)), isNull);
+    },
+  );
+
+  test('returns null for a C-shaped region whose hull is a quad', () async {
+    final image = _block(
+      _scene(_axisAligned),
+      40,
+      x0: 0.5,
+      y0: 0.35,
+      x1: 0.8,
+      y1: 0.65,
+    );
+    expect(await _detect(image), isNull);
+  });
+
   test('returns null when page and background barely differ', () async {
     expect(
       await _detect(_scene(_skewed, background: 250, pageGrey: 238)),

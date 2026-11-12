@@ -22,7 +22,7 @@ const maxAreaFraction = 0.95;
 /// Minimum share of its convex hull the hole-filled region must cover.
 const minSolidity = 0.9;
 
-/// Minimum ratio between the quad's area and the region's hull area, either way round.
+/// Minimum ratio of the quad's area to the region's hull area.
 const minQuadFit = 0.9;
 
 /// Interior angles outside this range are not a photographed page.
@@ -280,10 +280,8 @@ Corners? _pageQuad(_Region region) {
     return null;
   }
   final hullArea = polygonArea(hull);
-  final fit = area / hullArea;
   if (region.filledArea / hullArea < minSolidity ||
-      fit < minQuadFit ||
-      fit > 1 / minQuadFit) {
+      area / hullArea < minQuadFit) {
     return null;
   }
   final angles = cornerAnglesDeg(quad);
