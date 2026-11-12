@@ -325,6 +325,13 @@ void main() {
     await _expectCorners(stored, _skewed);
   });
 
+  test('finds the page in a camera-size EXIF-rotated 3072x4080 JPEG', () async {
+    final upright = _scene(_skewed, width: 3072, height: 4080);
+    final stored = img.copyRotate(upright, angle: -90)
+      ..exif.imageIfd.orientation = 6;
+    await _expectCorners(stored, _skewed);
+  });
+
   test('finds a light grey page on a white background', () async {
     await _expectCorners(
       _scene(_skewed, background: 250, pageGrey: 205),
