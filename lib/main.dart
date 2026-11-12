@@ -9,19 +9,18 @@ import 'session/scan_session.dart';
 import 'ui/capture_camera.dart';
 import 'ui/scan_flow_view.dart';
 
-void main() {
-  runApp(
-    PagescanApp(
-      flow: ScanFlow(
-        session: ScanSession(),
-        detector: const ImageCornerDetector(),
-        warper: const ImagePageWarper(),
-        newCamera: PluginCaptureCamera.new,
-        storageDirectory: getApplicationSupportDirectory,
-      ),
-      exportService: PdfExportService.platform(),
-    ),
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final flow = ScanFlow(
+    session: ScanSession(),
+    detector: const ImageCornerDetector(),
+    warper: const ImagePageWarper(),
+    newCamera: PluginCaptureCamera.new,
+    storageDirectory: getApplicationSupportDirectory,
   );
+  // The document lives only in memory, so files from an earlier run are orphans.
+  await flow.deleteLeftovers();
+  runApp(PagescanApp(flow: flow, exportService: PdfExportService.platform()));
 }
 
 class PagescanApp extends StatelessWidget {

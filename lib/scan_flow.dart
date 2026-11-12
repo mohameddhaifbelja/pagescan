@@ -82,6 +82,15 @@ class ScanFlow extends ChangeNotifier {
     return notice;
   }
 
+  /// Deletes the photos and pages of an earlier run; call while the session is empty.
+  Future<void> deleteLeftovers() async {
+    final root = (await storageDirectory()).path;
+    for (final name in ['photos', 'pages']) {
+      final directory = Directory('$root/$name');
+      if (await directory.exists()) await directory.delete(recursive: true);
+    }
+  }
+
   void scan() {
     if (_progress != null) return;
     _show(CaptureStage(newCamera()));
@@ -93,14 +102,16 @@ class ScanFlow extends ChangeNotifier {
     final id = _newId();
     _progress = 'Finding the page';
     _show(const DetectingStage());
+    String? photo;
     try {
-      final photo = '${(await _subdirectory('photos')).path}/$id.jpg';
+      photo = '${(await _subdirectory('photos')).path}/$id.jpg';
       await File(cachePath).copy(photo);
       final corners = await _detect(photo);
       _stage = CropStage(pageId: id, photoPath: photo, corners: corners);
     } catch (e) {
       // UI boundary: the user must see any failure, then gets a fresh camera.
       _notice = 'Could not read the photo: $e';
+      await _deleteQuietly(photo);
       _stage = CaptureStage(newCamera());
     }
     _progress = null;

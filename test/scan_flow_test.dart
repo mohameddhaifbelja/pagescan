@@ -165,6 +165,18 @@ void main() {
     expect(h.cameras, hasLength(2));
     expect(h.flow.takeNotice(), contains('boom'));
     expect(h.flow.takeNotice(), isNull);
+    expect(Directory('${h.root.path}/store/photos').listSync(), isEmpty);
+  });
+
+  test('leftovers of an earlier run are deleted', () async {
+    await h.scanPage();
+    final other = File('${h.root.path}/store/other')..writeAsStringSync('x');
+    await h.flow.deleteLeftovers();
+
+    expect(Directory('${h.root.path}/store/photos').existsSync(), isFalse);
+    expect(Directory('${h.root.path}/store/pages').existsSync(), isFalse);
+    expect(other.existsSync(), isTrue);
+    await h.flow.deleteLeftovers();
   });
 
   test('confirm renders at 200 dpi and adds the page', () async {
