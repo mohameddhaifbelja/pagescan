@@ -65,7 +65,8 @@ class _PagesScreenState extends State<PagesScreen> {
       }
     } on PdfShareFailedException catch (e) {
       if (mounted) setState(() => _error = e.message);
-    } on Exception catch (e) {
+    } catch (e) {
+      // UI boundary: any Error left uncaught here would fail the export silently.
       if (mounted) setState(() => _error = 'Export failed: $e');
     } finally {
       if (mounted) setState(() => _exporting = false);

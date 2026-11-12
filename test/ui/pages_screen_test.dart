@@ -276,4 +276,22 @@ void main() {
     expect(find.textContaining('Saved x.pdf, but sharing failed'), findsOne);
     expect(find.textContaining('Export failed'), findsNothing);
   });
+
+  testWidgets('an Error from the export is shown as a failure', (tester) async {
+    await pumpScreen(
+      tester,
+      sessionOf(['a']),
+      onExport: ({required jpegQuality, required fileName}) async =>
+          throw StateError('isolate died'),
+    );
+
+    await tester.tap(exportButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Export'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.textContaining('Export failed'), findsOne);
+    expect(find.textContaining('isolate died'), findsOne);
+  });
 }
