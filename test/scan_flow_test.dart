@@ -183,6 +183,19 @@ void main() {
     await h.flow.deleteLeftovers();
   });
 
+  test('leftovers that cannot be deleted do not stop the app', () async {
+    final flow = ScanFlow(
+      session: h.session,
+      detector: h.detector,
+      warper: h.warper,
+      newCamera: () => FakeCamera(h.cachePhoto),
+      storageDirectory: () async =>
+          throw const FileSystemException('Storage unavailable'),
+    );
+
+    await expectLater(flow.deleteLeftovers(), completes);
+  });
+
   test('confirm renders at 200 dpi and adds the page', () async {
     await h.scanPage();
 

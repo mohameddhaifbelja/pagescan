@@ -84,10 +84,15 @@ class ScanFlow extends ChangeNotifier {
 
   /// Deletes the photos and pages of an earlier run; call while the session is empty.
   Future<void> deleteLeftovers() async {
-    final root = (await storageDirectory()).path;
-    for (final name in ['photos', 'pages']) {
-      final directory = Directory('$root/$name');
-      if (await directory.exists()) await directory.delete(recursive: true);
+    try {
+      final root = (await storageDirectory()).path;
+      for (final name in ['photos', 'pages']) {
+        final directory = Directory('$root/$name');
+        if (await directory.exists()) await directory.delete(recursive: true);
+      }
+    } on FileSystemException catch (e) {
+      // Leftovers only waste space; the app must still start.
+      debugPrint('Could not delete leftovers: ${e.message}');
     }
   }
 
