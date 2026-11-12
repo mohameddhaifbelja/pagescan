@@ -125,19 +125,21 @@ class ScanFlow extends ChangeNotifier {
         ? const <ScanPage>[]
         : session.pages;
     final rendered = await _renderAll([...earlier, page], pageSize);
-    _progress = null;
     if (rendered == null) {
+      _progress = null;
       notifyListeners();
       return;
     }
+    // Commit before clearing progress: a listener may call cancel or retake.
+    final stale = [for (final p in earlier) p.renderedPath];
     session.setPageSize(pageSize);
-    for (final page in rendered.take(earlier.length)) {
-      final stale = session.pages.firstWhere((p) => p.id == page.id);
-      session.update(page);
-      await _deleteQuietly(stale.renderedPath);
-    }
+    rendered.take(earlier.length).forEach(session.update);
     session.add(rendered.last);
+    _progress = null;
     _show(const PagesStage());
+    for (final path in stale) {
+      await _deleteQuietly(path);
+    }
   }
 
   Future<void> retake() async {

@@ -230,6 +230,28 @@ void main() {
     expect(h.flow.takeNotice(), contains('gone'));
   });
 
+  test('cancel during the commit cannot drop the new page\'s photo', () async {
+    await h.scanPage();
+    h.flow.scan();
+    await h.flow.captured(h.cachePhoto);
+    h.session.addListener(h.flow.cancel);
+    await h.flow.confirm(
+      corners: detected,
+      pageSize: const Letter(),
+      filter: ScanFilter.grayscale,
+    );
+    h.session.removeListener(h.flow.cancel);
+    await pumpEventQueue();
+
+    expect(h.flow.stage, isA<PagesStage>());
+    expect(h.session.pageSize, const Letter());
+    expect(h.session.pages, hasLength(2));
+    for (final page in h.session.pages) {
+      expect(File(page.sourcePath).existsSync(), isTrue);
+      expect(File(page.renderedPath!).existsSync(), isTrue);
+    }
+  });
+
   test('retake drops the photo and opens a new camera', () async {
     h.flow.scan();
     await h.flow.captured(h.cachePhoto);
