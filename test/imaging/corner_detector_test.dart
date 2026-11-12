@@ -63,6 +63,16 @@ String _save(img.Image image) {
   return file.path;
 }
 
+/// A regular polygon centred in the frame, [radius] in pixels.
+List<NormPoint> _regularPolygon(int sides, double radius, {double phase = 0}) =>
+    [
+      for (var i = 0; i < sides; i++)
+        NormPoint(
+          0.5 + radius / _w * math.cos(phase + 2 * math.pi * i / sides),
+          0.5 + radius / _h * math.sin(phase + 2 * math.pi * i / sides),
+        ),
+    ];
+
 String _saveBytes(Uint8List bytes) {
   final file = File('${_dir.path}/damaged${_fileCount++}.jpg')
     ..writeAsBytesSync(bytes);
@@ -311,14 +321,7 @@ void main() {
   test(
     'returns null for a hexagon, whose best quad leaves out too much',
     () async {
-      final hexagon = [
-        for (var i = 0; i < 6; i++)
-          NormPoint(
-            0.5 + 230 / _w * math.cos(2 * math.pi * i / 6),
-            0.5 + 230 / _h * math.sin(2 * math.pi * i / 6),
-          ),
-      ];
-      expect(await _detect(_scene(hexagon)), isNull);
+      expect(await _detect(_scene(_regularPolygon(6, 230))), isNull);
     },
   );
 
@@ -332,6 +335,43 @@ void main() {
       y1: 0.65,
     );
     expect(await _detect(image), isNull);
+  });
+
+  group('returns null for a page-free shape a quad only loosely fits', () {
+    test('a circle', () async {
+      expect(await _detect(_scene(_regularPolygon(180, 180))), isNull);
+    });
+
+    test('a regular octagon', () async {
+      final octagon = _regularPolygon(8, 270, phase: math.pi / 8);
+      expect(await _detect(_scene(octagon)), isNull);
+    });
+
+    test('a square with chamfered corners', () async {
+      const c = 0.14;
+      const chamfered = [
+        NormPoint(0.2 + c, 0.2),
+        NormPoint(0.8 - c, 0.2),
+        NormPoint(0.8, 0.2 + c * 0.75),
+        NormPoint(0.8, 0.8 - c * 0.75),
+        NormPoint(0.8 - c, 0.8),
+        NormPoint(0.2 + c, 0.8),
+        NormPoint(0.2, 0.8 - c * 0.75),
+        NormPoint(0.2, 0.2 + c * 0.75),
+      ];
+      expect(await _detect(_scene(chamfered)), isNull);
+    });
+  });
+
+  test('finds a page with a small folded corner', () async {
+    const folded = [
+      NormPoint(0.25, 0.2),
+      NormPoint(0.65, 0.21),
+      NormPoint(0.75, 0.3),
+      NormPoint(0.73, 0.75),
+      NormPoint(0.27, 0.73),
+    ];
+    expect(await _detect(_scene(folded)), isNotNull);
   });
 
   test('returns null when page and background barely differ', () async {

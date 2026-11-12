@@ -32,6 +32,10 @@ const maxCornerAngleDeg = 135.0;
 /// A quad with more corners than this on the frame border is scenery cut off by the frame, such as a wall or desk.
 const maxCornersOnFrame = 2;
 
+/// Minimum share of outline points within [maxSideDistance] working pixels of a quad side; rounded or many-sided shapes fall short.
+const minOnSideShare = 0.8;
+const maxSideDistance = 3.0;
+
 /// Minimum gap between the mean grey of the two Otsu classes, on a 0..255 scale.
 const minContrast = 20.0;
 
@@ -283,6 +287,7 @@ Corners? _pageQuad(_Region region) {
   if (angles.any((a) => a < minCornerAngleDeg || a > maxCornerAngleDeg)) {
     return null;
   }
+  if (_onSideShare(region.outline, quad) < minOnSideShare) return null;
   return Corners.fromUnordered([
     for (final p in quad)
       NormPoint(
@@ -290,4 +295,17 @@ Corners? _pageQuad(_Region region) {
         (p.y / region.height).clamp(0.0, 1.0),
       ),
   ]);
+}
+
+/// Share of [points] within [maxSideDistance] of the line through a side of [quad].
+double _onSideShare(List<Pt> points, List<Pt> quad) {
+  bool nearSide(Pt p) => [
+    for (var i = 0; i < 4; i++) (quad[i], quad[(i + 1) % 4]),
+  ].any((side) => _lineDistance(p, side.$1, side.$2) <= maxSideDistance);
+  return points.where(nearSide).length / points.length;
+}
+
+double _lineDistance(Pt p, Pt a, Pt b) {
+  final d = b - a;
+  return ((p.x - a.x) * d.y - (p.y - a.y) * d.x).abs() / d.magnitude;
 }
