@@ -113,7 +113,7 @@ class ScanFlow extends ChangeNotifier {
     String? photo;
     try {
       photo = '${(await _subdirectory('photos')).path}/$id.jpg';
-      await _move(cachePath, photo);
+      await File(cachePath).rename(photo);
       final corners = await _detect(photo);
       _stage = CropStage(pageId: id, photoPath: photo, corners: corners);
     } catch (e) {
@@ -250,16 +250,6 @@ class ScanFlow extends ChangeNotifier {
   void _show(ScanStage stage) {
     _stage = stage;
     notifyListeners();
-  }
-
-  /// Renames, or copies and deletes when [from] is on another file system.
-  static Future<void> _move(String from, String to) async {
-    try {
-      await File(from).rename(to);
-    } on FileSystemException {
-      await File(from).copy(to);
-      await File(from).delete();
-    }
   }
 
   /// A leftover file only wastes space, so a failed delete is logged, not shown.

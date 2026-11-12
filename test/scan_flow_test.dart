@@ -154,6 +154,18 @@ void main() {
     expect(h.flow.progress, isNull);
   });
 
+  test('a photo that cannot be moved into storage is reported', () async {
+    await Directory('${h.root.path}/store/photos').create(recursive: true);
+    await Process.run('chmod', ['555', h.root.path]);
+    addTearDown(() => Process.run('chmod', ['755', h.root.path]));
+    h.flow.scan();
+    await h.flow.captured(h.cachePhoto);
+
+    expect(h.flow.stage, isA<CaptureStage>());
+    expect(h.flow.takeNotice(), startsWith('Could not read the photo'));
+    expect(Directory('${h.root.path}/store/photos').listSync(), isEmpty);
+  });
+
   test('a shot that lands after leaving the camera is deleted', () async {
     h.flow.scan();
     await h.flow.cancel();
