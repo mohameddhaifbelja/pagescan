@@ -150,6 +150,14 @@ void main() {
     await _expectCorners(_scene(_skewed, width: 1500, height: 2000), _skewed);
   });
 
+  test('finds a ruled page whose lines run from edge to edge', () async {
+    final image = _scene(_skewed);
+    for (final p in image) {
+      if (p.r > 200 && p.y % 24 < 2) p.setRgb(30, 30, 30);
+    }
+    await _expectCorners(image, _skewed);
+  });
+
   test('finds the page on a noisy textured background', () async {
     final random = math.Random(7);
     final image = _scene(_skewed);
@@ -219,6 +227,23 @@ void main() {
       },
     );
   });
+
+  test(
+    'keeps corners inside the image for a page cut off at a frame corner',
+    () async {
+      const page = [
+        NormPoint(0.3, 0.2),
+        NormPoint(1.05, 0.25),
+        NormPoint(1.05, 1.05),
+        NormPoint(0.25, 0.9),
+      ];
+      final corners = await _detect(_scene(page));
+      expect(corners, isNotNull);
+      for (final p in corners!.asList) {
+        expect([p.x, p.y], everyElement(inInclusiveRange(0, 1)));
+      }
+    },
+  );
 
   test('returns null for a blank image', () async {
     expect(await _detect(_scene(const [], background: 128)), isNull);
@@ -345,6 +370,18 @@ void main() {
       throwsA(isA<CornerImageException>()),
     );
   });
+
+  test(
+    'throws CornerImageException for a PNG, which a camera never writes',
+    () {
+      final file = File('${_dir.path}/page.png')
+        ..writeAsBytesSync(img.encodePng(_scene(_skewed)));
+      expect(
+        const ImageCornerDetector().detect(file.path),
+        throwsA(isA<CornerImageException>()),
+      );
+    },
+  );
 
   test('throws CornerImageException for an undecodable file', () {
     final file = File('${_dir.path}/garbage.jpg')

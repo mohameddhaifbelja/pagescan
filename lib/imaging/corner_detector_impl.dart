@@ -63,21 +63,15 @@ Corners? _detectCornersInFile(String path) {
   } on FileSystemException catch (e) {
     throw CornerImageException(path, e.message);
   }
-  final image = _decodeUpright(bytes);
-  if (image == null) {
-    throw CornerImageException(path, 'not a decodable image');
+  final img.Image? image;
+  try {
+    // The JPEG decoder bakes in the EXIF orientation itself.
+    image = img.decodeJpg(bytes);
+  } on img.ImageException catch (e) {
+    throw CornerImageException(path, e.message);
   }
+  if (image == null) throw CornerImageException(path, 'not a decodable JPEG');
   return _detectCorners(_GreyImage.working(image));
-}
-
-/// Decodes with EXIF orientation applied.
-img.Image? _decodeUpright(Uint8List bytes) {
-  if (img.JpegDecoder().startDecode(bytes) == null) {
-    final image = img.decodeImage(bytes);
-    return image == null ? null : img.bakeOrientation(image);
-  }
-  // The JPEG decoder bakes in the EXIF orientation itself.
-  return img.JpegDecoder().decode(bytes);
 }
 
 /// A row-major 8-bit grey image.
@@ -288,12 +282,11 @@ Corners? _pageQuad(_Region region) {
   if (angles.any((a) => a < minCornerAngleDeg || a > maxCornerAngleDeg)) {
     return null;
   }
-  final corners = Corners.fromUnordered([
+  return Corners.fromUnordered([
     for (final p in quad)
       NormPoint(
         (p.x / region.width).clamp(0.0, 1.0),
         (p.y / region.height).clamp(0.0, 1.0),
       ),
   ]);
-  return corners.isConvex ? corners : null;
 }
