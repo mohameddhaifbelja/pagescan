@@ -77,7 +77,7 @@ final detected = Corners(
 
 class Harness {
   Harness(this.root) {
-    File(cachePhoto).writeAsBytesSync([0xFF, 0xD8, 0xFF, 0xD9]);
+    writeCachePhoto();
   }
 
   final Directory root;
@@ -87,6 +87,15 @@ class Harness {
   final cameras = <FakeCamera>[];
 
   String get cachePhoto => '${root.path}/cache.jpg';
+
+  /// Stands in for the camera plugin writing a new shot to its cache.
+  void writeCachePhoto() =>
+      File(cachePhoto).writeAsBytesSync([0xFF, 0xD8, 0xFF, 0xD9]);
+
+  Future<void> capture() {
+    writeCachePhoto();
+    return flow.captured(cachePhoto);
+  }
 
   late final flow = ScanFlow(
     session: session,
@@ -103,7 +112,7 @@ class Harness {
   /// Scans one page through capture and crop, confirming at [size].
   Future<void> scanPage([PageSize size = const A4()]) async {
     flow.scan();
-    await flow.captured(cachePhoto);
+    await capture();
     await flow.confirm(
       corners: detected,
       pageSize: size,
@@ -132,7 +141,7 @@ void main() {
     expect(h.cameras, hasLength(2));
   });
 
-  test('a capture is copied into app storage and detected', () async {
+  test('a capture is moved into app storage and detected', () async {
     h.flow.scan();
     await h.flow.captured(h.cachePhoto);
 
@@ -140,7 +149,18 @@ void main() {
     expect(stage.corners, detected);
     expect(stage.photoPath, startsWith('${h.root.path}/store/photos/'));
     expect(File(stage.photoPath).readAsBytesSync(), [0xFF, 0xD8, 0xFF, 0xD9]);
+    expect(File(h.cachePhoto).existsSync(), isFalse);
     expect(h.flow.progress, isNull);
+  });
+
+  test('a shot that lands after leaving the camera is deleted', () async {
+    h.flow.scan();
+    await h.flow.cancel();
+    await h.flow.captured(h.cachePhoto);
+
+    expect(h.flow.stage, isA<PagesStage>());
+    expect(File(h.cachePhoto).existsSync(), isFalse);
+    expect(Directory('${h.root.path}/store/photos').existsSync(), isFalse);
   });
 
   test('no page found starts from the inset quad', () async {
@@ -170,6 +190,7 @@ void main() {
     expect(h.flow.takeNotice(), contains('boom'));
     expect(h.flow.takeNotice(), isNull);
     expect(Directory('${h.root.path}/store/photos').listSync(), isEmpty);
+    expect(File(h.cachePhoto).existsSync(), isFalse);
   });
 
   test('leftovers of an earlier run are deleted', () async {
@@ -277,7 +298,7 @@ void main() {
   test('cancel during the commit cannot drop the new page\'s photo', () async {
     await h.scanPage();
     h.flow.scan();
-    await h.flow.captured(h.cachePhoto);
+    await h.capture();
     h.session.addListener(h.flow.cancel);
     await h.flow.confirm(
       corners: detected,
@@ -356,5 +377,6 @@ void main() {
     expect(h.flow.stage, isA<CaptureStage>());
     expect(h.cameras, hasLength(2));
     expect(File(photo).existsSync(), isFalse);
+    expect(File(h.cachePhoto).existsSync(), isFalse);
   });
 }

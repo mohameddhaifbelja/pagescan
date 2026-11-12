@@ -101,21 +101,25 @@ class ScanFlow extends ChangeNotifier {
     _show(CaptureStage(newCamera()));
   }
 
-  /// Copies the plugin's photo into app storage and detects its corners.
+  /// Moves the plugin's photo into app storage and detects its corners.
   Future<void> captured(String cachePath) async {
-    if (_stage is! CaptureStage || _progress != null) return;
+    if (_stage is! CaptureStage || _progress != null) {
+      await _deleteQuietly(cachePath);
+      return;
+    }
     final id = _newId();
     _progress = 'Finding the page';
     _show(const DetectingStage());
     String? photo;
     try {
       photo = '${(await _subdirectory('photos')).path}/$id.jpg';
-      await File(cachePath).copy(photo);
+      await _move(cachePath, photo);
       final corners = await _detect(photo);
       _stage = CropStage(pageId: id, photoPath: photo, corners: corners);
     } catch (e) {
       // UI boundary: the user must see any failure, then gets a fresh camera.
       _notice = 'Could not read the photo: $e';
+      await _deleteQuietly(cachePath);
       await _deleteQuietly(photo);
       _stage = CaptureStage(newCamera());
     }
@@ -238,9 +242,19 @@ class ScanFlow extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Renames, or copies and deletes when [from] is on another file system.
+  static Future<void> _move(String from, String to) async {
+    try {
+      await File(from).rename(to);
+    } on FileSystemException {
+      await File(from).copy(to);
+      await File(from).delete();
+    }
+  }
+
   /// A leftover file only wastes space, so a failed delete is logged, not shown.
   static Future<void> _deleteQuietly(String? path) async {
-    if (path == null) return;
+    if (path == null || !await File(path).exists()) return;
     try {
       await File(path).delete();
     } on FileSystemException catch (e) {
