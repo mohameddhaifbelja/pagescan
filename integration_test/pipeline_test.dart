@@ -71,6 +71,7 @@ Future<T> timed<T>(
   Map<String, int> log,
   Future<T> Function() run,
 ) async {
+  debugPrint('pipeline: $label');
   final watch = Stopwatch()..start();
   final result = await run();
   log[label] = watch.elapsedMilliseconds;
@@ -80,62 +81,66 @@ Future<T> timed<T>(
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('detect, warp and export two pages on the device', (_) async {
-    final dir = await (await getTemporaryDirectory()).createTemp('pipeline');
-    final timings = <String, int>{};
-    const size = A4();
-    final pixels = size.toPixels(renderDpi);
-    final rendered = <String>[];
+  testWidgets(
+    'detect, warp and export two pages on the device',
+    (_) async {
+      final dir = await (await getTemporaryDirectory()).createTemp('pipeline');
+      addTearDown(() => dir.delete(recursive: true));
+      final timings = <String, int>{};
+      const size = A4();
+      final pixels = size.toPixels(renderDpi);
+      final rendered = <String>[];
 
-    for (final (i, page) in _pages.indexed) {
-      final photo = '${dir.path}/photo$i.jpg';
-      await writePhoto(photo, page);
+      for (final (i, page) in _pages.indexed) {
+        final photo = '${dir.path}/photo$i.jpg';
+        await timed('photo$i', timings, () => writePhoto(photo, page));
 
-      final corners = await timed(
-        'detect$i',
-        timings,
-        () => const ImageCornerDetector().detect(photo),
-      );
-      expect(corners, isNotNull, reason: 'page $i found');
-      expect(maxCornerError(corners!, page), lessThan(0.02));
+        final corners = await timed(
+          'detect$i',
+          timings,
+          () => const ImageCornerDetector().detect(photo),
+        );
+        expect(corners, isNotNull, reason: 'page $i found');
+        expect(maxCornerError(corners!, page), lessThan(0.02));
 
-      final out = '${dir.path}/page$i.jpg';
+        final out = '${dir.path}/page$i.jpg';
+        await timed(
+          'warp$i',
+          timings,
+          () => const ImagePageWarper().warp(
+            sourcePath: photo,
+            corners: corners,
+            output: pixels,
+            filter: ScanFilter.grayscale,
+            outputPath: out,
+          ),
+        );
+        final warped = img.decodeJpg(File(out).readAsBytesSync())!;
+        expect((warped.width, warped.height), (pixels.width, pixels.height));
+        rendered.add(out);
+      }
+
+      final pdf = '${dir.path}/doc.pdf';
       await timed(
-        'warp$i',
+        'export',
         timings,
-        () => const ImagePageWarper().warp(
-          sourcePath: photo,
-          corners: corners,
-          output: pixels,
-          filter: ScanFilter.grayscale,
-          outputPath: out,
+        () => const JpegPdfExporter().export(
+          pageImagePaths: rendered,
+          pageSize: size,
+          jpegQuality: 80,
+          outputPath: pdf,
         ),
       );
-      final warped = img.decodeJpg(File(out).readAsBytesSync())!;
-      expect((warped.width, warped.height), (pixels.width, pixels.height));
-      rendered.add(out);
-    }
+      final boxes = mediaBoxes(File(pdf).readAsBytesSync());
+      expect(boxes, hasLength(2));
+      for (final box in boxes) {
+        expect(box[2], closeTo(210 / 25.4 * 72, 0.01));
+        expect(box[3], closeTo(297 / 25.4 * 72, 0.01));
+      }
 
-    final pdf = '${dir.path}/doc.pdf';
-    await timed(
-      'export',
-      timings,
-      () => const JpegPdfExporter().export(
-        pageImagePaths: rendered,
-        pageSize: size,
-        jpegQuality: 80,
-        outputPath: pdf,
-      ),
-    );
-    final boxes = mediaBoxes(File(pdf).readAsBytesSync());
-    expect(boxes, hasLength(2));
-    for (final box in boxes) {
-      expect(box[2], closeTo(210 / 25.4 * 72, 0.01));
-      expect(box[3], closeTo(297 / 25.4 * 72, 0.01));
-    }
-
-    binding.reportData = {'timings_ms': timings};
-    debugPrint('pipeline timings ms: $timings');
-    await dir.delete(recursive: true);
-  });
+      binding.reportData = {'timings_ms': timings};
+      debugPrint('pipeline timings ms: $timings');
+    },
+    timeout: const Timeout(Duration(minutes: 3)),
+  );
 }
