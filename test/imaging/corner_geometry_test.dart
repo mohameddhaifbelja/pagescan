@@ -62,31 +62,84 @@ void main() {
     });
   });
 
-  test('refineQuad moves rounded-off corners back to where the sides meet', () {
-    final boundary = [
-      for (var t = 0.0; t <= 100; t += 1) ...[
-        Point<double>(t, 0),
-        Point<double>(100, t),
-        Point<double>(t, 100),
-        Point<double>(0, t),
-      ],
-    ];
-    const rough = [
-      Point<double>(4, 4),
-      Point<double>(96, 4),
-      Point<double>(96, 96),
-      Point<double>(4, 96),
-    ];
-    final refined = refineQuad(rough, boundary);
+  group('refineQuad', () {
     const exact = [
       Point<double>(0, 0),
       Point<double>(100, 0),
       Point<double>(100, 100),
       Point<double>(0, 100),
     ];
-    for (var i = 0; i < 4; i++) {
-      expect(refined[i].distanceTo(exact[i]), lessThan(1e-9));
+
+    /// Outline of the 100 px square with corners rounded to radius 12, one point per pixel.
+    final rounded = [
+      for (var t = 12.0; t <= 88; t += 1) ...[
+        Point<double>(t, 0),
+        Point<double>(100, t),
+        Point<double>(t, 100),
+        Point<double>(0, t),
+      ],
+      for (final c in const [
+        Point<double>(12, 12),
+        Point<double>(88, 12),
+        Point<double>(88, 88),
+        Point<double>(12, 88),
+      ])
+        for (var a = 0.0; a < 2 * pi; a += 0.1)
+          if ((cos(a) > 0) == (c.x > 50) && (sin(a) > 0) == (c.y > 50))
+            c + Point<double>(12 * cos(a), 12 * sin(a)),
+    ];
+
+    void expectExact(List<Point<double>>? refined) {
+      expect(refined, isNotNull);
+      for (var i = 0; i < 4; i++) {
+        expect(refined![i].distanceTo(exact[i]), lessThan(1e-9));
+      }
     }
+
+    test('moves rounded-off corners back to where the sides meet', () {
+      const rough = [
+        Point<double>(3.5, 3.5),
+        Point<double>(96.5, 3.5),
+        Point<double>(96.5, 96.5),
+        Point<double>(3.5, 96.5),
+      ];
+      expectExact(refineQuad(rough, rounded));
+    });
+
+    test('finds a side lying well inside its rough corners', () {
+      const rough = [
+        Point<double>(3.5, 3.5),
+        Point<double>(96.5, 3.5),
+        Point<double>(96, 88),
+        Point<double>(4, 88),
+      ];
+      expectExact(refineQuad(rough, rounded));
+    });
+
+    test('returns null when the outline does not support a side', () {
+      final noBottom = [
+        for (final p in rounded)
+          if (p.y < 60) p,
+      ];
+      const rough = [
+        Point<double>(3.5, 3.5),
+        Point<double>(96.5, 3.5),
+        Point<double>(96.5, 96.5),
+        Point<double>(3.5, 96.5),
+      ];
+      expect(refineQuad(rough, noBottom), isNull);
+    });
+
+    test('returns null when two adjacent sides are parallel', () {
+      final line = [for (var t = 0.0; t <= 100; t += 1) Point<double>(t, 0)];
+      const rough = [
+        Point<double>(0, 0),
+        Point<double>(50, 0),
+        Point<double>(100, 0),
+        Point<double>(50, 0.001),
+      ];
+      expect(refineQuad(rough, line), isNull);
+    });
   });
 
   test('cornerAnglesDeg of a square are all 90', () {

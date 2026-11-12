@@ -76,31 +76,46 @@ double _angleDeg(Pt prev, Pt at, Pt next) {
 }
 
 /// Moves each corner of [quad] to where lines fitted to the [boundary] points along its two sides meet, undoing corner rounding.
-List<Pt> refineQuad(List<Pt> quad, List<Pt> boundary) {
-  final lines = [
-    for (var i = 0; i < 4; i++) _fitSide(quad[i], quad[(i + 1) % 4], boundary),
-  ];
-  return [
-    for (var i = 0; i < 4; i++)
-      _intersect(lines[(i + 3) % 4], lines[i]) ?? quad[i],
-  ];
+///
+/// Returns null when the boundary does not support a side, or two adjacent sides are parallel.
+List<Pt>? refineQuad(List<Pt> quad, List<Pt> boundary) {
+  final lines = <_Line>[];
+  for (var i = 0; i < 4; i++) {
+    final line = _fitSide(quad[i], quad[(i + 1) % 4], boundary);
+    if (line == null) return null;
+    lines.add(line);
+  }
+  final corners = <Pt>[];
+  for (var i = 0; i < 4; i++) {
+    final corner = _intersect(lines[(i + 3) % 4], lines[i]);
+    if (corner == null) return null;
+    corners.add(corner);
+  }
+  return corners;
 }
 
-/// Max distance, in pixels, of a boundary point from a rough side for it to count towards that side.
-const _sideBand = 6.0;
+/// Max distances, in pixels, of a boundary point from a rough side for it to count towards that side.
+///
+/// The wider band is a retry for a side whose rough corners sit inside the rounded-off real ones.
+const _sideBands = [6.0, 16.0];
 
 /// Fits a line to the boundary points near side [a]-[b], skipping the tenth at each end where corners round off.
-_Line _fitSide(Pt a, Pt b, List<Pt> boundary) {
+///
+/// Null when fewer points than a quarter of the side's length support it.
+_Line? _fitSide(Pt a, Pt b, List<Pt> boundary) {
   final length = a.distanceTo(b);
   final u = (b - a) * (1 / length);
-  final near = <Pt>[];
-  for (final p in boundary) {
-    final d = p - a;
-    final t = (d.x * u.x + d.y * u.y) / length;
-    final offset = (d.x * u.y - d.y * u.x).abs();
-    if (offset <= _sideBand && t > 0.1 && t < 0.9) near.add(p);
+  for (final band in _sideBands) {
+    final near = <Pt>[];
+    for (final p in boundary) {
+      final d = p - a;
+      final t = (d.x * u.x + d.y * u.y) / length;
+      final offset = (d.x * u.y - d.y * u.x).abs();
+      if (offset <= band && t > 0.1 && t < 0.9) near.add(p);
+    }
+    if (near.length >= length / 4) return _fitLine(near);
   }
-  return near.length >= 2 ? _fitLine(near) : (point: a, direction: u);
+  return null;
 }
 
 typedef _Line = ({Pt point, Pt direction});
