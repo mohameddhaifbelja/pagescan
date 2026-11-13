@@ -36,7 +36,7 @@ const phoneWidths = [320.0, 360.0, 393.0, 412.0];
 /// The text scales every layout grid covers.
 const textScales = [1.0, 1.15, 1.3, 1.5, 2.0];
 
-/// Expects no overflow, and every text [within] (default: the screen) whole: no lost line, no word broken across lines.
+/// Expects no overflow, and every text [within] (default: the screen) whole: no lost or clipped line, no word broken across lines.
 void expectNothingCut(WidgetTester tester, {Finder? within}) {
   expect(tester.takeException(), isNull);
   final texts = within == null
@@ -45,6 +45,11 @@ void expectNothingCut(WidgetTester tester, {Finder? within}) {
   for (final p in tester.renderObjectList<RenderParagraph>(texts)) {
     final text = p.text.toPlainText();
     expect(p.didExceedMaxLines, isFalse, reason: '"$text" lost a line');
+    expect(
+      p.getMaxIntrinsicHeight(p.size.width),
+      lessThanOrEqualTo(p.size.height + 0.5),
+      reason: '"$text" is clipped',
+    );
     for (final word in text.split(RegExp(r'\s+'))) {
       final painter = TextPainter(
         text: TextSpan(text: word, style: p.text.style),
