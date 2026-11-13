@@ -9,7 +9,9 @@ import 'package:pagescan/core/model/page_outline.dart';
 import 'package:pagescan/core/model/page_size_choice.dart';
 import 'package:pagescan/detect/opencv_page_detector.dart';
 import 'package:pagescan/flatten/raster_io.dart';
+import 'package:pagescan/ui/editor/outline_canvas.dart';
 import 'package:pagescan/ui/editor/outline_editor_screen.dart';
+import 'package:pagescan/ui/editor/outline_geometry.dart';
 
 import '../ui/workspace/app_font.dart';
 import 'app_fakes.dart';
@@ -308,6 +310,62 @@ void main() {
     expect(node.flagsCollection.isLiveRegion, isTrue);
     await tester.tap(find.bySemanticsLabel('Close message'));
     await tester.pumpAndSettle();
+    expect(find.text(message), findsNothing);
+  });
+
+  Future<void> narrow(WidgetTester tester, double scale) async {
+    await tester.runAsync(loadAppFont);
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a detection message leaves the top corners draggable', (
+    tester,
+  ) async {
+    detector.failure = UnreadableImageException('shot');
+    await pump(tester);
+    await narrow(tester, 1);
+    final corner = find.byKey(handleKey(const CornerHandle(0)));
+    final before = tester.getCenter(corner);
+
+    await tester.dragFrom(before, const Offset(30, 30));
+    await tester.pumpAndSettle();
+
+    expect(tester.getCenter(corner), isNot(before));
+    expect(find.bySemanticsLabel('Close message'), findsOneWidget);
+  });
+
+  testWidgets('a message at 320 wide, text x2, keeps off the header', (
+    tester,
+  ) async {
+    await pump(tester);
+    await narrow(tester, 2);
+    const message = 'Could not save the page. Try again.';
+    confirm = () async => throw StateError('document gone');
+
+    await flatten(tester);
+    tester.takeException();
+
+    final strip = tester.getRect(
+      find
+          .ancestor(of: find.text(message), matching: find.byType(Material))
+          .first,
+    );
+    for (final header in [
+      find.bySemanticsLabel('Back'),
+      find.bySemanticsLabel('Find edges again'),
+      find.text('Adjust page 2'),
+    ]) {
+      expect(
+        strip.overlaps(tester.getRect(header)),
+        isFalse,
+        reason: '$header',
+      );
+    }
+    confirm = () async {};
+    await flatten(tester);
     expect(find.text(message), findsNothing);
   });
 }

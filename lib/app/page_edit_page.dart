@@ -234,33 +234,51 @@ class _MessageStrip extends StatelessWidget {
   final VoidCallback onClose;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: AppColors.darkGround,
-    borderRadius: AppRadius.r12,
-    child: Padding(
-      padding: const EdgeInsets.only(left: AppSpace.s16),
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                message,
-                style: AppType.bodySmall.copyWith(color: AppColors.onDark),
-              ),
+  Widget build(BuildContext context) => Stack(
+    children: [
+      // Only the close button takes touches; drags elsewhere reach the corner handles underneath.
+      const Positioned.fill(
+        child: IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.darkGround,
+              borderRadius: AppRadius.r12,
             ),
           ),
-          IconButton(
-            icon: const Icon(
-              Icons.close,
-              color: AppColors.onDark,
-              semanticLabel: 'Close message',
-            ),
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            onPressed: onClose,
-          ),
-        ],
+        ),
       ),
-    ),
+      Material(
+        type: MaterialType.transparency,
+        child: Padding(
+          padding: const EdgeInsets.only(left: AppSpace.s16),
+          child: Row(
+            children: [
+              Expanded(
+                child: IgnorePointer(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      message,
+                      style: AppType.bodySmall.copyWith(
+                        color: AppColors.onDark,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(
+                  Icons.close,
+                  color: AppColors.onDark,
+                  semanticLabel: 'Close message',
+                ),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                onPressed: onClose,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ],
   );
 }
