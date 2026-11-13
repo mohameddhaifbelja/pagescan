@@ -120,5 +120,28 @@ void main() {
       expect(logged.single, contains('x' * 100));
       expect(logged.single, isNot(contains('x' * 101)));
     });
+
+    test('a partial save says how many pages are already there', () async {
+      answer(
+        (call) => (call.arguments as Map)['name'] == 'Bills-2.jpg'
+            ? throw PlatformException(code: 'io', message: 'no space')
+            : null,
+      );
+
+      await expectLater(
+        const MediaStoreDownloadsSaver().save((
+          format: ExportFormat.images,
+          paths: ['/x/Bills-1.jpg', '/x/Bills-2.jpg', '/x/Bills-3.jpg'],
+          pageCount: 3,
+        )),
+        throwsA(
+          isA<SaveToDownloadsException>().having(
+            (e) => e.message,
+            'message',
+            'Saved 1 of 3 pages to Downloads. Check there is free space and try again.',
+          ),
+        ),
+      );
+    });
   });
 }
