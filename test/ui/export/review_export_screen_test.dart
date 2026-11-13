@@ -332,7 +332,7 @@ void main() {
     }
 
     for (final width in phoneWidths) {
-      for (final scale in textScales) {
+      for (final scale in fineTextScales) {
         testWidgets(
           'at $width px, text scale $scale, Save and Share read in full',
           (tester) async {

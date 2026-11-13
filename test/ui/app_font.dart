@@ -36,6 +36,9 @@ const phoneWidths = [320.0, 360.0, 393.0, 412.0];
 /// The text scales every layout grid covers.
 const textScales = [1.0, 1.15, 1.3, 1.5, 2.0];
 
+/// Text scales from 1.0 to 2.0 in 0.05 steps, for grids that decide row or column.
+final fineTextScales = [for (var i = 0; i <= 20; i++) 1 + i / 20];
+
 /// Expects no overflow, and every text [within] (default: the screen) whole: no lost line, no word broken across lines.
 void expectNothingCut(WidgetTester tester, {Finder? within}) {
   expect(tester.takeException(), isNull);
