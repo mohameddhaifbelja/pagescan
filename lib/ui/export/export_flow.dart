@@ -131,10 +131,8 @@ class ExportFlow extends ChangeNotifier {
       );
     } on Exception catch (e) {
       // A plugin can throw an exception none of the cases above name; without this the screen stays on Sending.
-      final why = '$e';
-      debugPrint(
-        'Export failed: ${why.length > 100 ? why.substring(0, 100) : why}',
-      );
+      // Only the type: the message can hold the document's name or path.
+      debugPrint('Export failed: ${e.runtimeType}');
       _set(
         ExportFailed('Something went wrong while exporting. Try again.', retry),
       );

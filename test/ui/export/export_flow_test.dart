@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/page_size.dart';
 import 'package:pagescan/core/model/page_size_choice.dart';
@@ -151,6 +152,20 @@ void main() {
       },
     );
   }
+
+  test('a plain exception logs its type, never the file name', () async {
+    final lines = <String?>[];
+    final print = debugPrint;
+    debugPrint = (message, {wrapWidth}) => lines.add(message);
+    try {
+      sharer.failure = Exception('/cache/export/Medical results Jan.pdf');
+      await run(fileName: 'Medical results Jan');
+    } finally {
+      debugPrint = print;
+    }
+
+    expect(lines, ['Export failed: _Exception']);
+  });
 
   test('an export finishing after dispose is dropped', () async {
     final finish = Completer<ExportedFiles>();
