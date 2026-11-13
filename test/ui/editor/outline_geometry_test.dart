@@ -31,6 +31,16 @@ void main() {
       },
     );
 
+    test('gives an empty rect at the centre of a box smaller than nothing', () {
+      final box = const Rect.fromLTWH(0, 0, 20, 20).deflate(16);
+      final fit = ImageFit(const Size(400, 200), box);
+      expect(
+        fit.rect,
+        Rect.fromCenter(center: box.center, width: 0, height: 0),
+      );
+      expect(fit.toNorm(const Offset(3, 3)), const NormPoint(0, 0));
+    });
+
     test('clamps a display offset outside the photo to its edge', () {
       final fit = ImageFit(
         const Size(400, 200),
@@ -117,6 +127,56 @@ void main() {
         const NormPoint(0.7, 0.15),
       );
       expect(r.outline, two);
+    });
+  });
+
+  group('dragHandle on a stranded side', () {
+    final three = PageOutline(
+      Corners.inset(0.2),
+      top: const [
+        NormPoint(0.3, 0.15),
+        NormPoint(0.5, 0.15),
+        NormPoint(0.7, 0.15),
+      ],
+    );
+
+    test('still moves side points after a corner drag broke their order', () {
+      final stranded = dragHandle(
+        three,
+        const CornerHandle(1),
+        const NormPoint(0.4, 0.2),
+      ).outline;
+      expect(isFlattenable(stranded), isFalse);
+      final r = dragHandle(
+        stranded,
+        const SidePointHandle(Side.top, 2),
+        const NormPoint(0.35, 0.12),
+      );
+      expect(r.outline.pointsOn(Side.top)[2], const NormPoint(0.35, 0.12));
+    });
+
+    test('refuses a side point dragged past the opposite side', () {
+      final one = PageOutline(
+        Corners.inset(0.2),
+        top: const [NormPoint(0.5, 0.15)],
+      );
+      final r = dragHandle(
+        one,
+        const SidePointHandle(Side.top, 0),
+        const NormPoint(0.5, 0.95),
+      );
+      expect(r.outline, one);
+    });
+
+    test('keeps the ghost when its first point would land out of place', () {
+      final square = PageOutline(Corners.inset(0.2));
+      final r = dragHandle(
+        square,
+        const GhostHandle(Side.top),
+        const NormPoint(0.5, 0.95),
+      );
+      expect(r.outline, square);
+      expect(r.handle, const GhostHandle(Side.top));
     });
   });
 
