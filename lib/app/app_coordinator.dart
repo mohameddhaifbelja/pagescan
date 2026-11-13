@@ -8,6 +8,7 @@ import '../core/model/scan_document.dart';
 import '../export/document_exporter.dart';
 import '../export/export_exception.dart';
 import '../ui/camera/camera_screen.dart';
+import '../ui/camera/camera_controls.dart';
 import '../ui/camera/photo_importer.dart';
 import '../ui/export/export_done_screen.dart';
 import '../ui/export/export_flow.dart';
@@ -43,6 +44,9 @@ class _Batch {
   final PageOutline? redoOutline;
   final photos = <Photo>[];
   String? documentId;
+
+  /// Shot in Many pages: leaving drops photos the user meant as pages, so it asks even for one.
+  var manyPages = false;
 }
 
 /// Owns navigation: every screen callback lands here and pushes, replaces or pops exactly its own route.
@@ -93,15 +97,20 @@ class AppCoordinator {
     _nav.push(_editRoute(batch));
   }
 
-  void _scan(_Batch batch) => _openCamera((photos, camera) {
-    batch.photos.addAll(photos);
+  void _scan(_Batch batch) => _openCamera((photos, camera, manyPages) {
+    batch
+      ..photos.addAll(photos)
+      ..manyPages = manyPages;
     _swap(camera, _editRoute(batch));
   });
 
   /// Pushes a camera; its photos go to [onDone], or are deleted when it closes or is popped without any handed over.
-  void _openCamera(void Function(List<Photo>, Route<void> camera) onDone) {
+  void _openCamera(
+    void Function(List<Photo>, Route<void> camera, bool manyPages) onDone,
+  ) {
     final taken = <Photo>[];
     var handed = false;
+    var mode = CaptureMode.single;
     final camera = services.newCamera();
     late final Route<void> route;
     route = MaterialPageRoute(
@@ -114,10 +123,13 @@ class AppCoordinator {
         onDone: () {
           if (handed || !route.isActive) return;
           handed = true;
-          taken.isEmpty ? _close(route) : onDone([...taken], route);
+          taken.isEmpty
+              ? _close(route)
+              : onDone([...taken], route, mode == CaptureMode.multiple);
         },
         onClose: () => _close(route),
         confirmLeave: (photos) => confirmDiscard(_nav.context, photos),
+        onModeChanged: (m) => mode = m,
       ),
     );
     _nav.push(route).whenComplete(() {
@@ -137,7 +149,7 @@ class AppCoordinator {
         pageLabel: 'Adjust page ${batch.pageNumber}',
         onConfirm: (outline, pageSize) =>
             _confirm(batch, route, outline, pageSize),
-        onRetake: () => _openCamera((photos, camera) {
+        onRetake: () => _openCamera((photos, camera, _) {
           _discard([batch.photos.first]);
           batch.photos.replaceRange(0, 1, photos);
           _nav.removeRoute(route);
@@ -149,10 +161,11 @@ class AppCoordinator {
     return route;
   }
 
-  /// Back from an editor: photos still waiting after this one are only dropped once the user agrees.
+  /// Back from an editor: photos shot as many pages, or several waiting, are only dropped once the user agrees.
   Future<void> _leave(_Batch batch, Route<void> route) async {
     final waiting = batch.photos.length;
-    if (waiting > 1 && !await confirmDiscard(_nav.context, waiting)) return;
+    final ask = batch.manyPages || waiting > 1;
+    if (ask && !await confirmDiscard(_nav.context, waiting)) return;
     _finish(batch, route);
   }
 

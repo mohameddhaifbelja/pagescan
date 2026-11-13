@@ -140,6 +140,50 @@ void main() {
       expect(shots.any((s) => File(s).existsSync()), isFalse);
     });
 
+    testWidgets('back on the last page of many asks about that photo', (
+      tester,
+    ) async {
+      final shots = await shootMany(tester, ['a', 'b']);
+      await h.tap(tester, done(2));
+      await h.tapText(tester, 'Flatten page');
+
+      await h.back(tester);
+      expect(find.text('Discard 1 photo?'), findsOneWidget);
+      await h.tapText(tester, 'Keep');
+      expect(find.text('Adjust page 2'), findsOneWidget);
+      expect(File(shots[1]).existsSync(), isTrue);
+
+      await h.back(tester);
+      await h.tapText(tester, 'Discard');
+      expect(find.byType(WorkspaceScreen), findsOneWidget);
+      expect((await h.store.list()).single.pages, hasLength(1));
+      expect(File(shots[1]).existsSync(), isFalse);
+    });
+
+    testWidgets('back from one shot in Many pages asks', (tester) async {
+      await shootMany(tester, ['a']);
+      await h.tap(tester, done(1));
+
+      await h.back(tester);
+
+      expect(find.text('Discard 1 photo?'), findsOneWidget);
+    });
+
+    testWidgets('back from a One page shot leaves without asking', (
+      tester,
+    ) async {
+      await h.pump(tester);
+      await h.nextShot(tester, 'a');
+      await h.tapText(tester, 'Scan a page');
+      await h.shoot(tester);
+      expect(find.text('Adjust page 1'), findsOneWidget);
+
+      await h.back(tester);
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(LibraryScreen), findsOneWidget);
+    });
+
     testWidgets('the question fits a narrow phone with large text', (
       tester,
     ) async {
