@@ -135,6 +135,56 @@ void main() {
     expect(outside.isValid, isFalse);
   });
 
+  test('isValid needs side points in order strictly between the corners', () {
+    const ordered = [NormPoint(0.4, 0.1), NormPoint(0.6, 0.1)];
+    final outline = PageOutline(_square, top: ordered);
+    expect(outline.isValid, isTrue);
+    for (final top in const [
+      [NormPoint(0.7, 0.1), NormPoint(0.3, 0.1)],
+      [NormPoint(0.5, 0.1), NormPoint(0.5, 0.05)],
+      [NormPoint(0.05, 0.1)],
+      [NormPoint(0.95, 0.1)],
+    ]) {
+      expect(PageOutline(_square, top: top).isValid, isFalse, reason: '$top');
+    }
+    final dragged = outline.moveSidePoint(
+      Side.top,
+      0,
+      const NormPoint(0.8, 0.1),
+    );
+    expect(dragged.pointsOn(Side.top), const [
+      NormPoint(0.8, 0.1),
+      NormPoint(0.6, 0.1),
+    ]);
+    expect(dragged.isValid, isFalse);
+  });
+
+  test('isValid rejects a side point past the opposite side', () {
+    expect(
+      PageOutline(_square, top: const [NormPoint(0.5, 0.5)]).isValid,
+      isTrue,
+    );
+    expect(
+      PageOutline(_square, top: const [NormPoint(0.5, 0.98)]).isValid,
+      isFalse,
+    );
+  });
+
+  test(
+    'sideCurve stays inside the image when the corners are on its border',
+    () {
+      final outline = PageOutline(
+        Corners.inset(0),
+        top: const [NormPoint(0.4, 0), NormPoint(0.6, 0.3)],
+      );
+      expect(outline.isValid, isTrue);
+      expect(
+        outline.sideCurve(Side.top),
+        everyElement(predicate<NormPoint>((p) => p.isInsideImage)),
+      );
+    },
+  );
+
   test('survives a JSON round-trip', () {
     final outline = PageOutline(
       _square,

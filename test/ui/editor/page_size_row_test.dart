@@ -32,10 +32,28 @@ void main() {
     ]);
   });
 
-  testWidgets('shows a custom size on its chip', (tester) async {
+  testWidgets('names a custom size under the row, not on its chip', (
+    tester,
+  ) async {
     await pumpRow(tester, FixedPageSize(CustomPageSize(100.5, 150)));
-    expect(find.text('100.5 × 150'), findsOneWidget);
-    expect(find.text('Custom'), findsNothing);
+    expect(find.text('Custom'), findsOneWidget);
+    expect(find.text('Custom size 100.5 × 150 mm'), findsOneWidget);
+  });
+
+  testWidgets('the Custom dialog fits above the keyboard at double text', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpRow(tester, const AutoPageSize());
+    await tester.tap(find.text('Custom'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('custom-height')), findsOneWidget);
   });
 
   testWidgets('Custom asks for millimetres, starting from the current size', (

@@ -61,12 +61,38 @@ void main() {
       expect(() => doc('a').insertPageAfter(1, page('x')), throwsRangeError);
     });
 
+    test('insertPageAfter rejects a page id already in the document', () {
+      expect(
+        () => doc('ab').insertPageAfter(1, page('a')),
+        throwsArgumentError,
+      );
+    });
+
+    test('insertPageAfter reopens a finished document for a new photo', () {
+      final finished = doc('a').finish();
+      final reopened = finished.insertPageAfter(0, page('x'));
+      expect(reopened.status, DocumentStatus.draft);
+      expect(reopened.pages.last.originalPath, '/o/x.jpg');
+      final flatOnly = page('y').copyWith(clearOriginal: true);
+      expect(
+        finished.insertPageAfter(0, flatOnly).status,
+        DocumentStatus.finished,
+      );
+    });
+
     test('replacePage swaps the page with the same id in place', () {
       final retaken = page('b').copyWith(flatPath: '/f/b2.jpg');
       final d = doc('abc').replacePage(retaken);
       expect(d.pages[1].flatPath, '/f/b2.jpg');
       expect(ids(d), 'abc');
       expect(() => d.replacePage(page('z')), throwsArgumentError);
+    });
+
+    test('replacePage reopens a finished document for a new photo', () {
+      final finished = doc('ab').finish();
+      expect(finished.replacePage(page('b')).status, DocumentStatus.draft);
+      final flatOnly = page('b').copyWith(clearOriginal: true);
+      expect(finished.replacePage(flatOnly).status, DocumentStatus.finished);
     });
 
     test('removePage and movePage reorder by id and index', () {
@@ -109,6 +135,45 @@ void main() {
         jsonDecode(json) as Map<String, Object?>,
       );
       expect(jsonEncode(decoded.toJson()), json);
+    });
+
+    test('fromJson throws only FormatException on malformed input', () {
+      Map<String, Object?> json() =>
+          jsonDecode(jsonEncode(doc('ab').toJson())) as Map<String, Object?>;
+      Map<String, Object?> firstPage(Map<String, Object?> d) =>
+          (d['pages']! as List<Object?>).first! as Map<String, Object?>;
+      Map<String, Object?> outline(Map<String, Object?> d) =>
+          firstPage(d)['outline']! as Map<String, Object?>;
+      final rows = <String, void Function(Map<String, Object?>)>{
+        'truncated manifest': (d) =>
+            d.removeWhere((k, _) => k != 'id' && k != 'name'),
+        'missing id': (d) => d.remove('id'),
+        'name not a string': (d) => d['name'] = 3,
+        'bad date': (d) => d['createdAt'] = 'yesterday',
+        'unknown status': (d) => d['status'] = 'lost',
+        'unknown page size': (d) => d['pageSize'] = {'kind': 'a9'},
+        'pages not a list': (d) => d['pages'] = 'ab',
+        'page not a map': (d) => d['pages'] = [1],
+        'unknown filter': (d) => firstPage(d)['filter'] = 'sepia',
+        'quarter turns out of range': (d) => firstPage(d)['quarterTurns'] = 7,
+        'three corners': (d) =>
+            (outline(d)['corners']! as List<Object?>).removeLast(),
+        'four points on a side': (d) => outline(d)['top'] = [
+          for (var i = 1; i <= 4; i++) [i / 5, 0.1],
+        ],
+        'point not a pair': (d) => outline(d)['top'] = [
+          [0.5],
+        ],
+      };
+      for (final MapEntry(:key, :value) in rows.entries) {
+        final bad = json();
+        value(bad);
+        expect(
+          () => ScanDocument.fromJson(bad),
+          throwsFormatException,
+          reason: key,
+        );
+      }
     });
   });
 }

@@ -87,9 +87,7 @@ class _OutlineCanvasState extends State<OutlineCanvas> {
           for (final side in Side.values)
             side: [for (final p in outline.sideCurve(side)) fit.toDisplay(p)],
         };
-        final color = isFlattenable(outline)
-            ? AppColors.outline
-            : AppColors.danger;
+        final color = outline.isValid ? AppColors.outline : AppColors.danger;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
