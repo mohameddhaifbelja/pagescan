@@ -36,7 +36,7 @@ class FileDocumentStore implements DocumentStore {
     if (!await root.exists()) {
       return (documents: <ScanDocument>[], unreadable: 0);
     }
-    final folders = await root.list().where((e) => e is Directory).toList();
+    final folders = await _documentFolders().toList();
     final read = await Future.wait([for (final f in folders) _read(f.path)]);
     final documents = [
       for (final r in read)
@@ -87,13 +87,11 @@ class FileDocumentStore implements DocumentStore {
       if (!stored.updatedAt.isAtSameMomentAs(document.updatedAt)) {
         throw StateError('Stale save of ${document.id}; re-get and re-apply');
       }
-      final before = _files(stored);
       final stamped = document.stampedAt(_after(stored.updatedAt));
       await _writeManifest(stamped);
-      final dropped = before.difference(_files(stamped));
+      final dropped = _ownNames(stored).difference(_ownNames(stamped));
       await Future.wait([
-        for (final path in dropped)
-          if (File(path).parent.path == folder) _deleteFile(path),
+        for (final name in dropped) _deleteFile('$folder/$name'),
       ]);
       return stamped;
     });
@@ -122,12 +120,17 @@ class FileDocumentStore implements DocumentStore {
   Future<int> sweepOrphans() async {
     if (!await root.exists()) return 0;
     var removed = 0;
-    await for (final folder in root.list().where((e) => e is Directory)) {
-      final id = _name(folder.path);
-      removed += await _serially(id, () => _sweep(folder as Directory));
+    await for (final folder in _documentFolders()) {
+      removed += await _serially(_name(folder.path), () => _sweep(folder));
     }
     return removed;
   }
+
+  /// The folders under [root] named like a document id; anything else in [root] is not the store's.
+  Stream<Directory> _documentFolders() => root
+      .list()
+      .where((e) => e is Directory && _idFormat.hasMatch(_name(e.path)))
+      .cast<Directory>();
 
   Future<int> _sweep(Directory folder) async {
     switch (await _read(folder.path)) {
@@ -217,6 +220,12 @@ class FileDocumentStore implements DocumentStore {
   static String _path(Directory folder, String name) => '${folder.path}/$name';
 
   String _token() => _random.nextInt(1 << 32).toRadixString(16).padLeft(8, '0');
+
+  /// Names of the files [document] references inside its own folder, independent of how [root] is spelled.
+  static Set<String> _ownNames(ScanDocument document) => {
+    for (final path in _files(document))
+      if (_name(File(path).parent.path) == document.id) _name(path),
+  };
 
   static Set<String> _files(ScanDocument document) => {
     for (final p in document.pages) ...[?p.originalPath, p.flatPath],

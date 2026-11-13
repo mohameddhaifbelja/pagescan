@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -254,7 +255,7 @@ void main() {
     );
 
     test('a folder without a manifest is not a document', () async {
-      await Directory('${root.path}/crashed').create();
+      await Directory('${root.path}/2-0000abcd').create();
       final library = await open().load();
       expect((library.documents.length, library.unreadable), (0, 0));
     });
@@ -310,6 +311,34 @@ void main() {
     },
   );
 
+  test(
+    'finish deletes originals when the root is reached by another path',
+    () async {
+      final d = await withPages(1);
+      final link = Link('${root.path}-link');
+      await link.create(root.path);
+      addTearDown(link.delete);
+      final viaLink = FileDocumentStore(Directory(link.path), clock: () => now);
+      await viaLink.save(d.finish());
+      final page = d.pages.single;
+      expect((exists(page.originalPath), exists(page.flatPath)), (false, true));
+    },
+  );
+
+  test('folders not named like a document id are ignored', () async {
+    await store.create(name: 'Scan');
+    final photos = await Directory('${root.path}/photos').create();
+    final photo = await touch('${photos.path}/cat.jpg');
+    final foo = await Directory('${root.path}/foo').create();
+    final fooDoc = (await store.create(name: 'Foo')).toJson()..['id'] = 'foo';
+    await File('${foo.path}/manifest.json').writeAsString(jsonEncode(fooDoc));
+    final library = await open().load();
+    expect((library.documents.length, library.unreadable), (2, 0));
+    expect(library.documents.any((d) => d.id == 'foo'), false);
+    expect(await store.sweepOrphans(), 0);
+    expect((exists(photo), foo.existsSync()), (true, true));
+  });
+
   test('a corrupt manifest is skipped, counted and keeps its files', () async {
     final good = await store.create(name: 'Good');
     final bad = await withPages(1);
@@ -336,7 +365,7 @@ void main() {
       final d = await withPages(1);
       final orphan = await touch(store.newOriginalPath(d.id));
       await File('${folderOf(d.id).path}/manifest.json.tmp').writeAsString('x');
-      final crashed = await Directory('${root.path}/crashed').create();
+      final crashed = await Directory('${root.path}/2-0000abcd').create();
       await touch('${crashed.path}/original-1.jpg');
 
       expect(await store.list(), hasLength(1), reason: 'list deletes nothing');
