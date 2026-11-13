@@ -9,11 +9,15 @@ class LibraryHeader extends StatelessWidget {
     super.key,
     required this.onSettings,
     required this.search,
+    this.typing = false,
   });
 
   /// Shows the settings button when set.
   final VoidCallback? onSettings;
   final Widget? search;
+
+  /// Hides the title row while the keyboard is up, leaving room for results.
+  final bool typing;
 
   @override
   Widget build(BuildContext context) {
@@ -30,26 +34,27 @@ class LibraryHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpace.s16,
         children: [
-          Row(
-            spacing: AppSpace.s16,
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    'Your scans',
-                    style: AppType.display.copyWith(color: AppColors.ink),
+          if (!typing)
+            Row(
+              spacing: AppSpace.s16,
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      'Your scans',
+                      style: AppType.display.copyWith(color: AppColors.ink),
+                    ),
                   ),
                 ),
-              ),
-              if (onSettings != null)
-                SquareIconButton(
-                  icon: Icons.tune,
-                  semanticLabel: 'Settings',
-                  onPressed: onSettings,
-                ),
-            ],
-          ),
+                if (onSettings != null)
+                  SquareIconButton(
+                    icon: Icons.tune,
+                    semanticLabel: 'Settings',
+                    onPressed: onSettings,
+                  ),
+              ],
+            ),
           ?search,
         ],
       ),
