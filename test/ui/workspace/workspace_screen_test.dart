@@ -8,9 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/scan_document.dart';
 import 'package:pagescan/core/model/scan_filter.dart';
 
+import 'package:pagescan/ui/workspace/page_grid.dart';
 import 'package:pagescan/ui/workspace/workspace_header.dart';
 import 'package:pagescan/ui/workspace/workspace_screen.dart';
 
+import 'app_font.dart';
 import 'checking_store.dart';
 import 'fakes.dart';
 import 'workspace_harness.dart';
@@ -463,20 +465,224 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
+  testWidgets('renaming with the keyboard up fits 320 wide at text scale 2', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b', 'c']);
+    phone(tester, width: 320, textScale: 2);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Rent contract'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Rename document'), findsOneWidget);
+  });
+
   testWidgets('fits 320 wide at text scale 2 with labelled 48 tap targets', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
+    await loadAppFont();
     await h.pump(tester, ['a', 'b', 'c', 'd']);
-    tester.view.physicalSize = const Size(320, 640);
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    phone(tester, width: 320, textScale: 2);
     await tester.tap(tile('a'));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
+    expectWhole(tester, [
+      'Rent contract',
+      '4 pages · saved a moment ago',
+      'Finish',
+      'Review and export',
+    ]);
+    await tester.scrollUntilVisible(find.text('Turn right'), 200);
+    await tester.pumpAndSettle();
+    expectWhole(tester, ['Original', 'Enhance', 'Corners', 'Turn right']);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     semantics.dispose();
+  });
+
+  int shownTurns(WidgetTester tester, String id) => tester
+      .widget<PagePreview>(
+        find.descendant(of: tile(id), matching: find.byType(PagePreview)),
+      )
+      .page
+      .quarterTurns;
+
+  testWidgets('a save that stays stale says so and shows what is stored', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+    h.store.staleEveryTime = true;
+
+    await tester.tap(find.text('Turn right'));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(saveFailed), findsOneWidget);
+    expect(shownTurns(tester, 'a'), 0);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('a full disk mid-queue says so and shows what is stored', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+    final hold = Completer<void>();
+    h.store.beforeSave = () => hold.future;
+
+    await tester.tap(find.text('Gray'));
+    await tester.tap(find.text('Turn right'));
+    await tester.pump();
+    h.store.failNextSave = const FileSystemException('No space left');
+    hold.complete();
+    await tester.pump();
+
+    expect(find.textContaining('No space left'), findsOneWidget);
+    expect((await h.stored()).pages.single.quarterTurns, 1);
+    expect(shownTurns(tester, 'a'), 1);
+    expect(find.text('1 selected'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('an outside change landing just after this save is shown', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+    h.store.afterSave = () async {
+      await writeBehind(
+        h.store,
+        h.doc.id,
+        (d) => d.insertPageAfter(0, realPage(h.dir, 'cam')),
+      );
+      for (var i = 0; i < 20; i++) {
+        await Future<void>.value();
+      }
+    };
+
+    await tester.tap(find.text('Gray'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(tile('cam'), findsOneWidget);
+  });
+
+  testWidgets('a slow reload from before a save never shows its old copy', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+    final stored = await h.stored();
+    final hold = Completer<void>();
+    h.store.holdNextGet = hold;
+    await h.store.save(stored.rename('Lease'));
+    await tester.pump();
+
+    await tester.tap(find.text('Turn left'));
+    await tester.pump();
+    hold.complete();
+    await tester.pump();
+
+    expect(shownTurns(tester, 'a'), 3);
+    expect(find.text('Lease'), findsOneWidget);
+  });
+
+  testWidgets('an outside change during a held save keeps the unsaved edit', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+    final hold = Completer<void>();
+    h.store.beforeSave = () async {
+      await writeBehind(h.store, h.doc.id, (d) => d.rename('Lease'));
+      await hold.future;
+    };
+
+    await tester.tap(find.text('Turn right'));
+    await tester.pump();
+    await tester.pump();
+    expect(shownTurns(tester, 'a'), 1);
+
+    hold.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(shownTurns(tester, 'a'), 1);
+    expect(find.text('Lease'), findsOneWidget);
+  });
+
+  testWidgets('a finished save never hides edits still queued behind it', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+    final first = Completer<void>();
+    final second = Completer<void>();
+    h.store.beforeSave = () => first.future;
+
+    await tester.tap(find.text('Turn right'));
+    await tester.tap(find.text('Turn right'));
+    await tester.pump();
+    h.store.beforeSave = () => second.future;
+    first.complete();
+    await tester.pump();
+
+    expect(shownTurns(tester, 'a'), 2);
+    second.complete();
+    await tester.pump();
+    expect(shownTurns(tester, 'a'), 2);
+  });
+
+  testWidgets('edits are saved in the order they were made', (tester) async {
+    await h.pump(tester, ['a']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+    final hold = Completer<void>();
+    h.store.beforeSave = () => hold.future;
+
+    await tester.tap(find.text('Enhance'));
+    await tester.tap(find.text('Gray'));
+    await tester.pump();
+    hold.complete();
+    await tester.pump();
+
+    expect((await h.stored()).pages.single.filter, ScanFilter.grayscale);
+  });
+
+  testWidgets('a document that cannot be read leaves with the reason', (
+    tester,
+  ) async {
+    h.store.failNextGet = const FileSystemException('Permission denied');
+    await h.pump(tester, ['a']);
+
+    expect(h.calls, ['back']);
+    expect(find.textContaining('Permission denied'), findsOneWidget);
+    for (final seconds in [1, 5, 1]) {
+      await tester.pump(Duration(seconds: seconds));
+    }
+  });
+
+  testWidgets('a failed reload keeps the document on screen', (tester) async {
+    await h.pump(tester, ['a']);
+
+    await writeBehind(h.store, h.doc.id, (d) => d.rename('Lease'));
+    h.store.failNextGet = const FileSystemException('Permission denied');
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(h.calls, isEmpty);
+    expect(tile('a'), findsOneWidget);
   });
 }

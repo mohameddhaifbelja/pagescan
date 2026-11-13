@@ -1,35 +1,65 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:pagescan/core/document_store.dart';
 import 'package:pagescan/core/model/scan_document.dart';
 import 'package:pagescan/testing/fakes.dart';
 
-/// An [InMemoryDocumentStore] that rejects stale saves like the real store, and can run [beforeSave] once to race a save.
+/// An [InMemoryDocumentStore] that counts stale saves, can run [beforeSave] once to race a save, and can reject every save.
 class CheckingStore extends InMemoryDocumentStore {
   CheckingStore({super.clock});
 
-  /// Runs once, before the next save's staleness check.
+  /// Runs once, before the next save.
   Future<void> Function()? beforeSave;
 
+  /// While true, every save is rejected as stale.
+  var staleEveryTime = false;
+
   var staleSaves = 0;
+
+  /// Runs once, after the next successful save and before it returns.
+  Future<void> Function()? afterSave;
 
   /// Thrown by the next save, as a full disk would.
   FileSystemException? failNextSave;
 
+  /// Thrown by the next get.
+  FileSystemException? failNextGet;
+
+  /// The next get reads the store at once but answers only when this completes.
+  Completer<void>? holdNextGet;
+
+  @override
+  Future<ScanDocument?> get(String id) async {
+    final failure = failNextGet;
+    failNextGet = null;
+    if (failure != null) throw failure;
+    final hold = holdNextGet;
+    holdNextGet = null;
+    final document = await super.get(id);
+    await hold?.future;
+    return document;
+  }
+
   @override
   Future<ScanDocument> save(ScanDocument document) async {
-    final failure = failNextSave;
-    failNextSave = null;
-    if (failure != null) throw failure;
     final race = beforeSave;
     beforeSave = null;
     await race?.call();
-    final stored = await get(document.id);
-    if (stored == null || stored.updatedAt != document.updatedAt) {
+    final failure = failNextSave;
+    failNextSave = null;
+    if (failure != null) throw failure;
+    try {
+      if (staleEveryTime) throw StateError('stale save of ${document.id}');
+      final saved = await super.save(document);
+      final after = afterSave;
+      afterSave = null;
+      await after?.call();
+      return saved;
+    } on StateError {
       staleSaves++;
-      throw StateError('stale save of ${document.id}');
+      rethrow;
     }
-    return super.save(document);
   }
 
   /// Puts [document] in the store as it is, for test setup.

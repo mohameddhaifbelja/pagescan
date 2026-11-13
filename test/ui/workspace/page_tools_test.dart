@@ -1,11 +1,13 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/doc_page.dart';
 import 'package:pagescan/core/model/scan_filter.dart';
 import 'package:pagescan/ui/workspace/page_tools.dart';
 
 import '../widgets/host.dart';
+import 'app_font.dart';
 import 'fakes.dart';
 
 void main() {
@@ -22,14 +24,17 @@ void main() {
   Future<void> pumpTools(WidgetTester tester, DocPage page) =>
       tester.pumpWidget(
         host(
-          PageTools(
-            page: page,
-            onFilter: (f) => calls.add(f.name),
-            onCorners: () => calls.add('corners'),
-            onRetake: () => calls.add('retake'),
-            onTurnLeft: () => calls.add('left'),
-            onTurnRight: () => calls.add('right'),
-            onDelete: () => calls.add('delete'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: PageTools(
+              page: page,
+              onFilter: (f) => calls.add(f.name),
+              onCorners: () => calls.add('corners'),
+              onRetake: () => calls.add('retake'),
+              onTurnLeft: () => calls.add('left'),
+              onTurnRight: () => calls.add('right'),
+              onDelete: () => calls.add('delete'),
+            ),
           ),
         ),
       );
@@ -78,5 +83,41 @@ void main() {
     expect(calls, isEmpty);
     expect(find.text(cornersUnavailable), findsOneWidget);
     await tester.pumpAndSettle(const Duration(seconds: 2));
+  });
+
+  const filters = ['Original', 'Enhance', 'Gray', 'B&W'];
+  const tools = ['Corners', 'Retake', 'Turn left', 'Turn right', 'Delete'];
+
+  testWidgets('every filter label shows in full at 288 content width', (
+    tester,
+  ) async {
+    await loadAppFont();
+    phone(tester, width: 320);
+    for (final filter in ScanFilter.values) {
+      await pumpTools(tester, realPage(dir, 'a', filter: filter));
+
+      expectWhole(tester, [...filters, ...tools]);
+    }
+    expect(
+      tester.getCenter(find.text('Gray')).dy,
+      tester.getCenter(find.text('Original')).dy,
+    );
+  });
+
+  testWidgets('at large text the chips and tools wrap to two rows, in full', (
+    tester,
+  ) async {
+    await loadAppFont();
+    phone(tester, width: 320, textScale: 2);
+    await pumpTools(tester, realPage(dir, 'a', filter: ScanFilter.enhance));
+
+    expect(tester.takeException(), isNull);
+    expectWhole(tester, [...filters, ...tools]);
+    double y(String label) => tester.getCenter(find.text(label)).dy;
+    expect(y('Gray'), greaterThan(y('Original')));
+    expect(y('Enhance'), y('Original'));
+    expect(y('Turn left'), y('Corners'));
+    expect(y('Turn right'), greaterThan(y('Corners')));
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
   });
 }

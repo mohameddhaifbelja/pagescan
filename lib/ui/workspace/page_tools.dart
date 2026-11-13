@@ -3,15 +3,9 @@ import 'package:flutter/material.dart';
 import '../../core/model/doc_page.dart';
 import '../../core/model/scan_filter.dart';
 import '../theme/tokens.dart';
-import '../widgets/chip_selector.dart';
 import '../widgets/tap_surface.dart';
-
-const _filterLabels = {
-  ScanFilter.original: 'Original',
-  ScanFilter.enhance: 'Enhance',
-  ScanFilter.grayscale: 'Gray',
-  ScanFilter.blackWhite: 'B&W',
-};
+import 'filter_chips.dart';
+import 'large_text.dart';
 
 /// Why Corners is disabled on a page without its original photo.
 const cornersUnavailable =
@@ -40,15 +34,37 @@ class PageTools extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final large = isLargeText(context);
+    final tools = [
+      _Tool(
+        icon: Icons.crop_free,
+        label: 'Corners',
+        onPressed: page.canRedoCorners ? onCorners : null,
+        unavailable: cornersUnavailable,
+      ),
+      _Tool(
+        icon: Icons.photo_camera_outlined,
+        label: 'Retake',
+        onPressed: onRetake,
+      ),
+      _Tool(icon: Icons.rotate_left, label: 'Turn left', onPressed: onTurnLeft),
+      _Tool(
+        icon: Icons.rotate_right,
+        label: 'Turn right',
+        onPressed: onTurnRight,
+      ),
+      _Tool(
+        icon: Icons.delete_outline,
+        label: 'Delete',
+        onPressed: onDelete,
+        color: AppColors.danger,
+      ),
+    ];
+    final split = (tools.length + 1) ~/ 2;
     return Column(
       spacing: AppSpace.s12,
       children: [
-        ChipSelector<ScanFilter>(
-          options: ScanFilter.values,
-          selected: page.filter,
-          labelOf: (f) => _filterLabels[f]!,
-          onSelected: onFilter,
-        ),
+        FilterChips(selected: page.filter, onSelected: onFilter),
         DecoratedBox(
           decoration: const BoxDecoration(
             color: AppColors.surface,
@@ -56,38 +72,15 @@ class PageTools extends StatelessWidget {
             boxShadow: AppShadows.raised,
           ),
           child: Padding(
-            padding: const EdgeInsets.all(AppSpace.s8),
-            child: Row(
-              children: [
-                _Tool(
-                  icon: Icons.crop_free,
-                  label: 'Corners',
-                  onPressed: page.canRedoCorners ? onCorners : null,
-                  unavailable: cornersUnavailable,
-                ),
-                _Tool(
-                  icon: Icons.photo_camera_outlined,
-                  label: 'Retake',
-                  onPressed: onRetake,
-                ),
-                _Tool(
-                  icon: Icons.rotate_left,
-                  label: 'Turn left',
-                  onPressed: onTurnLeft,
-                ),
-                _Tool(
-                  icon: Icons.rotate_right,
-                  label: 'Turn right',
-                  onPressed: onTurnRight,
-                ),
-                _Tool(
-                  icon: Icons.delete_outline,
-                  label: 'Delete',
-                  onPressed: onDelete,
-                  color: AppColors.danger,
-                ),
-              ],
-            ),
+            padding: EdgeInsets.all(large ? AppSpace.s4 : AppSpace.s8),
+            child: large
+                ? Column(
+                    children: [
+                      Row(children: tools.sublist(0, split)),
+                      Row(children: tools.sublist(split)),
+                    ],
+                  )
+                : Row(children: tools),
           ),
         ),
       ],
@@ -128,7 +121,8 @@ class _Tool extends StatelessWidget {
               Icon(icon, size: 24, color: color),
               Text(
                 label,
-                maxLines: 1,
+                maxLines: 2,
+                textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
                 style: AppType.caption.copyWith(color: color),
               ),

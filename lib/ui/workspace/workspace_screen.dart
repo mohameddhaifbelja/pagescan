@@ -12,6 +12,7 @@ import '../widgets/buttons.dart';
 import 'arrow_button.dart';
 import 'document_edits.dart';
 import 'empty_workspace.dart';
+import 'large_text.dart';
 import 'page_grid.dart';
 import 'page_tools.dart';
 import 'preview_cache.dart';
@@ -54,6 +55,9 @@ class WorkspaceScreen extends StatefulWidget {
 /// Shown when the document was deleted elsewhere.
 const documentGone = 'This document was deleted.';
 
+/// Shown when an edit could not be saved because the document kept changing elsewhere.
+const saveFailed = 'Could not save the change: the document changed elsewhere.';
+
 class _WorkspaceScreenState extends State<WorkspaceScreen> {
   late final _previews = PreviewCache(
     flattener: widget.flattener,
@@ -66,6 +70,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   Future<void> _saves = Future.value();
   var _pendingSaves = 0;
   var _left = false;
+  var _reloadTicket = 0;
 
   /// Pages deleted on screen whose undo window is still open; the store keeps them, and their files, until it closes.
   final _deleting = <String>{};
@@ -83,23 +88,32 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     super.dispose();
   }
 
+  /// Shows the stored document, unless a newer reload or an unsaved edit has overtaken this one.
   Future<void> _reload() async {
-    final document = await widget.store.get(widget.documentId);
-    if (!mounted || _pendingSaves > 0) return;
-    _show(document);
+    final ticket = ++_reloadTicket;
+    final ScanDocument? document;
+    try {
+      document = await widget.store.get(widget.documentId);
+    } on FileSystemException catch (error) {
+      if (!mounted || ticket != _reloadTicket) return;
+      if (_document == null) {
+        return _leave('Could not open this document. ${error.message}');
+      }
+      return _tell('Could not reload this document. ${error.message}');
+    }
+    if (!mounted || ticket != _reloadTicket || _pendingSaves > 0) return;
+    if (document == null) return _leave(documentGone);
+    setState(() => _document = document);
   }
 
-  void _show(ScanDocument? document) {
-    if (document != null) return setState(() => _document = document);
+  void _leave(String message) {
     if (_left) return;
     _left = true;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text(documentGone)));
+    _tell(message);
     widget.onBack();
   }
 
-  /// Shows [edit] at once and saves it on top of whatever the store holds, one save at a time.
+  /// Shows [edit] at once and saves it on top of whatever the store holds, one save at a time; once all saves are done, shows what is stored.
   Future<void> _apply(DocumentEdit edit) async {
     if (mounted) setState(() => _document = edit(_document!));
     _pendingSaves++;
@@ -107,16 +121,16 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       (_) => saveEdit(widget.store, widget.documentId, edit),
     );
     _saves = save.then<void>((_) {}, onError: (Object _) {});
-    ScanDocument? saved;
     try {
-      saved = await save;
+      await save;
+    } on StateError {
+      if (mounted) _tell(saveFailed);
     } on FileSystemException catch (error) {
-      _tell('Could not save the change. ${error.message}');
-      saved = await widget.store.get(widget.documentId);
+      if (mounted) _tell('Could not save the change. ${error.message}');
     } finally {
       _pendingSaves--;
     }
-    if (mounted && _pendingSaves == 0) _show(saved);
+    if (mounted && _pendingSaves == 0) await _reload();
   }
 
   void _tell(String message) {
@@ -177,6 +191,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     final document = _document;
     return Scaffold(
       backgroundColor: AppColors.ground,
+      resizeToAvoidBottomInset: false,
       body: SafeArea(
         child: document == null
             ? const Center(child: CircularProgressIndicator())
@@ -185,53 +200,66 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     );
   }
 
+  /// Header, pages and tools over the bottom bar; at large text the header and tools scroll with the pages.
   Widget _workspace(ScanDocument document) {
     final pages = [
       for (final p in document.pages)
         if (!_deleting.contains(p.id)) p,
     ];
     final selected = pageOf(document, _selectedId);
+    final large = isLargeText(context);
+    final header = WorkspaceHeader(
+      document: document,
+      pageCount: pages.length,
+      onBack: widget.onBack,
+      onRename: () => _rename(document),
+    );
+    final tools = _padded(
+      selected == null
+          ? _hint('Tap a page to filter, turn, retake or delete it.')
+          : _tools(selected, pages.indexOf(selected) + 1),
+    );
     return Column(
       children: [
-        WorkspaceHeader(
-          document: document,
-          pageCount: pages.length,
-          onBack: widget.onBack,
-          onRename: () => _rename(document),
-        ),
+        if (!large || pages.isEmpty) header,
         if (pages.isEmpty)
           Expanded(child: EmptyWorkspace(onAdd: () => _addPage(document)))
         else ...[
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
               children: [
-                PageGrid(
-                  pages: pages,
-                  selectedId: selected?.id,
-                  previews: _previews,
-                  onTap: _select,
-                  onMove: (id, before) => _apply(moveBefore(id, before)),
-                  onAdd: () => _addPage(document),
+                if (large) header,
+                _padded(
+                  PageGrid(
+                    pages: pages,
+                    selectedId: selected?.id,
+                    previews: _previews,
+                    onTap: _select,
+                    onMove: (id, before) => _apply(moveBefore(id, before)),
+                    onAdd: () => _addPage(document),
+                  ),
                 ),
-                _hint(
-                  'Hold and drag to reorder. '
-                  'A new page lands after the selected one.',
+                _padded(
+                  _hint(
+                    'Hold and drag to reorder. '
+                    'A new page lands after the selected one.',
+                  ),
                 ),
+                if (large) tools,
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
-            child: selected == null
-                ? _hint('Tap a page to filter, turn, retake or delete it.')
-                : _tools(selected, pages.indexOf(selected) + 1),
-          ),
+          if (!large) tools,
         ],
         _bottomBar(pages.isNotEmpty, document.status),
       ],
     );
   }
+
+  static Widget _padded(Widget child) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+    child: child,
+  );
 
   Widget _tools(DocPage page, int number) => PageTools(
     page: page,
@@ -253,7 +281,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     final finish = status == DocumentStatus.draft
         ? TintButton(label: 'Finish', onPressed: hasPages ? _finish : null)
         : null;
-    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    final stacked = isLargeText(context);
     return Padding(
       padding: const EdgeInsets.all(AppSpace.s16),
       child: stacked

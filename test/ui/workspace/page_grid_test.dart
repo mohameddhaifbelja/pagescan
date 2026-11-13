@@ -9,6 +9,7 @@ import 'package:pagescan/ui/workspace/page_grid.dart';
 import 'package:pagescan/ui/workspace/preview_cache.dart';
 
 import '../widgets/host.dart';
+import 'app_font.dart';
 import 'fakes.dart';
 import 'finders.dart';
 
@@ -37,11 +38,12 @@ void main() {
     WidgetTester tester,
     List<DocPage> pages, {
     String? selectedId,
+    double width = 358,
   }) async {
     await tester.pumpWidget(
       host(
         SizedBox(
-          width: 358,
+          width: width,
           child: PageGrid(
             pages: pages,
             selectedId: selectedId,
@@ -158,4 +160,57 @@ void main() {
       semantics.dispose();
     },
   );
+
+  testWidgets('a new flat file (corners redone, retaken) refreshes the tile', (
+    tester,
+  ) async {
+    final page = realPage(dir, 'a', filter: ScanFilter.grayscale);
+    await pumpGrid(tester, [page]);
+    await tester.pump();
+    final retaken = page.copyWith(flatPath: '${dir.path}/flat/a2.jpg');
+    writePng(retaken.flatPath);
+    File(
+      retaken.flatPath,
+    ).setLastModifiedSync(File(page.flatPath).lastModifiedSync());
+
+    await pumpGrid(tester, [retaken]);
+    await tester.pump();
+    await tester.pump();
+
+    expect(shownPath(tester, 'a'), previews().cached(retaken)!.path);
+    expect(flattener.renders.last.flatPath, retaken.flatPath);
+  });
+
+  testWidgets('a slow earlier render never replaces the newer preview', (
+    tester,
+  ) async {
+    final gray = realPage(dir, 'a', filter: ScanFilter.grayscale);
+    await pumpGrid(tester, [gray]);
+    await tester.pump();
+    final shown = previews().cached(gray)!.path;
+    flattener.gate = Completer<void>();
+
+    await pumpGrid(tester, [gray.copyWith(filter: ScanFilter.enhance)]);
+    await pumpGrid(tester, [gray]);
+    expect(shownPath(tester, 'a'), shown);
+    flattener.gate!.complete();
+    await tester.pump();
+    await tester.pump();
+
+    expect(shownPath(tester, 'a'), shown);
+  });
+
+  testWidgets('captions show in full at large text on a 320 wide phone', (
+    tester,
+  ) async {
+    await loadAppFont();
+    phone(tester, width: 320, textScale: 2);
+    final pages = [
+      for (final id in ['a', 'b', 'c']) realPage(dir, id),
+    ];
+    await pumpGrid(tester, pages, selectedId: 'c', width: 288);
+
+    expect(tester.takeException(), isNull);
+    expectWhole(tester, ['1', '2', '3 selected', 'Add page']);
+  });
 }

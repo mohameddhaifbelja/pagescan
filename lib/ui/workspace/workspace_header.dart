@@ -5,6 +5,7 @@ import '../theme/tokens.dart';
 import '../widgets/square_icon_button.dart';
 import '../widgets/status_pill.dart';
 import '../widgets/tap_surface.dart';
+import 'large_text.dart';
 
 /// Back button, the document name to tap for renaming, its page count and save time, and its status.
 class WorkspaceHeader extends StatelessWidget {
@@ -23,7 +24,10 @@ class WorkspaceHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final finished = document.status == DocumentStatus.finished;
+    final large = isLargeText(context);
+    final pill = StatusPill(
+      label: document.status == DocumentStatus.finished ? 'Finished' : 'Draft',
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpace.s16,
@@ -39,14 +43,15 @@ class WorkspaceHeader extends StatelessWidget {
             semanticLabel: 'Back to library',
             onPressed: onBack,
           ),
-          Expanded(child: _title()),
-          StatusPill(label: finished ? 'Finished' : 'Draft'),
+          Expanded(child: _title(large, large ? pill : null)),
+          if (!large) pill,
         ],
       ),
     );
   }
 
-  Widget _title() {
+  /// The name and save line, with [pill] under them when large text leaves no room beside.
+  Widget _title(bool large, Widget? pill) {
     final saved = savedAgo(document.updatedAt, DateTime.now());
     return TapSurface(
       decoration: const BoxDecoration(borderRadius: AppRadius.r12),
@@ -65,7 +70,7 @@ class WorkspaceHeader extends StatelessWidget {
                 Flexible(
                   child: Text(
                     document.name,
-                    maxLines: 1,
+                    maxLines: large ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppType.title.copyWith(color: AppColors.ink),
                   ),
@@ -79,6 +84,7 @@ class WorkspaceHeader extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: AppType.caption.copyWith(color: AppColors.inkMuted),
             ),
+            ?pill,
           ],
         ),
       ),
