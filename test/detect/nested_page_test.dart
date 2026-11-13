@@ -146,6 +146,23 @@ void main() {
         expect(await _miss(image, _page), lessThan(0.01));
       });
     }
+
+    test(
+      'a page of 230 on a desk of 190 with a white strip along the desk top',
+      () async {
+        // A keyboard, another sheet or glare lying just inside the desk outline.
+        final desk = block(
+          scene(_desk, pageGrey: 190),
+          250,
+          x0: 0.07,
+          y0: 0.064,
+          x1: 0.93,
+          y1: 0.11,
+        );
+        final image = paint(desk, _page, grey: 230);
+        expect(await _miss(image, _page), lessThan(0.01));
+      },
+    );
   });
 
   group('known limits, asserted as they stand:', () {
