@@ -93,3 +93,35 @@ abstract final class AppShadows {
     BoxShadow(color: Color(0x522459E0), offset: Offset(0, 12), blurRadius: 24),
   ];
 }
+
+/// Whether a control sits on the light ground or the dark camera ground.
+enum AppTone {
+  light(
+    idleFill: AppColors.inkTint,
+    idleText: AppColors.ink,
+    icon: AppColors.ink,
+    selectedFill: AppColors.ink,
+    selectedText: AppColors.surface,
+  ),
+  dark(
+    idleFill: AppColors.onDarkSurface,
+    idleText: AppColors.onDarkBody,
+    icon: AppColors.onDark,
+    selectedFill: AppColors.onDark,
+    selectedText: AppColors.ink,
+  );
+
+  const AppTone({
+    required this.idleFill,
+    required this.idleText,
+    required this.icon,
+    required this.selectedFill,
+    required this.selectedText,
+  });
+
+  final Color idleFill;
+  final Color idleText;
+  final Color icon;
+  final Color selectedFill;
+  final Color selectedText;
+}
