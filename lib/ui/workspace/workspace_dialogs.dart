@@ -12,6 +12,7 @@ Future<bool> confirmFinish(BuildContext context) async =>
     await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: const Text('Finish this document?'),
         content: const Text(
           'The original photos will be deleted to save space. '
@@ -58,6 +59,7 @@ class _RenameDialogState extends State<_RenameDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: const Text('Rename document'),
       content: TextField(
         controller: _name,

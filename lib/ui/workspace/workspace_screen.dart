@@ -12,6 +12,7 @@ import '../widgets/buttons.dart';
 import 'arrow_button.dart';
 import 'document_edits.dart';
 import 'empty_workspace.dart';
+import 'large_text.dart';
 import 'page_grid.dart';
 import 'page_tools.dart';
 import 'preview_cache.dart';
@@ -157,6 +158,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     final document = _document;
     return Scaffold(
       backgroundColor: AppColors.ground,
+      resizeToAvoidBottomInset: false,
       body: SafeArea(
         child: document == null
             ? const Center(child: CircularProgressIndicator())
@@ -165,49 +167,62 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     );
   }
 
+  /// Header, pages and tools over the bottom bar; at large text the header and tools scroll with the pages.
   Widget _workspace(ScanDocument document) {
     final pages = document.pages;
     final selected = pageOf(document, _selectedId);
+    final large = isLargeText(context);
+    final header = WorkspaceHeader(
+      document: document,
+      pageCount: pages.length,
+      onBack: widget.onBack,
+      onRename: () => _rename(document),
+    );
+    final tools = _padded(
+      selected == null
+          ? _hint('Tap a page to filter, turn, retake or delete it.')
+          : _tools(selected),
+    );
     return Column(
       children: [
-        WorkspaceHeader(
-          document: document,
-          pageCount: pages.length,
-          onBack: widget.onBack,
-          onRename: () => _rename(document),
-        ),
+        if (!large || pages.isEmpty) header,
         if (pages.isEmpty)
           Expanded(child: EmptyWorkspace(onAdd: () => _addPage(document)))
         else ...[
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
               children: [
-                PageGrid(
-                  pages: pages,
-                  selectedId: selected?.id,
-                  previews: _previews,
-                  onTap: _select,
-                  onAdd: () => _addPage(document),
+                if (large) header,
+                _padded(
+                  PageGrid(
+                    pages: pages,
+                    selectedId: selected?.id,
+                    previews: _previews,
+                    onTap: _select,
+                    onAdd: () => _addPage(document),
+                  ),
                 ),
-                _hint(
-                  'Hold and drag to reorder. '
-                  'A new page lands after the selected one.',
+                _padded(
+                  _hint(
+                    'Hold and drag to reorder. '
+                    'A new page lands after the selected one.',
+                  ),
                 ),
+                if (large) tools,
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
-            child: selected == null
-                ? _hint('Tap a page to filter, turn, retake or delete it.')
-                : _tools(selected),
-          ),
+          if (!large) tools,
         ],
         _bottomBar(pages.isNotEmpty, document.status),
       ],
     );
   }
+
+  static Widget _padded(Widget child) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+    child: child,
+  );
 
   Widget _tools(DocPage page) => PageTools(
     page: page,
@@ -228,7 +243,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     final finish = status == DocumentStatus.draft
         ? TintButton(label: 'Finish', onPressed: hasPages ? _finish : null)
         : null;
-    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    final stacked = isLargeText(context);
     return Padding(
       padding: const EdgeInsets.all(AppSpace.s16),
       child: stacked

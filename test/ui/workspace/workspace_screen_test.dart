@@ -10,6 +10,7 @@ import 'package:pagescan/ui/workspace/page_grid.dart';
 import 'package:pagescan/ui/workspace/workspace_header.dart';
 import 'package:pagescan/ui/workspace/workspace_screen.dart';
 
+import 'app_font.dart';
 import 'checking_store.dart';
 import 'fakes.dart';
 import 'workspace_harness.dart';
@@ -316,18 +317,42 @@ void main() {
     expect(h.calls, ['add -1']);
   });
 
+  testWidgets('renaming with the keyboard up fits 320 wide at text scale 2', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b', 'c']);
+    phone(tester, width: 320, textScale: 2);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Rent contract'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Rename document'), findsOneWidget);
+  });
+
   testWidgets('fits 320 wide at text scale 2 with labelled 48 tap targets', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
+    await loadAppFont();
     await h.pump(tester, ['a', 'b', 'c', 'd']);
-    tester.view.physicalSize = const Size(320, 640);
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    phone(tester, width: 320, textScale: 2);
     await tester.tap(tile('a'));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
+    expectWhole(tester, [
+      'Rent contract',
+      '4 pages · saved a moment ago',
+      'Finish',
+      'Review and export',
+    ]);
+    await tester.scrollUntilVisible(find.text('Turn right'), 200);
+    await tester.pumpAndSettle();
+    expectWhole(tester, ['Original', 'Enhance', 'Corners', 'Turn right']);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     semantics.dispose();
