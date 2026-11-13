@@ -1,0 +1,206 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import '../../core/model/doc_page.dart';
+import '../theme/tokens.dart';
+import '../widgets/paper_thumbnail.dart';
+import '../widgets/tap_surface.dart';
+import 'preview_cache.dart';
+
+const _columns = 3;
+
+/// Tile height over width, as in the mockup's 144 high tiles.
+const _tileRatio = 1.3;
+
+/// Three columns of numbered page previews, then the add tile.
+class PageGrid extends StatelessWidget {
+  const PageGrid({
+    super.key,
+    required this.pages,
+    required this.selectedId,
+    required this.previews,
+    required this.onTap,
+    required this.onAdd,
+  });
+
+  final List<DocPage> pages;
+  final String? selectedId;
+  final PreviewCache previews;
+  final ValueChanged<String> onTap;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final width = (box.maxWidth - (_columns - 1) * AppSpace.s12) / _columns;
+        return Wrap(
+          spacing: AppSpace.s12,
+          runSpacing: AppSpace.s12,
+          children: [
+            for (final (i, page) in pages.indexed)
+              _cell(width, _page(i, page), _number(i, page)),
+            _cell(width, _addTile(), _caption('Add page', strong: true)),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _cell(double width, Widget tile, Widget caption) {
+    return SizedBox(
+      width: width,
+      child: Column(
+        spacing: AppSpace.s8,
+        children: [
+          SizedBox(height: width * _tileRatio, child: tile),
+          caption,
+        ],
+      ),
+    );
+  }
+
+  Widget _page(int index, DocPage page) {
+    final selected = page.id == selectedId;
+    return TapSurface(
+      key: ValueKey('page-${page.id}'),
+      decoration: const BoxDecoration(borderRadius: AppRadius.r16),
+      semanticLabel: 'Page ${index + 1}',
+      selected: selected,
+      onPressed: () => onTap(page.id),
+      child: ExcludeSemantics(
+        child: PaperThumbnail(
+          selected: selected,
+          child: SizedBox.expand(
+            child: PagePreview(page: page, previews: previews),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _number(int index, DocPage page) {
+    final n = index + 1;
+    return page.id == selectedId
+        ? _caption('$n selected', strong: true)
+        : _caption('$n');
+  }
+
+  Widget _addTile() {
+    return TapSurface(
+      decoration: BoxDecoration(
+        color: AppColors.accentTint,
+        borderRadius: AppRadius.r16,
+        border: Border.all(color: AppColors.accentTintBorder),
+      ),
+      semanticLabel: selectedId == null
+          ? 'Add a page at the end'
+          : 'Add a page after the selected one',
+      onPressed: onAdd,
+      child: const Center(
+        child: Icon(Icons.add, size: 32, color: AppColors.accent),
+      ),
+    );
+  }
+
+  Widget _caption(String text, {bool strong = false}) => ExcludeSemantics(
+    child: Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: strong
+          ? AppType.captionStrong.copyWith(color: AppColors.accent)
+          : AppType.caption.copyWith(color: AppColors.inkMuted),
+    ),
+  );
+}
+
+/// [page] as it will export: the flat image, turned, until its filtered preview is ready.
+class PagePreview extends StatefulWidget {
+  const PagePreview({super.key, required this.page, required this.previews});
+
+  final DocPage page;
+  final PreviewCache previews;
+
+  @override
+  State<PagePreview> createState() => _PagePreviewState();
+}
+
+class _PagePreviewState extends State<PagePreview> {
+  File? _preview;
+  var _failed = false;
+  var _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(PagePreview old) {
+    super.didUpdateWidget(old);
+    final a = old.page;
+    final b = widget.page;
+    if (a.id != b.id ||
+        a.flatPath != b.flatPath ||
+        a.filter != b.filter ||
+        a.quarterTurns != b.quarterTurns) {
+      _start();
+    }
+  }
+
+  void _start() {
+    final generation = ++_generation;
+    _failed = false;
+    try {
+      _preview = widget.previews.cached(widget.page);
+    } on FileSystemException {
+      _preview = null;
+    }
+    if (_preview != null) return;
+    Future.sync(() => widget.previews.render(widget.page)).then(
+      (file) {
+        if (mounted && generation == _generation) {
+          setState(() => _preview = file);
+        }
+      },
+      onError: (Object error, StackTrace stack) {
+        FlutterError.reportError(
+          FlutterErrorDetails(exception: error, stack: stack),
+        );
+        if (mounted && generation == _generation) {
+          setState(() => _failed = true);
+        }
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = _preview;
+    if (_failed) return const _Unavailable();
+    if (preview != null) return _image(preview);
+    return RotatedBox(
+      quarterTurns: widget.page.quarterTurns,
+      child: _image(File(widget.page.flatPath)),
+    );
+  }
+
+  Widget _image(File file) => Image.file(
+    file,
+    fit: BoxFit.contain,
+    cacheWidth: 360,
+    errorBuilder: (context, error, stack) => const _Unavailable(),
+  );
+}
+
+class _Unavailable extends StatelessWidget {
+  const _Unavailable();
+
+  @override
+  Widget build(BuildContext context) => const Center(
+    child: Icon(Icons.broken_image_outlined, color: AppColors.inkMuted),
+  );
+}

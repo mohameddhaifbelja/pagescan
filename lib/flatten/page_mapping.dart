@@ -20,7 +20,7 @@ void checkOutline(PageOutline outline) {
   }
 }
 
-const _foldGrid = 32;
+const _foldGrid = 64;
 
 /// True when some cell of a [_foldGrid]² grid over the page maps with zero or reversed area.
 bool _folds(PageMapping map) {

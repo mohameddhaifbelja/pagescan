@@ -28,9 +28,10 @@ Raster readRgb(String path) {
   final img.Image? decoded;
   try {
     decoded = img.decodeImage(file.readAsBytesSync());
-  } on RangeError catch (e) {
+  } on Exception catch (e) {
     throw FlattenException(FlattenFailure.sourceUndecodable, '$path: $e');
-  } on FormatException catch (e) {
+  } on Error catch (e) {
+    // image 4.10.2 throws RangeError, StateError, TypeError and LateError on corrupt bytes.
     throw FlattenException(FlattenFailure.sourceUndecodable, '$path: $e');
   }
   if (decoded == null) {
@@ -40,11 +41,13 @@ Raster readRgb(String path) {
   final upright = decoded.exif.imageIfd.hasOrientation
       ? img.bakeOrientation(decoded)
       : decoded;
+  // Palette and 16-bit images would hand back indices or two bytes per channel.
+  final rgb8 = upright.convert(format: img.Format.uint8, numChannels: 3);
   return Raster(
-    upright.width,
-    upright.height,
+    rgb8.width,
+    rgb8.height,
     3,
-    upright.getBytes(order: img.ChannelOrder.rgb),
+    rgb8.getBytes(order: img.ChannelOrder.rgb),
   );
 }
 
@@ -59,7 +62,12 @@ void writeJpeg(Raster raster, String path) {
   // The JPEG encoder reads one-channel pixels as red only, so widen gray to RGB.
   final rgb = raster.channels == 1 ? image.convert(numChannels: 3) : image;
   // A truncated JPEG still decodes, so a half-written file must never sit at [path].
-  File('$path.tmp')
-    ..writeAsBytesSync(img.encodeJpg(rgb, quality: _jpegQuality), flush: true)
-    ..renameSync(path);
+  final tmp = File('$path.tmp')
+    ..writeAsBytesSync(img.encodeJpg(rgb, quality: _jpegQuality), flush: true);
+  try {
+    tmp.renameSync(path);
+  } on FileSystemException {
+    tmp.deleteSync();
+    rethrow;
+  }
 }
