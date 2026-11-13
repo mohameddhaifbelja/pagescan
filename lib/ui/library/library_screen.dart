@@ -112,7 +112,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final empty = shelf is _Loaded && shelf.documents.isEmpty;
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     return PopScope(
-      canPop: _search.text.isEmpty && !_searchFocus.hasFocus,
+      canPop: empty || (_search.text.isEmpty && !_searchFocus.hasFocus),
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         _search.clear();
@@ -125,6 +125,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               LibraryHeader(
+                typing: typing,
                 onSettings: empty ? null : widget.onSettings,
                 search: shelf is _Loaded && !empty
                     ? LibrarySearchField(

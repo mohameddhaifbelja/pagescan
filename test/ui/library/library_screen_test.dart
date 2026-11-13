@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/scan_document.dart';
 import 'package:pagescan/testing/fakes.dart';
@@ -241,5 +242,63 @@ void main() {
     await tester.drag(find.text('Doc 3'), const Offset(0, -200));
     await tester.pump();
     expect(tester.testTextInput.isVisible, false);
+  });
+
+  testWidgets('back leaves once the last document is deleted mid-search', (
+    tester,
+  ) async {
+    final shelf = Shelf();
+    await shelf.seed('Taxes', daysAgo: 1);
+    await pumpLibrary(tester, shelf.store);
+    final platform = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        platform.add(call.method);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'tax');
+    await tester.pump();
+    await tester.longPress(find.text('Taxes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Scan your first page'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    expect(platform, contains('SystemNavigator.pop'));
+  });
+
+  testWidgets('typing at large text hides the title to make room', (
+    tester,
+  ) async {
+    final shelf = Shelf();
+    for (var i = 0; i < 6; i++) {
+      await shelf.seed('Doc $i', daysAgo: i);
+    }
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 320 * tester.view.devicePixelRatio,
+    );
+    await pumpLibrary(
+      tester,
+      shelf.store,
+      width: 320,
+      height: 568,
+      textScale: 2,
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Your scans'), findsNothing);
+    expect(
+      tester.getSize(find.byType(CustomScrollView)).height,
+      greaterThanOrEqualTo(140),
+    );
   });
 }
