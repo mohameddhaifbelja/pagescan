@@ -134,7 +134,7 @@ void main() {
       );
     }
 
-    for (final width in [320.0, 360.0]) {
+    for (final width in [320.0, 360.0, 412.0]) {
       testWidgets('at $width px, text scale 2, the name keeps half the card', (
         tester,
       ) async {
@@ -155,7 +155,15 @@ void main() {
       });
     }
 
-    for (final (width, scale) in [(320.0, 1.0), (360.0, 1.3), (412.0, 1.3)]) {
+    for (final (width, scale) in [
+      (320.0, 1.0),
+      (360.0, 1.0),
+      (360.0, 1.3),
+      (393.0, 1.15),
+      (393.0, 1.2),
+      (412.0, 1.0),
+      (412.0, 1.3),
+    ]) {
       testWidgets('at $width px, text scale $scale, name and detail fit', (
         tester,
       ) async {
