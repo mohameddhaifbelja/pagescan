@@ -347,6 +347,42 @@ void main() {
     expect(find.text('Rename document'), findsOneWidget);
   });
 
+  testWidgets('the keyboard over a selected page at text scale 1.5 fits', (
+    tester,
+  ) async {
+    await loadAppFont();
+    await h.pump(tester, ['a', 'b', 'c']);
+    phone(tester, width: 320, textScale: 1.5);
+    await tester.tap(tile('a'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Rent contract'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Rename document'), findsOneWidget);
+  });
+
+  for (final width in [320.0, 360.0, 393.0, 412.0]) {
+    for (final scale in [1.0, 1.15, 1.3, 1.5]) {
+      testWidgets(
+        'name and bottom bar show in full at $width px, scale $scale',
+        (tester) async {
+          await loadAppFont();
+          await h.pump(tester, ['a', 'b']);
+          phone(tester, width: width, textScale: scale);
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expectWhole(tester, ['Rent contract', 'Finish', 'Review and export']);
+        },
+      );
+    }
+  }
+
   testWidgets('fits 320 wide at text scale 2 with labelled 48 tap targets', (
     tester,
   ) async {
