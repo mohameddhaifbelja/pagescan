@@ -141,7 +141,7 @@ class ExportDoneScreen extends StatelessWidget {
       children: [
         Text(
           title,
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: AppType.title.copyWith(color: AppColors.ink),
         ),

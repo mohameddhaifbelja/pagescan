@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/export/document_exporter.dart';
 import 'package:pagescan/ui/export/export_done_screen.dart';
 import 'package:pagescan/ui/theme/app_theme.dart';
-import 'package:pagescan/ui/widgets/buttons.dart';
 
 import '../app_font.dart';
 
@@ -127,16 +126,12 @@ void main() {
     }
 
     for (final width in phoneWidths) {
-      for (final scale in textScales) {
+      for (final scale in fineTextScales) {
         testWidgets(
-          'at $width px, text scale $scale, the buttons read in full',
+          'at $width px, text scale $scale, the name and buttons read in full',
           (tester) async {
             await phone(tester, width, textScale: scale);
-            await expectNothingCut(tester, within: find.byType(PrimaryButton));
-            await expectNothingCut(
-              tester,
-              within: find.text('Back to your scans'),
-            );
+            await expectNothingCut(tester);
           },
         );
       }
