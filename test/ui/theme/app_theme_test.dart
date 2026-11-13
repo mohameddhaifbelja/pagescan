@@ -47,13 +47,19 @@ void main() {
     expect(AppType.display.letterSpacing, -0.5);
   });
 
-  test('body text is 80% and captions 64% of the heading colour', () {
-    for (final (theme, body, muted) in [
-      (AppTheme.light, AppColors.inkBody, AppColors.inkMuted),
-      (AppTheme.dark, AppColors.onDarkBody, AppColors.onDarkMuted),
+  test('body text is 80%, light default text is ink, captions are 64%', () {
+    for (final (theme, body, text, muted) in [
+      (AppTheme.light, AppColors.inkBody, AppColors.ink, AppColors.inkMuted),
+      (
+        AppTheme.dark,
+        AppColors.onDarkBody,
+        AppColors.onDarkBody,
+        AppColors.onDarkMuted,
+      ),
     ]) {
       expect(theme.textTheme.bodyLarge!.color, body);
-      expect(theme.textTheme.bodyMedium!.color, body);
+      expect(theme.textTheme.bodyMedium!.color, text);
+      expect(theme.textTheme.bodySmall!.color, muted);
       expect(theme.textTheme.labelSmall!.color, muted);
     }
   });
