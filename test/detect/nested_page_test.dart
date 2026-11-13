@@ -98,6 +98,21 @@ double _cornerMiss(PageOutline? outline, List<NormPoint> truth) {
   return (image: image, paper: paper, inner: inner);
 }
 
+const _paper = [
+  NormPoint(0.1, 0.1),
+  NormPoint(0.9, 0.1),
+  NormPoint(0.9, 0.9),
+  NormPoint(0.1, 0.9),
+];
+
+/// Paper on 0.1..0.9 of a 1200x1600 frame with a printed band, darkened to 70% where [inShadow].
+img.Image _bandInShadow(bool Function(double x, double y) inShadow) {
+  var image = scene(_paper, width: 1200, height: 1600);
+  image = block(image, 40, x0: 0.14, y0: 0.13, x1: 0.86, y1: 0.87);
+  image = block(image, 245, x0: 0.17, y0: 0.1525, x1: 0.83, y1: 0.8475);
+  return shade(image, (x, y) => inShadow(x, y) ? 0.7 : 1);
+}
+
 img.Image _rect(
   img.Image image,
   int grey,
@@ -162,21 +177,11 @@ void main() {
   test(
     'finds the paper when a printed band is in and one paper side is in shadow',
     () async {
-      const paper = [
-        NormPoint(0.1, 0.1),
-        NormPoint(0.9, 0.1),
-        NormPoint(0.9, 0.9),
-        NormPoint(0.1, 0.9),
-      ];
-      var image = scene(paper, width: 1200, height: 1600);
-      image = block(image, 40, x0: 0.14, y0: 0.13, x1: 0.86, y1: 0.87);
-      image = block(image, 245, x0: 0.17, y0: 0.1525, x1: 0.83, y1: 0.8475);
-      image = shade(
-        image,
-        (x, y) => y > 0.87 && y < 0.9 && x > 0.1 && x < 0.9 ? 0.7 : 1,
+      final image = _bandInShadow(
+        (x, y) => y > 0.87 && y < 0.9 && x > 0.1 && x < 0.9,
       );
-      expect(await _miss(image, paper), lessThan(0.01));
-      expect(await _liveMiss(image, paper), lessThan(0.01));
+      expect(await _miss(image, _paper), lessThan(0.01));
+      expect(await _liveMiss(image, _paper), lessThan(0.01));
     },
   );
 
@@ -199,7 +204,7 @@ void main() {
   );
 
   test('finds the page, not a sunlit half reaching three of its edges', () async {
-    // The lit part covers 28% of the frame. The margin rule keeps the page; the strip check passes the lit part, as the unlit side is darkest.
+    // The lit part covers 28% of the frame. The strip check rejects it, as three page sides run through the unlit part; the 85% and 0.03 band tests pin the margin rule.
     const lit = [
       NormPoint(0.39, 0.1532),
       NormPoint(0.8, 0.16),
@@ -362,6 +367,25 @@ void main() {
         final image = paint(scene(desk, pageGrey: 170), page, grey: 240);
         final clamped = [for (final p in desk) NormPoint(p.x, min(p.y, 1))];
         expect(await _miss(image, clamped), lessThan(0.01));
+      },
+    );
+
+    test(
+      'a band with two paper sides in shadow gives the inside of the band, photo and live frame',
+      () async {
+        final image = _bandInShadow(
+          (x, y) =>
+              (y > 0.87 && y < 0.9 && x > 0.1 && x < 0.9) ||
+              (x > 0.87 && x < 0.9 && y > 0.1 && y < 0.9),
+        );
+        const inner = [
+          NormPoint(0.17, 0.1525),
+          NormPoint(0.83, 0.1525),
+          NormPoint(0.83, 0.8475),
+          NormPoint(0.17, 0.8475),
+        ];
+        expect(await _miss(image, inner), lessThan(0.01));
+        expect(await _liveMiss(image, inner), lessThan(0.01));
       },
     );
 
