@@ -71,6 +71,21 @@ void main() {
     }
   });
 
+  test('the top edge is spaced by arc length along its curve', () {
+    final outline = PageOutline(
+      Corners.inset(0.1),
+      top: const [NormPoint(0.3, 0.02), NormPoint(0.7, 0.16)],
+    );
+    final map = PageMapping(outline, 1000, 1000);
+    final curve = [
+      for (final p in outline.sideCurve(Side.top, samplesPerSpan: 256))
+        (p.x * 1000, p.y * 1000),
+    ];
+    for (var t = 0.0; t <= 1.0; t += 0.05) {
+      expect(map.apply(t, 0), _near(_alongPolyline(curve, t), 0.5));
+    }
+  });
+
   group('checkOutline', () {
     test('rejects a non-convex outline', () {
       final bowTie = Corners(
@@ -96,7 +111,10 @@ void main() {
         top: const [NormPoint(0.5, 0.95)],
       );
       expect(outline.isValid, isTrue);
-      expect(() => checkOutline(outline), throwsA(_invalid('crosses')));
+      expect(
+        () => checkOutline(outline),
+        throwsA(_invalid('folds over itself')),
+      );
     });
 
     test('rejects a left curve that crosses the right side', () {
@@ -104,7 +122,76 @@ void main() {
         Corners.inset(0.2),
         left: const [NormPoint(0.95, 0.5)],
       );
-      expect(() => checkOutline(outline), throwsA(_invalid('crosses')));
+      expect(
+        () => checkOutline(outline),
+        throwsA(_invalid('folds over itself')),
+      );
+    });
+
+    test('rejects a top curve that crosses the right side', () {
+      final outline = PageOutline(
+        Corners.inset(0.1),
+        top: const [NormPoint(0.8, 0.13)],
+        right: const [NormPoint(0.85, 0.12)],
+      );
+      expect(
+        () => checkOutline(outline),
+        throwsA(_invalid('folds over itself')),
+      );
+    });
+
+    test('accepts 200 random moderate curls and a full-frame page', () {
+      final random = math.Random(3);
+      double jitter(double r) => (random.nextDouble() * 2 - 1) * r;
+      for (var i = 0; i < 200; i++) {
+        final c = [
+          for (final (x, y) in [(0.1, 0.1), (0.9, 0.1), (0.9, 0.9), (0.1, 0.9)])
+            NormPoint(x + jitter(0.03), y + jitter(0.03)),
+        ];
+        final corners = Corners(
+          topLeft: c[0],
+          topRight: c[1],
+          bottomRight: c[2],
+          bottomLeft: c[3],
+        );
+        List<NormPoint> bend(int side) {
+          final a = c[side];
+          final b = c[(side + 1) % 4];
+          // Inward normal of a clockwise side, with y pointing down.
+          final nx = -(b.y - a.y);
+          final ny = b.x - a.x;
+          final bulge = -0.05 + random.nextDouble() * 0.2;
+          final count = random.nextInt(4);
+          return [
+            for (var k = 1; k <= count; k++)
+              NormPoint(
+                a.x +
+                    (b.x - a.x) * k / (count + 1) +
+                    nx * bulge * math.sin(math.pi * k / (count + 1)),
+                a.y +
+                    (b.y - a.y) * k / (count + 1) +
+                    ny * bulge * math.sin(math.pi * k / (count + 1)),
+              ),
+          ];
+        }
+
+        final outline = PageOutline(
+          corners,
+          top: bend(0),
+          right: bend(1),
+          bottom: bend(2),
+          left: bend(3),
+        );
+        expect(
+          () => checkOutline(outline),
+          returnsNormally,
+          reason: '$outline',
+        );
+      }
+      expect(
+        () => checkOutline(PageOutline(Corners.inset(0))),
+        returnsNormally,
+      );
     });
 
     test('accepts 3 points bending every side', () {
@@ -156,4 +243,26 @@ double _distanceToPolyline(Point2 p, List<Point2> line) {
     if (d < best) best = d;
   }
   return math.sqrt(best);
+}
+
+Point2 _alongPolyline(List<Point2> line, double t) {
+  double dist(Point2 a, Point2 b) =>
+      math.sqrt(math.pow(b.$1 - a.$1, 2) + math.pow(b.$2 - a.$2, 2));
+  var total = 0.0;
+  for (var i = 1; i < line.length; i++) {
+    total += dist(line[i - 1], line[i]);
+  }
+  var left = t * total;
+  for (var i = 1; i < line.length; i++) {
+    final d = dist(line[i - 1], line[i]);
+    if (left <= d) {
+      final f = d == 0 ? 0.0 : left / d;
+      return (
+        line[i - 1].$1 + (line[i].$1 - line[i - 1].$1) * f,
+        line[i - 1].$2 + (line[i].$2 - line[i - 1].$2) * f,
+      );
+    }
+    left -= d;
+  }
+  return line.last;
 }
