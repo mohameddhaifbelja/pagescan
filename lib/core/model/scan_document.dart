@@ -72,7 +72,7 @@ class ScanDocument {
   ScanDocument rotatePageRight(String pageId) => _rotate(pageId, 1);
 
   ScanDocument setFilter(String pageId, ScanFilter filter) =>
-      _update(pageId, (p) => p.copyWith(filter: filter));
+      replacePage(_page(pageId).copyWith(filter: filter));
 
   /// Marks the document finished and drops every original photo path.
   ScanDocument finish() => _with(
@@ -90,15 +90,12 @@ class ScanDocument {
     'pages': [for (final p in pages) p.toJson()],
   };
 
-  ScanDocument _rotate(String pageId, int turns) => _update(
-    pageId,
-    (p) => p.copyWith(quarterTurns: (p.quarterTurns + turns) % 4),
-  );
-
-  ScanDocument _update(String pageId, DocPage Function(DocPage) edit) {
-    final i = _indexOf(pageId);
-    return _with(pages: [...pages]..[i] = edit(pages[i]));
+  ScanDocument _rotate(String pageId, int turns) {
+    final p = _page(pageId);
+    return replacePage(p.copyWith(quarterTurns: (p.quarterTurns + turns) % 4));
   }
+
+  DocPage _page(String pageId) => pages[_indexOf(pageId)];
 
   int _indexOf(String pageId) {
     final i = pages.indexWhere((p) => p.id == pageId);

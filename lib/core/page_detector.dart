@@ -10,11 +10,13 @@ class LumaFrame {
     required this.height,
     required this.rowStride,
   }) {
-    if (width < 1 || height < 1 || rowStride < width) {
-      throw ArgumentError('bad frame shape ${width}x$height stride $rowStride');
-    }
-    if (bytes.length < rowStride * (height - 1) + width) {
-      throw ArgumentError.value(bytes.length, 'bytes', 'too short for frame');
+    if (width < 1 ||
+        height < 1 ||
+        rowStride < width ||
+        bytes.length < rowStride * (height - 1) + width) {
+      throw ArgumentError(
+        '${bytes.length} bytes do not hold a ${width}x$height frame of stride $rowStride',
+      );
     }
   }
 

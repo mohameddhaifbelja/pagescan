@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../core/document_store.dart';
+import '../core/model/doc_page.dart';
 import '../core/model/page_outline.dart';
 import '../core/model/page_size.dart';
 import '../core/model/page_size_choice.dart';
@@ -49,18 +50,14 @@ class InMemoryDocumentStore implements DocumentStore {
   @override
   Future<ScanDocument> save(ScanDocument document) async {
     final stamped = document.stampedAt(_clock());
-    final kept = _files(stamped);
-    final previous = _documents[document.id];
-    if (previous != null) {
-      deletedPaths.addAll(_files(previous).where((f) => !kept.contains(f)));
-    }
+    final before = _files(_documents[document.id]);
+    deletedPaths.addAll(before.difference(_files(stamped)));
     return _put(stamped);
   }
 
   @override
   Future<void> delete(String id) async {
-    final removed = _documents.remove(id);
-    if (removed != null) deletedPaths.addAll(_files(removed));
+    deletedPaths.addAll(_files(_documents.remove(id)));
     _changes.add(null);
   }
 
@@ -78,55 +75,32 @@ class InMemoryDocumentStore implements DocumentStore {
     return document;
   }
 
-  static Set<String> _files(ScanDocument document) => {
-    for (final p in document.pages) ...[?p.originalPath, p.flatPath],
+  static Set<String> _files(ScanDocument? document) => {
+    for (final p in document?.pages ?? const <DocPage>[]) ...[
+      ?p.originalPath,
+      p.flatPath,
+    ],
   };
 }
 
-/// A [PageDetector] that returns [outline] for every photo and frame it is given.
+/// A [PageDetector] that returns [outline] for every photo and frame.
 class FakePageDetector implements PageDetector {
   FakePageDetector([this.outline]);
 
   PageOutline? outline;
-  final detectedPaths = <String>[];
-  final frames = <LumaFrame>[];
 
   @override
-  Future<PageOutline?> detect(String imagePath) async {
-    detectedPaths.add(imagePath);
-    return outline;
-  }
+  Future<PageOutline?> detect(String imagePath) async => outline;
 
   @override
-  Future<PageOutline?> detectFrame(LumaFrame frame) async {
-    frames.add(frame);
-    return outline;
-  }
+  Future<PageOutline?> detectFrame(LumaFrame frame) async => outline;
 }
 
-/// A [PageFlattener] that records its calls, writes no files, and reports [size] for every flatten.
+/// A [PageFlattener] that writes no files and reports [size] for every flatten.
 class FakePageFlattener implements PageFlattener {
   FakePageFlattener([this.size = const PixelSize(1240, 1754)]);
 
   final PixelSize size;
-  final flattened =
-      <
-        ({
-          String sourcePath,
-          PageOutline outline,
-          PageSizeChoice pageSize,
-          String outputPath,
-        })
-      >[];
-  final rendered =
-      <
-        ({
-          String flatPath,
-          ScanFilter filter,
-          int quarterTurns,
-          String outputPath,
-        })
-      >[];
 
   @override
   Future<PixelSize> flatten({
@@ -134,15 +108,7 @@ class FakePageFlattener implements PageFlattener {
     required PageOutline outline,
     required PageSizeChoice pageSize,
     required String outputPath,
-  }) async {
-    flattened.add((
-      sourcePath: sourcePath,
-      outline: outline,
-      pageSize: pageSize,
-      outputPath: outputPath,
-    ));
-    return size;
-  }
+  }) async => size;
 
   @override
   Future<void> render({
@@ -150,12 +116,5 @@ class FakePageFlattener implements PageFlattener {
     required ScanFilter filter,
     required int quarterTurns,
     required String outputPath,
-  }) async {
-    rendered.add((
-      flatPath: flatPath,
-      filter: filter,
-      quarterTurns: quarterTurns,
-      outputPath: outputPath,
-    ));
-  }
+  }) async {}
 }

@@ -61,18 +61,4 @@ class DocPage {
     'filter': filter.name,
     'quarterTurns': quarterTurns,
   };
-
-  @override
-  bool operator ==(Object other) =>
-      other is DocPage &&
-      other.id == id &&
-      other.originalPath == originalPath &&
-      other.flatPath == flatPath &&
-      other.outline == outline &&
-      other.filter == filter &&
-      other.quarterTurns == quarterTurns;
-
-  @override
-  int get hashCode =>
-      Object.hash(id, originalPath, flatPath, outline, filter, quarterTurns);
 }

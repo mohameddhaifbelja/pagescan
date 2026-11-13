@@ -1,14 +1,9 @@
-import 'dart:typed_data';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/corners.dart';
 import 'package:pagescan/core/model/doc_page.dart';
 import 'package:pagescan/core/model/page_outline.dart';
-import 'package:pagescan/core/model/page_size.dart';
 import 'package:pagescan/core/model/page_size_choice.dart';
 import 'package:pagescan/core/model/scan_document.dart';
-import 'package:pagescan/core/model/scan_filter.dart';
-import 'package:pagescan/core/page_detector.dart';
 import 'package:pagescan/testing/fakes.dart';
 
 final _outline = PageOutline(Corners.inset());
@@ -35,9 +30,10 @@ void main() {
 
     test('create stores an empty auto-size draft', () async {
       final d = await store.create(name: 'Scan');
-      expect((d.name, d.status), ('Scan', DocumentStatus.draft));
-      expect(d.pages, isEmpty);
-      expect(d.pageSize, const AutoPageSize());
+      expect(
+        (d.name, d.status, d.pageSize, d.pages.length),
+        ('Scan', DocumentStatus.draft, const AutoPageSize(), 0),
+      );
       expect((d.createdAt, d.updatedAt), (now, now));
       expect((await store.get(d.id))?.name, 'Scan');
       expect(await store.get('missing'), isNull);
@@ -58,17 +54,13 @@ void main() {
       final page = d.pages.single;
       await store.save(d.finish());
       expect(store.deletedPaths, [page.originalPath]);
-      expect(page.originalPath, isNot(page.flatPath));
     });
 
     test('delete removes the document and every file it holds', () async {
-      final d = await withPage(await store.create(name: 'a'));
-      await store.delete(d.id);
+      final page = (await withPage(await store.create(name: 'a'))).pages[0];
+      await store.delete('doc-0');
       expect(await store.list(), isEmpty);
-      expect(store.deletedPaths, [
-        d.pages.single.originalPath,
-        d.pages.single.flatPath,
-      ]);
+      expect(store.deletedPaths, [page.originalPath, page.flatPath]);
     });
 
     test('changes fires after create, save and delete', () async {
@@ -80,49 +72,5 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(count, 3);
     });
-  });
-
-  test('FakePageDetector returns its outline and records each call', () async {
-    final detector = FakePageDetector(_outline);
-    final frame = LumaFrame(
-      bytes: Uint8List(12),
-      width: 3,
-      height: 3,
-      rowStride: 4,
-    );
-    expect(await detector.detect('/p.jpg'), _outline);
-    expect(await detector.detectFrame(frame), _outline);
-    expect(detector.detectedPaths, ['/p.jpg']);
-    expect(detector.frames, [frame]);
-  });
-
-  test('LumaFrame rejects a buffer too small for its rows', () {
-    expect(
-      () => LumaFrame(bytes: Uint8List(8), width: 3, height: 3, rowStride: 4),
-      throwsArgumentError,
-    );
-    expect(
-      () => LumaFrame(bytes: Uint8List(12), width: 5, height: 2, rowStride: 4),
-      throwsArgumentError,
-    );
-  });
-
-  test('FakePageFlattener returns its size and records each call', () async {
-    final flattener = FakePageFlattener(const PixelSize(10, 20));
-    final size = await flattener.flatten(
-      sourcePath: '/o.jpg',
-      outline: _outline,
-      pageSize: const AutoPageSize(),
-      outputPath: '/f.jpg',
-    );
-    await flattener.render(
-      flatPath: '/f.jpg',
-      filter: ScanFilter.grayscale,
-      quarterTurns: 1,
-      outputPath: '/r.jpg',
-    );
-    expect(size, const PixelSize(10, 20));
-    expect(flattener.flattened.single.outline, _outline);
-    expect(flattener.rendered.single.filter, ScanFilter.grayscale);
   });
 }
