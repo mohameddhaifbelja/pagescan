@@ -62,7 +62,12 @@ bool _isTruncatedJpeg(String path) {
 int? _scanStart(Uint8List bytes) {
   var pos = 2;
   while (pos + 3 < bytes.length) {
-    if (bytes[pos] != 0xFF) return null;
+    if (bytes[pos] != 0xFF) {
+      // Stray bytes between segments: the decoder skips to the next marker, so do we.
+      pos = bytes.indexOf(0xFF, pos);
+      if (pos < 0) return null;
+      continue;
+    }
     final marker = bytes[pos + 1];
     if (marker == 0xFF) {
       pos++;
