@@ -127,6 +127,31 @@ void main() {
     expect(done, isEmpty);
   });
 
+  for (final destination in ExportDestination.values) {
+    test(
+      'a plain exception while ${destination.name} fails the export instead of sending forever',
+      () async {
+        sharer.failure = Exception('channel gone');
+        saver.failure = Exception('channel gone');
+
+        await run(destination: destination);
+
+        final failed = flow.phase as ExportFailed;
+        expect(
+          failed.message,
+          'Something went wrong while exporting. Try again.',
+        );
+        expect(flow.busy, isFalse);
+
+        sharer.failure = null;
+        saver.failure = null;
+        failed.retry();
+        await pumpEventQueue();
+        expect(done.single.destination, destination);
+      },
+    );
+  }
+
   test('an export finishing after dispose is dropped', () async {
     final finish = Completer<ExportedFiles>();
     export.next = (_) => finish.future;

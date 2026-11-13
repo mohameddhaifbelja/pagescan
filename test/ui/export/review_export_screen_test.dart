@@ -365,6 +365,22 @@ void main() {
     });
   });
 
+  testWidgets('a share that throws a plain exception shows the error', (
+    tester,
+  ) async {
+    sharer.failure = Exception('channel gone');
+    await pump(tester);
+
+    await tapText(tester, 'Share PDF');
+
+    expect(find.text('Opening the share sheet'), findsNothing);
+    expect(
+      find.text('Something went wrong while exporting. Try again.'),
+      findsOneWidget,
+    );
+    expect(shareButton(tester), isNotNull);
+  });
+
   testWidgets('while the share sheet is open there is no Cancel', (
     tester,
   ) async {

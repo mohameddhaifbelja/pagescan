@@ -129,6 +129,15 @@ class ExportFlow extends ChangeNotifier {
           retry,
         ),
       );
+    } on Exception catch (e) {
+      // A plugin can throw an exception none of the cases above name; without this the screen stays on Sending.
+      final why = '$e';
+      debugPrint(
+        'Export failed: ${why.length > 100 ? why.substring(0, 100) : why}',
+      );
+      _set(
+        ExportFailed('Something went wrong while exporting. Try again.', retry),
+      );
     } on Error catch (e, s) {
       _set(
         ExportFailed('Something went wrong while exporting. Try again.', retry),
