@@ -6,11 +6,14 @@ import 'package:pagescan/ui/camera/camera_screen.dart';
 import 'package:pagescan/ui/camera/photo_importer.dart';
 import 'package:pagescan/ui/camera/scan_camera.dart';
 
+import 'app_font.dart';
+
 class FakeScanCamera implements ScanCamera {
   FakeScanCamera({this.failure, this.gate});
 
   CameraFailure? failure;
   Completer<void>? gate;
+  Completer<void>? pictureGate;
   int opens = 0;
   int closes = 0;
   bool isOpen = false;
@@ -41,7 +44,10 @@ class FakeScanCamera implements ScanCamera {
   Future<void> setFlash(FlashSetting setting) async {}
 
   @override
-  Future<String> takePicture() async => '/tmp/shot.jpg';
+  Future<String> takePicture() async {
+    await pictureGate?.future;
+    return '/tmp/shot.jpg';
+  }
 
   @override
   Future<void> close() async {
@@ -52,9 +58,15 @@ class FakeScanCamera implements ScanCamera {
 
 class FakeImporter implements PhotoImporter {
   String? path = '/tmp/picked.jpg';
+  Completer<void>? gate;
+  int picks = 0;
 
   @override
-  Future<String?> pickPhoto() async => path;
+  Future<String?> pickPhoto() async {
+    picks++;
+    await gate?.future;
+    return path;
+  }
 }
 
 class Harness {
@@ -89,6 +101,8 @@ class Harness {
 Finder button(String label) => find.bySemanticsLabel(label);
 
 void main() {
+  setUpAll(loadAppFont);
+
   testWidgets('one page mode reports the shot and ends the session', (
     tester,
   ) async {
@@ -140,6 +154,54 @@ void main() {
     await tester.tap(button('Import from gallery'));
     await tester.pump();
     expect(h.imported, hasLength(1));
+  });
+
+  testWidgets('a gallery tap while a shot is in flight is ignored', (
+    tester,
+  ) async {
+    final h = Harness();
+    await h.pump(tester);
+    h.camera.pictureGate = Completer();
+
+    await tester.tap(button('Take photo'));
+    await tester.pump();
+    await tester.tap(button('Import from gallery'));
+    await tester.pump();
+    h.camera.pictureGate!.complete();
+    await tester.pump();
+
+    expect(h.importer.picks, 0);
+    expect(h.done, 1);
+  });
+
+  testWidgets('a second gallery tap while picking opens no second picker', (
+    tester,
+  ) async {
+    final h = Harness();
+    await h.pump(tester);
+    h.importer.gate = Completer();
+
+    await tester.tap(button('Import from gallery'));
+    await tester.pump();
+    await tester.tap(button('Import from gallery'));
+    await tester.pump();
+    h.importer.gate!.complete();
+    await tester.pump();
+
+    expect(h.importer.picks, 1);
+    expect(h.done, 1);
+  });
+
+  testWidgets('the screen fits a 320 wide phone with text x2', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+
+    await Harness().pump(tester);
+
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('denied permission explains, retries and offers import', (

@@ -249,7 +249,7 @@ class CameraFailureView extends StatelessWidget {
 
   final CameraFailure failure;
   final VoidCallback onRetry;
-  final VoidCallback onImport;
+  final VoidCallback? onImport;
 
   String get _message => switch (failure) {
     CameraFailure.noCamera => 'No camera found on this device.',
