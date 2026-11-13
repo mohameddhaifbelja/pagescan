@@ -72,6 +72,10 @@ class _CameraScreenState extends State<CameraScreen>
   Timer? _holdTimer;
   Timer? _loseTimer;
 
+  /// Where the page sat when the hold began; drift is measured from here, not frame to frame.
+  PageOutline? _anchor;
+  bool _detectFailed = false;
+
   @override
   void initState() {
     super.initState();
@@ -171,6 +175,10 @@ class _CameraScreenState extends State<CameraScreen>
     try {
       final outline = await widget.detector.detectFrame(frame.luma);
       if (mounted && _streaming) _track(outline, frame.quarterTurns);
+    } on Exception catch (e) {
+      if (!_detectFailed) debugPrint('Page detection failed: $e');
+      _detectFailed = true;
+      if (mounted && _streaming) _track(null, frame.quarterTurns);
     } finally {
       _detecting = false;
     }
@@ -185,13 +193,14 @@ class _CameraScreenState extends State<CameraScreen>
     }
     _loseTimer?.cancel();
     _loseTimer = null;
-    final previous = _outline;
-    if (previous == null || !_steady(previous, outline)) {
+    final anchor = _anchor;
+    if (anchor == null || !_steady(anchor, outline)) {
       _holdTimer?.cancel();
       _holdTimer = null;
     }
-    if (!_pageFound) {
-      _holdTimer ??= Timer(_holdFor, () => setState(() => _pageFound = true));
+    if (!_pageFound && _holdTimer == null) {
+      _anchor = outline;
+      _holdTimer = Timer(_holdFor, () => setState(() => _pageFound = true));
     }
     setState(() {
       _outline = outline;
@@ -203,7 +212,7 @@ class _CameraScreenState extends State<CameraScreen>
     _holdTimer?.cancel();
     _loseTimer?.cancel();
     _holdTimer = _loseTimer = null;
-    _outline = null;
+    _outline = _anchor = null;
     _pageFound = false;
   }
 

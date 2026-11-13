@@ -84,6 +84,7 @@ class GatedDetector implements PageDetector {
   PageOutline? outline;
   Completer<void>? gate;
   int frameCalls = 0;
+  bool throws = false;
 
   @override
   Future<PageOutline?> detect(String imagePath) async => outline;
@@ -92,6 +93,7 @@ class GatedDetector implements PageDetector {
   Future<PageOutline?> detectFrame(LumaFrame frame) async {
     frameCalls++;
     await gate?.future;
+    if (throws) throw const FormatException('bad frame');
     return outline;
   }
 }
@@ -239,6 +241,39 @@ void main() {
     }
 
     expect(find.text('Looking for a page'), findsOneWidget);
+  });
+
+  testWidgets('a page drifting slowly is not reported as found', (
+    tester,
+  ) async {
+    final h = Harness();
+    await h.pump(tester);
+
+    for (var i = 0; i < 8; i++) {
+      h.detector.outline = square(0.05 + i * 0.015);
+      await h.frame(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.text('Looking for a page'), findsOneWidget);
+  });
+
+  testWidgets('a failing detector loses the page instead of freezing it', (
+    tester,
+  ) async {
+    final h = Harness()..detector.outline = square(0.1);
+    await h.pump(tester);
+    await h.frame(tester);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Page found. Hold steady'), findsOneWidget);
+
+    h.detector.throws = true;
+    await h.frame(tester);
+    await h.frame(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(find.text('Looking for a page'), findsOneWidget);
+    expect(find.byType(PageOutlineOverlay), findsNothing);
   });
 
   testWidgets('drops frames while a detection is in flight', (tester) async {
@@ -398,6 +433,7 @@ void main() {
     await Harness().pump(tester);
 
     expect(tester.takeException(), isNull);
+    expect(tester.getRect(button('Flash off')).right, lessThanOrEqualTo(320));
   });
 
   testWidgets('denied permission explains, retries and offers import', (
