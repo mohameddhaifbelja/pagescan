@@ -26,9 +26,9 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    the editor with more photos waiting asks the same question first.
 4. **Document.** The flattened pages show in a grid, three to a row. Tap a
    page to filter, turn, retake or delete it, and hold and drag to reorder.
-   **Add page** adds a page after the selected one. **Corners** opens the original photo again to
-   redo the outline. **Finish** deletes the original photos to save space;
-   after that the corners cannot be redone.
+   **Add page** adds a page after the selected one. **Corners** opens the
+   original photo again to redo the outline. **Finish** deletes the original
+   photos to save space; after that the corners cannot be redone.
 5. **Review and export.** Choose **Share PDF** or **Share images**, the file
    name and the page size, then send it through the Android share sheet, or
    tap **Save** to put it in Downloads.
