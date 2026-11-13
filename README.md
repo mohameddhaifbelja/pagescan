@@ -133,10 +133,12 @@ desk that is itself fully in frame, when all of these hold:
 - every one of its sides is at least 30 grey levels brighter within than
   without;
 - within it is at least 30 grey levels brighter than the strip just inside the
-  outer outline, which keeps paper with a printed border band from losing its
-  margin to the band.
+  darkest side of the outer outline, which keeps paper with a printed border
+  band from losing its margin to the band. This holds for bands at least about
+  0.01 of the width in from the paper edge on a photo, and 0.02 on a live
+  frame.
 
-Known limits. The first three come from synthetic scenes, and a test asserts
+Known limits. The first five come from synthetic scenes, and a test asserts
 each one as it stands:
 
 - A bright object covering about a fifth of the frame or more, lying on a
@@ -146,6 +148,11 @@ each one as it stands:
   than 30 grey levels brighter than the desk, a page darker than the desk, a
   page covering 85% of the desk, and a page smaller than about a fifth of the
   frame.
+- A dark band at or very near the paper edge gives the inside of the band:
+  at the edge on both paths, and up to about 0.015 of the width in on a live
+  frame, where the photo still finds the paper.
+- A page cut by a frame edge, on a light desk cut by the same edge, gives the
+  desk as the frame cuts it.
 - A page with a folded (dog-eared) corner gives null.
 - Corners are found on the decoded image (about 1000 px tall for a camera
   photo), not refined at full resolution.

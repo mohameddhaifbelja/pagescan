@@ -1,11 +1,13 @@
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:pagescan/core/model/corners.dart';
 import 'package:pagescan/core/model/norm_point.dart';
 import 'package:pagescan/core/model/page_outline.dart';
+import 'package:pagescan/core/page_detector.dart';
 import 'package:pagescan/detect/opencv_page_detector.dart';
 
 import 'scenes.dart';
@@ -29,10 +31,33 @@ late Directory _dir;
 var _count = 0;
 
 /// Worst corner miss of the detected outline against [truth], in image fractions.
-Future<double> _miss(img.Image image, List<NormPoint> truth) async {
-  final outline = await const OpenCvPageDetector().detect(
-    saveJpg(_dir, image, 'nested${_count++}'),
+Future<double> _miss(img.Image image, List<NormPoint> truth) async =>
+    _cornerMiss(
+      await const OpenCvPageDetector().detect(
+        saveJpg(_dir, image, 'nested${_count++}'),
+      ),
+      truth,
+    );
+
+/// As [_miss], with [image] handed over as a live camera frame.
+Future<double> _liveMiss(img.Image image, List<NormPoint> truth) async {
+  final bytes = Uint8List(image.width * image.height);
+  for (final p in image) {
+    bytes[p.y * image.width + p.x] = p.r.toInt();
+  }
+  final frame = LumaFrame(
+    bytes: bytes,
+    width: image.width,
+    height: image.height,
+    rowStride: image.width,
   );
+  return _cornerMiss(
+    await const OpenCvPageDetector().detectFrame(frame),
+    truth,
+  );
+}
+
+double _cornerMiss(PageOutline? outline, List<NormPoint> truth) {
   expect(outline, isNotNull, reason: 'a page should be found');
   final expected = Corners.fromUnordered(truth).asList;
   final found = (outline as PageOutline).corners.asList;
@@ -42,6 +67,30 @@ Future<double> _miss(img.Image image, List<NormPoint> truth) async {
         pow(found[i].x - expected[i].x, 2) + pow(found[i].y - expected[i].y, 2),
       ),
   ].reduce(max);
+}
+
+/// Paper on 0.1..0.9 of a 1200x1600 frame with a dark band [band] wide, [inset] in from the paper edge, both shares of the width.
+({img.Image image, List<NormPoint> paper, List<NormPoint> inner}) _edgeBand(
+  double inset, {
+  double band = 0.03,
+}) {
+  const w = 1200, h = 1600;
+  List<NormPoint> box(double dx) {
+    final dy = dx * w / h;
+    return [
+      NormPoint(0.1 + dx, 0.1 + dy),
+      NormPoint(0.9 - dx, 0.1 + dy),
+      NormPoint(0.9 - dx, 0.9 - dy),
+      NormPoint(0.1 + dx, 0.9 - dy),
+    ];
+  }
+
+  final (paper, inner) = (box(0), box(inset + band));
+  final image = paint(
+    paint(scene(paper, width: w, height: h), box(inset), grey: 40),
+    inner,
+  );
+  return (image: image, paper: paper, inner: inner);
 }
 
 img.Image _rect(
@@ -73,6 +122,15 @@ void main() {
           _rect(scene(_page, pageGrey: 190), 231, 0.4, 0.4, 0.75, 0.75),
       'a white receipt (250) on a kraft envelope (150)': () =>
           _rect(scene(_page, pageGrey: 150), 250, 0.3, 0.3, 0.72, 0.72),
+      'a white card (250) in a grey shadow (200) on cream paper (225)': () =>
+          _rect(
+            _rect(scene(_page, pageGrey: 225), 200, 0.26, 0.215, 0.74, 0.785),
+            250,
+            0.28,
+            0.23,
+            0.72,
+            0.77,
+          ),
       'a sunlit patch (250) on a page of 200': () =>
           _rect(scene(_page, pageGrey: 200), 250, 0.5, 0.25, 0.72, 0.75),
     };
@@ -96,8 +154,17 @@ void main() {
     }
   });
 
+  test(
+    'finds the paper on both paths when a band is 0.02 of the width in from its edge',
+    () async {
+      final band = _edgeBand(0.02);
+      expect(await _miss(band.image, band.paper), lessThan(0.01));
+      expect(await _liveMiss(band.image, band.paper), lessThan(0.01));
+    },
+  );
+
   test('finds the page, not a sunlit half reaching three of its edges', () async {
-    // The lit part covers 28% of the frame; only the margin rule keeps the page.
+    // The lit part covers 28% of the frame. The margin rule keeps the page; the strip check passes the lit part, as the unlit side is darkest.
     const lit = [
       NormPoint(0.39, 0.1532),
       NormPoint(0.8, 0.16),
@@ -166,6 +233,45 @@ void main() {
   });
 
   group('known limits, asserted as they stand:', () {
+    test(
+      'a page cut by a frame edge on a light desk cut by the same edge gives the desk',
+      () async {
+        const desk = [
+          NormPoint(0.05, 0.05),
+          NormPoint(0.95, 0.05),
+          NormPoint(0.95, 1.2),
+          NormPoint(0.05, 1.2),
+        ];
+        const page = [
+          NormPoint(0.2, 0.4),
+          NormPoint(0.8, 0.4),
+          NormPoint(0.8, 1.1),
+          NormPoint(0.2, 1.1),
+        ];
+        final image = paint(scene(desk, pageGrey: 170), page, grey: 240);
+        final clamped = [for (final p in desk) NormPoint(p.x, min(p.y, 1))];
+        expect(await _miss(image, clamped), lessThan(0.01));
+      },
+    );
+
+    test(
+      'a dark band at the paper edge gives the inside of the band, photo and live frame',
+      () async {
+        final band = _edgeBand(0);
+        expect(await _miss(band.image, band.inner), lessThan(0.01));
+        expect(await _liveMiss(band.image, band.inner), lessThan(0.01));
+      },
+    );
+
+    test(
+      'a band 0.015 of the width in: the photo finds the paper, the live frame the inside of the band',
+      () async {
+        final band = _edgeBand(0.015);
+        expect(await _miss(band.image, band.paper), lessThan(0.01));
+        expect(await _liveMiss(band.image, band.inner), lessThan(0.01));
+      },
+    );
+
     test(
       'a receipt covering 29% of the frame on a kraft envelope is taken for the page',
       () async {
