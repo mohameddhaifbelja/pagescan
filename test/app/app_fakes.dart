@@ -49,8 +49,12 @@ class TempStore extends InMemoryDocumentStore {
     return super.save(document);
   }
 
+  /// While set, gets wait for it.
+  Completer<void>? getGate;
+
   @override
-  Future<ScanDocument?> get(String id) {
+  Future<ScanDocument?> get(String id) async {
+    await getGate?.future;
     if (_getFailure case final f?) {
       _getFailure = null;
       throw f;
