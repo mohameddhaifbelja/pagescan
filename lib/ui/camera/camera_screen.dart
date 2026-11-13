@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 
@@ -40,6 +41,8 @@ class CameraScreen extends StatefulWidget {
 
   /// The session ends: Done was tapped, or, in one-page mode, synchronously after [onCaptured] or [onImported].
   final VoidCallback onDone;
+
+  /// Close was tapped; fires at most once, and a shot or pick still in flight is then dropped and deleted.
   final VoidCallback onClose;
 
   @override
@@ -54,6 +57,9 @@ class _CameraScreenState extends State<CameraScreen>
 
   bool _ready = false;
   bool _busy = false;
+
+  /// Close was tapped or the route popped; results landing later are dropped.
+  bool _closed = false;
   CameraFailure? _failure;
   bool _foreground = true;
   bool _closedForPause = false;
@@ -232,11 +238,11 @@ class _CameraScreenState extends State<CameraScreen>
     setState(() => _busy = true);
     try {
       final path = await widget.camera.takePicture();
-      if (!mounted) return;
+      if (_gone) return _discard(path);
       widget.onCaptured(path);
       _added();
     } on CameraError {
-      _tell('Could not take the picture.');
+      if (!_gone) _tell('Could not take the picture.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -247,14 +253,32 @@ class _CameraScreenState extends State<CameraScreen>
     setState(() => _busy = true);
     try {
       final path = await widget.importer.pickPhoto();
-      if (path == null || !mounted) return;
+      if (path == null) return;
+      if (_gone) return _discard(path);
       widget.onImported(path);
       _added();
     } on PhotoImportError {
-      _tell('Could not import the photo.');
+      if (!_gone) _tell('Could not import the photo.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  bool get _gone => !mounted || _closed;
+
+  // Nobody will receive this photo, so its temp file is removed here.
+  static void _discard(String path) {
+    try {
+      File(path).deleteSync();
+    } on FileSystemException catch (e) {
+      debugPrint('Dropped photo not deleted: ${e.message}');
+    }
+  }
+
+  void _close() {
+    if (_closed) return;
+    _closed = true;
+    widget.onClose();
   }
 
   void _added() {
@@ -285,37 +309,42 @@ class _CameraScreenState extends State<CameraScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.darkGround,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(AppSpace.s16),
-              child: _topBar(),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
-                child: ClipRRect(
-                  borderRadius: AppRadius.r24,
-                  child: ColoredBox(
-                    color: AppColors.onDarkSurface,
-                    child: _finder(),
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _closed = true;
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.darkGround,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(AppSpace.s16),
+                child: _topBar(),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+                  child: ClipRRect(
+                    borderRadius: AppRadius.r24,
+                    child: ColoredBox(
+                      color: AppColors.onDarkSurface,
+                      child: _finder(),
+                    ),
                   ),
                 ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpace.s32,
-                AppSpace.s24,
-                AppSpace.s32,
-                AppSpace.s32,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.s32,
+                  AppSpace.s24,
+                  AppSpace.s32,
+                  AppSpace.s32,
+                ),
+                child: _bottomBar(),
               ),
-              child: _bottomBar(),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -328,7 +357,7 @@ class _CameraScreenState extends State<CameraScreen>
         SquareIconButton(
           icon: Icons.close,
           semanticLabel: 'Close camera',
-          onPressed: widget.onClose,
+          onPressed: _close,
           tone: AppTone.dark,
         ),
         Flexible(
