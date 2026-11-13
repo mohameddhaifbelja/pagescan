@@ -102,6 +102,99 @@ adb install -r build/app/outputs/flutter-apk/app-debug.apk
 first, which wipes the app's data, including exported PDFs. Add `-d <device>` to either `flutter`
 command to choose a device. Emulators work too.
 
+## Page detector
+
+`OpenCvPageDetector` (`lib/detect/`) finds the page with `opencv_dart` 2.2.2
+(OpenCV 4.13, imgproc and imgcodecs only). OpenCV calls stay in
+`cv_trace.dart`: decode at reduced size, median blur, Canny at two threshold
+pairs, dilate, contours. The decisions are plain Dart and unit-tested:
+`page_fit.dart` scores each traced boundary (area, corner angles, edge pixels
+along each side against clutter beside it, at most one side on the frame
+border) and returns null when nothing qualifies; `side_fit.dart` adds one to
+three control points to a side that bows. Calls run on a background isolate.
+
+The package compiles OpenCV from source on the first build of each target,
+including the Linux host build that `flutter test` needs. Measured on this
+laptop: first arm64 release build 912 s, rebuild 47 s; first host test run
+about 18 minutes. `libdartcv.so` adds 11.5 MB to the arm64 APK.
+
+dartcv4 2.2.2 has the use-after-free of opencv_dart issue #464 (fixed on its
+main branch, not yet released). `cv_trace.dart` avoids the affected calls
+(`GaussianBlur`, `resize`, `getStructuringElement`) and holds the struct
+arguments it passes to `dilate` until the call returns. Upgrade once a
+release carries the fix. Until then `pubspec.yaml` pins `opencv_dart` to
+exactly 2.2.2.
+
+A candidate lying well inside another replaces it, a white page on a light
+desk that is itself fully in frame, when all of these hold:
+
+- it covers at least 0.215 of the frame (about a fifth), so a sticky note, a
+  table, a receipt or a sunlit patch smaller than that never wins;
+- every one of its sides is at least 30 grey levels brighter within than
+  without;
+- within it is at least 30 grey levels brighter than the strip just inside the
+  second-darkest side of the outer outline, so one shadowed paper side or one
+  bright object along a desk side does not decide it.
+
+Measured on synthetic scenes of 40 each (photo / live frame), paper with a
+printed border band gives the paper in 33/32 single-band and 31/30 double-band
+scenes, 39/38 and 34/35 with one paper side in shadow. The misses are bands
+at, or within about 0.02 of the width of, the paper edge. A page with a dark
+ruled box and one side in shadow gives the page in 29/39.
+
+Known limits. The first seven come from synthetic scenes, and a test asserts
+each one as it stands:
+
+- A bright object covering about a fifth of the frame or more, lying on a
+  darker page (a receipt on a kraft envelope), is taken for the page. Nothing
+  measured separates it from a page on a desk.
+- With the whole desk in frame, the desk outline is returned for a page less
+  than 30 grey levels brighter than the desk, a page darker than the desk, a
+  page covering 85% of the desk, and a page smaller than about a fifth of the
+  frame.
+- A wide band (0.06 of the width) at the paper edge gives the inside of the
+  band on both paths; a 0.03 band there differing from the floor by 20 grey
+  levels or more gives the paper. A band 0.015 of the width in gives the
+  inside of the band on a live frame, where the photo still finds the paper.
+- With the whole desk in frame, bright objects or a white mat along three or
+  all four desk sides give the desk.
+- A page cut by a frame edge, on a light desk cut by the same edge, gives the
+  desk as the frame cuts it.
+- A page with a folded (dog-eared) corner gives null.
+- Corners are found on the decoded image (about 1000 px tall for a camera
+  photo), not refined at full resolution.
+- It has not yet seen a real photo or run on a phone.
+
+### Measuring it on real photos
+
+Put the photos in one folder with a `truth.json` beside them:
+
+```json
+{
+  "tolerance": 0.00587,
+  "photos": [
+    {"file": "IMG_001.jpg", "width": 3072, "height": 4080,
+     "corners": [[412, 380], [2650, 455], [2700, 3720], [350, 3650]]},
+    {"file": "IMG_002.jpg", "width": 3072, "height": 4080, "corners": null}
+  ]
+}
+```
+
+`width`, `height` and `corners` are pixels of the photo as it is viewed
+(EXIF rotation applied), corners in any order; `null` means the photo shows
+no page and passes only when nothing is found. `tolerance` is the largest
+corner miss that still passes, as a share of the photo diagonal; left out, it
+is 30 px on a 3072 x 4080 photo (0.00587). Then run:
+
+```sh
+tool/flutter.sh test tool/eval_photos_test.dart --dart-define=truth=/abs/path/truth.json
+```
+
+It prints PASS or FAIL per photo with the worst corner miss in pixels, then
+the hit rate and how many photos got a wrong page (a page off by more than the
+tolerance, or one found where there is none), and fails below the 90% bar. `test/detect/fixtures/eval/` is a
+three-photo example.
+
 ## Known limits
 
 - Tested on an Android 14 emulator only, never on a real Pixel 7.

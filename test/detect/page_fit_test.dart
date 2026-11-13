@@ -28,6 +28,25 @@ EdgeMap _edges(Iterable<Pt> lit) {
   return EdgeMap(pixels, _w, _h);
 }
 
+/// A grey image of [ground], lit to [shade] inside each convex clockwise polygon in turn.
+Uint8List _gray(int ground, Map<List<Pt>, int> shades) {
+  final pixels = Uint8List(_w * _h)..fillRange(0, _w * _h, ground);
+  for (final MapEntry(key: quad, value: shade) in shades.entries) {
+    for (var y = 0; y < _h; y++) {
+      for (var x = 0; x < _w; x++) {
+        final p = Pt(x.toDouble(), y.toDouble());
+        final inside = [
+          for (var i = 0; i < quad.length; i++)
+            (quad[(i + 1) % quad.length] - quad[i]).x * (p - quad[i]).y -
+                (quad[(i + 1) % quad.length] - quad[i]).y * (p - quad[i]).x,
+        ].every((cross) => cross >= 0);
+        if (inside) pixels[y * _w + x] = shade;
+      }
+    }
+  }
+  return pixels;
+}
+
 double _worstCornerError(PageFit fit, List<Pt> truth) => [
   for (var i = 0; i < 4; i++) fit.corners[i].distanceTo(truth[i]),
 ].reduce(max);
@@ -169,11 +188,54 @@ void main() {
     }
   });
 
-  test('prefers the larger of two supported outlines', () {
-    const inner = [Pt(120, 110), Pt(290, 125), Pt(275, 370), Pt(105, 350)];
+  group('bestPageFit', () {
+    const inner = [Pt(110, 95), Pt(305, 110), Pt(290, 385), Pt(95, 365)];
     final edges = _edges([..._trace(_skewed), ..._trace(inner)]);
-    final fit = bestPageFit([_trace(inner), _trace(_skewed)], edges)!;
-    expect(_worstCornerError(fit, _skewed), lessThan(1));
+    final boundaries = [_trace(inner), _trace(_skewed)];
+
+    test('prefers the larger outline when both are as bright', () {
+      final gray = _gray(40, {_skewed: 245});
+      final fit = bestPageFit(boundaries, edges, gray)!;
+      expect(_worstCornerError(fit, _skewed), lessThan(1));
+    });
+
+    test('prefers a clearly brighter page lying on the larger outline', () {
+      final gray = _gray(40, {_skewed: 190, inner: 245});
+      final fit = bestPageFit(boundaries, edges, gray)!;
+      expect(_worstCornerError(fit, inner), lessThan(1));
+    });
+
+    test('keeps the larger outline when the inner one is barely brighter', () {
+      final gray = _gray(40, {_skewed: 220, inner: 245});
+      final fit = bestPageFit(boundaries, edges, gray)!;
+      expect(_worstCornerError(fit, _skewed), lessThan(1));
+    });
+
+    test(
+      'keeps the larger outline when the brighter one is small in the frame',
+      () {
+        const note = [Pt(130, 150), Pt(280, 160), Pt(270, 330), Pt(125, 320)];
+        final gray = _gray(40, {_skewed: 190, note: 245});
+        final fit = bestPageFit(
+          [_trace(note), _trace(_skewed)],
+          _edges([..._trace(_skewed), ..._trace(note)]),
+          gray,
+        )!;
+        expect(_worstCornerError(fit, _skewed), lessThan(1));
+      },
+    );
+
+    test('keeps the larger outline when the brighter one lies beside it', () {
+      const left = [Pt(20, 60), Pt(230, 60), Pt(230, 450), Pt(20, 450)];
+      const right = [Pt(250, 60), Pt(390, 60), Pt(390, 450), Pt(250, 450)];
+      final gray = _gray(40, {left: 190, right: 245});
+      final fit = bestPageFit(
+        [_trace(right), _trace(left)],
+        _edges([..._trace(left), ..._trace(right)]),
+        gray,
+      )!;
+      expect(_worstCornerError(fit, left), lessThan(1));
+    });
   });
 
   test('normalises the outline to the working image', () {

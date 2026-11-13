@@ -6,6 +6,7 @@ import '../../core/model/scan_document.dart';
 import '../theme/tokens.dart';
 import '../widgets/large_text.dart';
 import '../widgets/tap_surface.dart';
+import '../workspace/preview_cache.dart';
 import 'page_thumbnail.dart';
 import 'relative_date.dart';
 
@@ -24,12 +25,16 @@ class ContinueCard extends StatelessWidget {
     required this.now,
     required this.onOpen,
     required this.onActions,
+    this.previews,
   });
 
   final ScanDocument document;
   final DateTime now;
   final DocumentAction onOpen;
   final DocumentAction onActions;
+
+  /// Renders the first page with its filter when set.
+  final PreviewCache? previews;
 
   @override
   Widget build(BuildContext context) {
@@ -74,12 +79,12 @@ class ContinueCard extends StatelessWidget {
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: AppSpace.s16,
-                children: [_PageStack(document), text],
+                children: [_PageStack(document, previews), text],
               )
             : Row(
                 spacing: AppSpace.s16,
                 children: [
-                  _PageStack(document),
+                  _PageStack(document, previews),
                   Expanded(child: text),
                   const SizedBox.square(
                     dimension: 48,
@@ -100,9 +105,10 @@ class ContinueCard extends StatelessWidget {
 
 /// The first page in front of a tilted blank sheet, on an accent tint.
 class _PageStack extends StatelessWidget {
-  const _PageStack(this.document);
+  const _PageStack(this.document, this.previews);
 
   final ScanDocument document;
+  final PreviewCache? previews;
 
   @override
   Widget build(BuildContext context) {
@@ -136,7 +142,10 @@ class _PageStack extends StatelessWidget {
               top: 20,
               width: 52,
               height: 68,
-              child: PageThumbnail(page: document.pages.firstOrNull),
+              child: PageThumbnail(
+                page: document.pages.firstOrNull,
+                previews: previews,
+              ),
             ),
           ],
         ),
@@ -153,12 +162,16 @@ class DocumentTile extends StatelessWidget {
     required this.now,
     required this.onOpen,
     required this.onActions,
+    this.previews,
   });
 
   final ScanDocument document;
   final DateTime now;
   final DocumentAction onOpen;
   final DocumentAction onActions;
+
+  /// Renders the first page with its filter when set.
+  final PreviewCache? previews;
 
   @override
   Widget build(BuildContext context) {
@@ -181,7 +194,10 @@ class DocumentTile extends StatelessWidget {
               ),
               child: Padding(
                 padding: const EdgeInsets.all(AppSpace.s16),
-                child: PageThumbnail(page: document.pages.firstOrNull),
+                child: PageThumbnail(
+                  page: document.pages.firstOrNull,
+                  previews: previews,
+                ),
               ),
             ),
           ),
@@ -285,12 +301,16 @@ class DocumentGrid extends StatelessWidget {
     required this.now,
     required this.onOpen,
     required this.onActions,
+    this.previews,
   });
 
   final List<ScanDocument> documents;
   final DateTime now;
   final DocumentAction onOpen;
   final DocumentAction onActions;
+
+  /// Renders the first page with its filter when set.
+  final PreviewCache? previews;
 
   @override
   Widget build(BuildContext context) {
@@ -310,6 +330,7 @@ class DocumentGrid extends StatelessWidget {
                       now: now,
                       onOpen: onOpen,
                       onActions: onActions,
+                      previews: previews,
                     )
                   : const SizedBox.shrink(),
             ),

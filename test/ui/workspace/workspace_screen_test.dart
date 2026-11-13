@@ -416,13 +416,14 @@ void main() {
     });
   }
 
-  for (final backs in [
-    ['system', 'system'],
-    ['button', 'system'],
-    ['system', 'button'],
+  for (final (held, backs) in [
+    ('removal', ['system', 'system']),
+    ('removal', ['button', 'system']),
+    ('removal', ['system', 'button']),
+    ('filter', ['button', 'system']),
   ]) {
     testWidgets(
-      'two backs (${backs.join(', ')}) while a removal saves pop once',
+      'two backs (${backs.join(', ')}) while a $held saves pop once',
       (tester) async {
         await h.pump(tester, ['a', 'b', 'c']);
         final pops = _PopLog();
@@ -443,10 +444,16 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(tile('b'));
         await tester.pump();
-        await tester.tap(find.text('Delete'));
-        await tester.pump();
         final hold = Completer<void>();
-        h.store.beforeSave = () => hold.future;
+        if (held == 'removal') {
+          await tester.tap(find.text('Delete'));
+          await tester.pump();
+          h.store.beforeSave = () => hold.future;
+        } else {
+          h.store.beforeSave = () => hold.future;
+          await tester.tap(find.text('Enhance'));
+          await tester.pump();
+        }
 
         for (final back in backs) {
           if (back == 'system') {
@@ -464,10 +471,53 @@ void main() {
 
         expect(pops.count, 1);
         expect(find.text('library'), findsOneWidget);
-        expect(await h.storedIds(), ['a', 'c']);
+        expect(
+          await h.storedIds(),
+          held == 'removal' ? ['a', 'c'] : ['a', 'b', 'c'],
+        );
       },
     );
   }
+
+  testWidgets('a message that timed out is not shown again on leaving', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+    h.store.failNextSave = const FileSystemException('disk full');
+    await tester.tap(find.text('Enhance'));
+    await outlastUndo(tester);
+    expect(find.text('Could not save the change. disk full'), findsNothing);
+
+    await tester.tap(find.text('Review and export'));
+    await tester.pumpAndSettle();
+
+    expect(h.calls, ['export']);
+    expect(find.text('Could not save the change. disk full'), findsNothing);
+  });
+
+  testWidgets('page tools are ignored while leaving', (tester) async {
+    await h.pump(tester, ['a', 'b', 'c']);
+    await tester.tap(tile('b'));
+    await tester.pump();
+    final hold = Completer<void>();
+    h.store.beforeSave = () => hold.future;
+    await tester.tap(find.text('Enhance'));
+    await tester.pump();
+
+    await tester.tap(find.text('Review and export'));
+    await tester.pump();
+    await tester.tap(find.text('Delete'), warnIfMissed: false);
+    await tester.pump();
+    hold.complete();
+    await tester.pumpAndSettle();
+
+    expect(h.idsAtCall, [
+      ['a', 'b', 'c'],
+    ]);
+    expect(find.text('Page 2 deleted'), findsNothing);
+  });
 
   testWidgets(
     'an error queued behind a delete message still shows after leaving',

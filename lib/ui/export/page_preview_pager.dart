@@ -60,6 +60,7 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
           filter: page.filter,
           quarterTurns: page.quarterTurns,
           outputPath: path,
+          maxDimension: 1600,
         );
       } on Exception catch (e) {
         // Boundary guard: each PageFlattener fails with its own exception types; the card keeps its placeholder.
