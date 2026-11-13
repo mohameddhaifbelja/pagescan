@@ -88,6 +88,13 @@ void main() {
       expect(() => d.replacePage(page('z')), throwsArgumentError);
     });
 
+    test('replacePage reopens a finished document for a new photo', () {
+      final finished = doc('ab').finish();
+      expect(finished.replacePage(page('b')).status, DocumentStatus.draft);
+      final flatOnly = page('b').copyWith(clearOriginal: true);
+      expect(finished.replacePage(flatOnly).status, DocumentStatus.finished);
+    });
+
     test('removePage and movePage reorder by id and index', () {
       expect(ids(doc('abc').removePage('b')), 'ac');
       expect(ids(doc('abc').movePage(0, 2)), 'bca');

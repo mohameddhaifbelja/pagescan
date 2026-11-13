@@ -63,9 +63,11 @@ class ScanDocument {
     );
   }
 
-  /// Replaces the page with [page]'s id, keeping its position.
-  ScanDocument replacePage(DocPage page) =>
-      _with(pages: [...pages]..[_indexOf(page.id)] = page);
+  /// Replaces the page with [page]'s id, keeping its position, and reopens a finished document as a draft when [page] has an original.
+  ScanDocument replacePage(DocPage page) => _with(
+    status: page.originalPath == null ? status : DocumentStatus.draft,
+    pages: [...pages]..[_indexOf(page.id)] = page,
+  );
 
   ScanDocument removePage(String pageId) =>
       _with(pages: [...pages]..removeAt(_indexOf(pageId)));
