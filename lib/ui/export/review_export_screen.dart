@@ -1,0 +1,347 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import '../../core/document_store.dart';
+import '../../core/model/page_size_choice.dart';
+import '../../core/model/scan_document.dart';
+import '../../core/page_flattener.dart';
+import '../../export/document_exporter.dart';
+import '../../export/export_destinations.dart';
+import '../theme/tokens.dart';
+import '../widgets/buttons.dart';
+import '../widgets/square_icon_button.dart';
+import 'export_done_screen.dart';
+import 'export_flow.dart';
+import 'page_preview_pager.dart';
+import 'page_size_field.dart';
+import 'segmented_track.dart';
+
+/// "Looks good?": swipe the pages, name the file, pick PDF or images and the page size, then save or share.
+class ReviewExportScreen extends StatefulWidget {
+  const ReviewExportScreen({
+    super.key,
+    required this.document,
+    required this.store,
+    required this.flattener,
+    required this.export,
+    required this.sharer,
+    required this.saver,
+    required this.previewDirectory,
+    required this.onBack,
+    required this.onDone,
+  });
+
+  final ScanDocument document;
+  final DocumentStore store;
+  final PageFlattener flattener;
+  final ExportRun export;
+  final FileSharer sharer;
+  final DownloadsSaver saver;
+  final Directory previewDirectory;
+  final VoidCallback onBack;
+
+  /// Called after a save, or a share where the user picked an app.
+  final ValueChanged<ExportDone> onDone;
+
+  @override
+  State<ReviewExportScreen> createState() => _ReviewExportScreenState();
+}
+
+class _ReviewExportScreenState extends State<ReviewExportScreen> {
+  late ScanDocument _document = widget.document;
+  late final _name = TextEditingController(text: widget.document.name);
+  late final _flow = ExportFlow(
+    export: widget.export,
+    sharer: widget.sharer,
+    saver: widget.saver,
+    onDone: widget.onDone,
+  )..addListener(() => setState(() {}));
+  var _format = ExportFormat.pdf;
+
+  bool get _busy => _flow.busy;
+
+  @override
+  void dispose() {
+    _flow.dispose();
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _run(ExportDestination destination) => _flow.run(
+    _document,
+    fileName: _name.text,
+    format: _format,
+    destination: destination,
+  );
+
+  Future<void> _setPageSize(PageSizeChoice choice) async {
+    _flow.dismissFailure();
+    setState(() => _document = _document.setPageSize(choice));
+    try {
+      final saved = await savePageSize(widget.store, _document, choice);
+      if (mounted) setState(() => _document = saved);
+    } on StateError {
+      _flow.fail(
+        'Could not save the page size. This document may have been deleted.',
+        () => _setPageSize(choice),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pdf = _format == ExportFormat.pdf;
+    return Scaffold(
+      backgroundColor: AppColors.ground,
+      body: SafeArea(
+        child: Column(
+          children: [
+            _header(),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    PagePreviewPager(
+                      pages: _document.pages,
+                      flattener: widget.flattener,
+                      previewDirectory: widget.previewDirectory,
+                    ),
+                    Opacity(opacity: _busy ? 0.64 : 1, child: _settings()),
+                  ],
+                ),
+              ),
+            ),
+            ...switch (_flow.phase) {
+              ExportIdle() => const <Widget>[],
+              final ExportWorking w => [_progress(w)],
+              final ExportFailed f => [_failure(f)],
+            },
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpace.s16,
+                AppSpace.s16,
+                AppSpace.s16,
+                AppSpace.s32,
+              ),
+              child: Row(
+                spacing: AppSpace.s12,
+                children: [
+                  TintButton(
+                    label: 'Save',
+                    icon: Icons.download_rounded,
+                    onPressed: _busy
+                        ? null
+                        : () => _run(ExportDestination.downloads),
+                  ),
+                  Expanded(
+                    child: PrimaryButton(
+                      label: pdf ? 'Share PDF' : 'Share images',
+                      icon: Icons.share_outlined,
+                      onPressed: _busy
+                          ? null
+                          : () => _run(ExportDestination.shared),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header() {
+    final n = _document.pages.length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.s16,
+        AppSpace.s16,
+        AppSpace.s16,
+        AppSpace.s24,
+      ),
+      child: Row(
+        spacing: AppSpace.s12,
+        children: [
+          SquareIconButton(
+            icon: Icons.chevron_left,
+            semanticLabel: 'Back to document',
+            onPressed: _busy ? null : widget.onBack,
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: AppSpace.s4,
+              children: [
+                Text(
+                  'Looks good?',
+                  style: AppType.title.copyWith(color: AppColors.ink),
+                ),
+                Text(
+                  n == 1
+                      ? 'Check your page before sending'
+                      : 'Swipe through all $n pages before sending',
+                  style: AppType.caption.copyWith(color: AppColors.inkMuted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _settings() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+        AppSpace.s16,
+        AppSpace.s24,
+        AppSpace.s16,
+        0,
+      ),
+      padding: const EdgeInsets.all(AppSpace.s24),
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.r24,
+        boxShadow: AppShadows.card,
+      ),
+      child: Column(
+        spacing: AppSpace.s24,
+        children: [
+          _labelled('File name', _fileName()),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpace.s12,
+            children: [
+              Expanded(
+                child: _labelled(
+                  'Send as',
+                  SegmentedTrack<ExportFormat>(
+                    options: ExportFormat.values,
+                    selected: _format,
+                    labelOf: (f) => switch (f) {
+                      ExportFormat.pdf => 'PDF',
+                      ExportFormat.images => 'Images',
+                    },
+                    onSelected: _busy
+                        ? null
+                        : (f) => setState(() => _format = f),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: _labelled(
+                  'Page size',
+                  PageSizeField(
+                    value: _document.pageSize,
+                    onChanged: _busy ? null : _setPageSize,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _labelled(String label, Widget child) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: AppSpace.s8,
+    children: [
+      Text(label, style: AppType.caption.copyWith(color: AppColors.inkMuted)),
+      child,
+    ],
+  );
+
+  Widget _fileName() {
+    return Container(
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+      decoration: const BoxDecoration(
+        color: AppColors.ground,
+        borderRadius: AppRadius.r12,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _name,
+              enabled: !_busy,
+              style: AppType.title.copyWith(color: AppColors.ink),
+              decoration: const InputDecoration.collapsed(
+                hintText: 'File name',
+              ),
+            ),
+          ),
+          Text(
+            _format == ExportFormat.pdf ? '.pdf' : '.jpg',
+            style: AppType.body.copyWith(color: AppColors.inkMuted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _progress(ExportWorking w) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.s16,
+        AppSpace.s16,
+        AppSpace.s16,
+        0,
+      ),
+      child: Column(
+        spacing: AppSpace.s8,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  w.page == 0
+                      ? 'Getting ready'
+                      : 'Preparing page ${w.page} of ${w.pageCount}',
+                  style: AppType.label.copyWith(color: AppColors.ink),
+                ),
+              ),
+              TextButton(
+                onPressed: w.cancellation.cancel,
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+          LinearProgressIndicator(
+            value: w.page / w.pageCount,
+            color: AppColors.accent,
+            backgroundColor: AppColors.accentTint,
+            borderRadius: AppRadius.r12,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _failure(ExportFailed f) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.s16,
+        AppSpace.s16,
+        AppSpace.s16,
+        0,
+      ),
+      child: Row(
+        spacing: AppSpace.s12,
+        children: [
+          Expanded(
+            child: Text(
+              f.message,
+              style: AppType.bodySmall.copyWith(color: AppColors.danger),
+            ),
+          ),
+          TextButton(onPressed: f.retry, child: const Text('Try again')),
+        ],
+      ),
+    );
+  }
+}
