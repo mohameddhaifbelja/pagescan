@@ -104,12 +104,14 @@ Future<void> choosePageSize(WidgetTester tester, String option) async {
 void main() {
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('review_test');
+    final folder = tmp;
+    // Registered before any pump, so it runs after the tree is torn down.
+    addTearDown(() => folder.deleteSync(recursive: true));
     export = FakeExport();
     sharer = FakeSharer();
     saver = FakeSaver();
     done = [];
   });
-  tearDown(() => tmp.deleteSync(recursive: true));
 
   testWidgets('opens on the document name as a PDF of its own page size', (
     tester,
@@ -284,23 +286,38 @@ void main() {
     semantics.dispose();
   });
 
-  group('on a 320 px phone at text scale 2 with the real font', () {
+  group('with the real font', () {
     setUpAll(loadAppFont);
 
-    testWidgets('every setting reads in full', (tester) async {
-      await pump(
-        tester,
-        document: documentOf(3).setPageSize(const FixedPageSize(Letter())),
-        screen: const Size(320, 640),
-        textScale: 2,
-      );
+    for (final width in [320.0, 360.0, 393.0, 412.0]) {
+      for (final scale in [1.0, 1.15, 1.3, 1.42, 2.0]) {
+        testWidgets(
+          'at $width px, text scale $scale, every setting reads in full',
+          (tester) async {
+            for (final (size, label) in [
+              (const FixedPageSize(Letter()), 'Letter'),
+              (FixedPageSize(CustomPageSize(210, 297)), '210 × 297'),
+            ]) {
+              await tester.pumpWidget(const SizedBox());
+              await pump(
+                tester,
+                document: documentOf(3).setPageSize(size),
+                screen: Size(width, 640),
+                textScale: scale,
+              );
 
-      for (final text in ['PDF', 'Images', 'Letter']) {
-        await tester.ensureVisible(find.text(text));
-        expectWhole(tester, text);
+              for (final text in ['PDF', 'Images', label]) {
+                await tester.ensureVisible(find.text(text));
+                final p = tester.renderObject<RenderParagraph>(find.text(text));
+                expect(p.didExceedMaxLines, isFalse, reason: '"$text" is cut');
+                expectWhole(tester, text);
+              }
+              expect(tester.takeException(), isNull);
+            }
+          },
+        );
       }
-      expect(tester.takeException(), isNull);
-    });
+    }
 
     testWidgets('with the keyboard up the file name stays in view', (
       tester,

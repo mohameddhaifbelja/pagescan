@@ -40,7 +40,12 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
   @override
   void dispose() {
     _controller.dispose();
-    _folder.deleteSync(recursive: true);
+    try {
+      _folder.deleteSync(recursive: true);
+    } on FileSystemException catch (e) {
+      // The folder lives in a temp directory the platform may already have cleared.
+      debugPrint('Preview folder not deleted: ${e.message}');
+    }
     super.dispose();
   }
 

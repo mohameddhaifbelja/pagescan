@@ -132,4 +132,16 @@ void main() {
     expect(logged.single, startsWith('Preview of /flat/0.jpg failed: '));
     expect(logged.single!.length, lessThanOrEqualTo(100));
   });
+
+  testWidgets('going away after its folder is gone is not an error', (
+    tester,
+  ) async {
+    await pump(tester, 1);
+    tmp.deleteSync(recursive: true);
+
+    await tester.pumpWidget(const SizedBox());
+
+    expect(tester.takeException(), isNull);
+    tmp.createSync();
+  });
 }
