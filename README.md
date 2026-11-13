@@ -122,7 +122,8 @@ dartcv4 2.2.2 has the use-after-free of opencv_dart issue #464 (fixed on its
 main branch, not yet released). `cv_trace.dart` avoids the affected calls
 (`GaussianBlur`, `resize`, `getStructuringElement`) and holds the struct
 arguments it passes to `dilate` until the call returns. Upgrade once a
-release carries the fix.
+release carries the fix. Until then `pubspec.yaml` pins `opencv_dart` to
+exactly 2.2.2.
 
 When one candidate covers at least a quarter of the frame, lies well inside
 another, and every one of its sides is at least 30 grey levels brighter within
