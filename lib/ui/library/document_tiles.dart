@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/model/scan_document.dart';
 import '../theme/tokens.dart';
+import '../widgets/tap_surface.dart';
+import 'large_text.dart';
 import 'page_thumbnail.dart';
 import 'relative_date.dart';
 
@@ -33,8 +35,32 @@ class ContinueCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final date = relativeDate(document.updatedAt, now);
     final pages = _pages(document.pages.length);
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpace.s4,
+      children: [
+        Text(
+          'Continue your draft',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppType.captionStrong.copyWith(color: AppColors.accent),
+        ),
+        Text(
+          document.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppType.title.copyWith(color: AppColors.ink),
+        ),
+        Text(
+          'Draft · $pages · $date',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: AppType.bodySmall.copyWith(color: AppColors.inkMuted),
+        ),
+      ],
+    );
     return _DocumentButton(
-      label: 'Pick up where you left off, ${document.name}, $pages, $date',
+      label: 'Continue your draft, ${document.name}, $pages, $date',
       decoration: const BoxDecoration(
         color: AppColors.surface,
         borderRadius: AppRadius.r24,
@@ -44,52 +70,29 @@ class ContinueCard extends StatelessWidget {
       onLongPress: () => onActions(document),
       child: Padding(
         padding: const EdgeInsets.all(AppSpace.s16),
-        child: Row(
-          spacing: AppSpace.s16,
-          children: [
-            _PageStack(document),
-            Expanded(
-              child: Column(
+        child: largeText(context)
+            ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpace.s4,
+                spacing: AppSpace.s16,
+                children: [_PageStack(document), text],
+              )
+            : Row(
+                spacing: AppSpace.s16,
                 children: [
-                  Text(
-                    'Pick up where you left off',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.captionStrong.copyWith(
-                      color: AppColors.accent,
-                    ),
-                  ),
-                  Text(
-                    document.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.title.copyWith(color: AppColors.ink),
-                  ),
-                  Text(
-                    'Draft · $pages · $date',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.bodySmall.copyWith(
-                      color: AppColors.inkMuted,
+                  _PageStack(document),
+                  Expanded(child: text),
+                  const SizedBox.square(
+                    dimension: 48,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.accentTint,
+                        borderRadius: AppRadius.r16,
+                      ),
+                      child: Icon(Icons.arrow_forward, color: AppColors.accent),
                     ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox.square(
-              dimension: 48,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: AppColors.accentTint,
-                  borderRadius: AppRadius.r16,
-                ),
-                child: Icon(Icons.arrow_forward, color: AppColors.accent),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -185,7 +188,7 @@ class DocumentTile extends StatelessWidget {
           const SizedBox(height: AppSpace.s8),
           Text(
             document.name,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: AppType.label.copyWith(color: AppColors.ink),
           ),
@@ -220,24 +223,16 @@ class _DocumentButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: label,
-      button: true,
-      excludeSemantics: true,
-      onTap: onTap,
-      onLongPress: onLongPress,
-      child: DecoratedBox(
-        decoration: decoration,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: onTap,
-            onLongPress: onLongPress,
-            borderRadius: decoration.borderRadius?.resolve(
-              Directionality.of(context),
-            ),
-            child: child,
-          ),
+    return MergeSemantics(
+      child: Semantics(
+        onLongPressHint: 'Rename or delete',
+        child: TapSurface(
+          decoration: decoration,
+          onPressed: onTap,
+          onLongPress: onLongPress,
+          semanticLabel: label,
+          excludeSemantics: true,
+          child: child,
         ),
       ),
     );
@@ -277,7 +272,7 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-/// Documents three to a row; rows grow with their text instead of clipping it.
+/// Documents three to a row, two with large text; rows grow with their text.
 class DocumentGrid extends StatelessWidget {
   const DocumentGrid({
     super.key,
@@ -287,8 +282,6 @@ class DocumentGrid extends StatelessWidget {
     required this.onActions,
   });
 
-  static const _columns = 3;
-
   final List<ScanDocument> documents;
   final DateTime now;
   final DocumentAction onOpen;
@@ -296,14 +289,15 @@ class DocumentGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final columns = largeText(context) ? 2 : 3;
     return SliverList.separated(
-      itemCount: (documents.length / _columns).ceil(),
+      itemCount: (documents.length / columns).ceil(),
       separatorBuilder: (_, _) => const SizedBox(height: AppSpace.s12),
       itemBuilder: (context, row) => Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpace.s12,
         children: [
-          for (var i = row * _columns; i < (row + 1) * _columns; i++)
+          for (var i = row * columns; i < (row + 1) * columns; i++)
             Expanded(
               child: i < documents.length
                   ? DocumentTile(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
+import 'large_text.dart';
 import '../widgets/buttons.dart';
 
 /// Import beside Scan a page; stacked full width when large text would truncate them.
@@ -26,7 +27,6 @@ class LibraryBottomBar extends StatelessWidget {
       icon: Icons.document_scanner_outlined,
       onPressed: onScan,
     );
-    final largeText = MediaQuery.textScalerOf(context).scale(16) > 24;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpace.s24,
@@ -34,7 +34,7 @@ class LibraryBottomBar extends StatelessWidget {
         AppSpace.s24,
         AppSpace.s16,
       ),
-      child: largeText
+      child: largeText(context)
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: AppSpace.s12,
