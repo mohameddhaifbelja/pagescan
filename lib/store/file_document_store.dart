@@ -7,6 +7,7 @@ import 'dart:math' show Random;
 import '../core/document_store.dart';
 import '../core/model/page_size_choice.dart';
 import '../core/model/scan_document.dart';
+import '../core/page_flattener.dart';
 
 /// A [DocumentStore] keeping one folder per document under [root]: `manifest.json` plus the page images.
 class FileDocumentStore implements DocumentStore {
@@ -18,6 +19,9 @@ class FileDocumentStore implements DocumentStore {
   final _random = Random.secure();
   final _changes = StreamController<void>.broadcast();
   final _queues = <String, Future<void>>{};
+
+  /// Paths handed out by [newOriginalPath] and [newFlatPath] that no save has committed or dropped yet; the sweep spares them.
+  final _pending = <String>{};
 
   static const _manifest = 'manifest.json';
   static const _tempManifest = 'manifest.json.tmp';
@@ -89,6 +93,7 @@ class FileDocumentStore implements DocumentStore {
       final stamped = document.stampedAt(_after(stored.updatedAt));
       await _writeManifest(stamped);
       final dropped = _ownNames(stored).difference(_ownNames(stamped));
+      _pending.removeAll(_files(stamped));
       await Future.wait([
         for (final name in dropped) _deleteFile('$folder/$name'),
       ]);
@@ -104,18 +109,24 @@ class FileDocumentStore implements DocumentStore {
     await _serially(id, () async {
       if (await folder.exists()) await folder.delete(recursive: true);
     });
+    _pending.removeWhere((path) => path.startsWith('${folder.path}/'));
     _changes.add(null);
   }
 
   @override
   String newOriginalPath(String documentId) =>
-      '${_folder(documentId)}/original-${_token()}.jpg';
+      _handOut('${_folder(documentId)}/original-${_token()}.jpg');
 
   @override
   String newFlatPath(String documentId) =>
-      '${_folder(documentId)}/flat-${_token()}.jpg';
+      _handOut('${_folder(documentId)}/flat-${_token()}.jpg');
 
-  /// Deletes files no manifest references and folders without a manifest; call at start, before any scan writes files. Returns the number of entries removed.
+  String _handOut(String path) {
+    _pending.add(path);
+    return path;
+  }
+
+  /// Deletes files no manifest references and folders without a manifest, sparing paths handed out but not yet saved; await it at start, before the library or camera can open. Returns the number of entries removed.
   Future<int> sweepOrphans() async {
     if (!await root.exists()) return 0;
     var removed = 0;
@@ -139,10 +150,24 @@ class FileDocumentStore implements DocumentStore {
         await folder.delete(recursive: true);
         return 1;
       case _Parsed(:final document):
-        final keep = {..._files(document).map(_name), _manifest};
+        final keep = {
+          for (final name in _files(document).map(_name)) ...[
+            name,
+            '$name$flatPreviewSuffix',
+          ],
+          _manifest,
+        };
+        final writing = {
+          for (final path in _pending)
+            if (_name(File(path).parent.path) == document.id) _name(path),
+        };
         var removed = 0;
         for (final entry in await folder.list(followLinks: false).toList()) {
-          if (keep.contains(_name(entry.path))) continue;
+          final name = _name(entry.path);
+          if (keep.contains(name) ||
+              writing.any((w) => name == w || name.startsWith('$w.'))) {
+            continue;
+          }
           await (entry is Link
               ? entry.delete()
               : entry.delete(recursive: true));
