@@ -95,11 +95,11 @@ void main() {
 
     test('a page just over a tenth of the image fits, just under does not', () {
       expect(
-        fits(const [Pt(100, 100), Pt(240, 100), Pt(240, 250), Pt(100, 250)]),
+        fits(const [Pt(100, 100), Pt(240, 100), Pt(240, 246), Pt(100, 246)]),
         isTrue,
       );
       expect(
-        fits(const [Pt(100, 100), Pt(230, 100), Pt(230, 246), Pt(100, 246)]),
+        fits(const [Pt(100, 100), Pt(236, 100), Pt(236, 245), Pt(100, 245)]),
         isFalse,
       );
     });

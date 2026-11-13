@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -53,6 +56,11 @@ abstract interface class ScanCamera {
 
 /// [ScanCamera] backed by the `camera` plugin, at the highest still resolution.
 class PluginScanCamera implements ScanCamera {
+  PluginScanCamera({this.captureLimit = const Duration(seconds: 10)});
+
+  /// A capture that hangs gives up after this, so it cannot hold the shared queue forever.
+  final Duration captureLimit;
+
   CameraController? _controller;
 
   // The plugin's dispose unbinds app-wide CameraX state, so every open and close
@@ -128,8 +136,24 @@ class PluginScanCamera implements ScanCamera {
   );
 
   @override
-  Future<String> takePicture() =>
-      _inTurn(() async => (await _guard(_require().takePicture)).path);
+  Future<String> takePicture() => _inTurn(() async {
+    final capture = _guard(_require().takePicture);
+    try {
+      return (await capture.timeout(captureLimit)).path;
+    } on TimeoutException {
+      unawaited(_deleteWhenLanded(capture));
+      throw const CameraError(CameraFailure.failed);
+    }
+  });
+
+  /// Nobody will own a photo that lands after its capture gave up, so remove it.
+  static Future<void> _deleteWhenLanded(Future<XFile> capture) async {
+    try {
+      await File((await capture).path).delete();
+    } on Exception catch (e) {
+      debugPrint('Late photo not deleted: $e');
+    }
+  }
 
   @override
   Future<void> close() => _inTurn(() async {
