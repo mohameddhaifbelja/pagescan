@@ -20,7 +20,7 @@ class FileDocumentStore implements DocumentStore {
   final _changes = StreamController<void>.broadcast();
   final _queues = <String, Future<void>>{};
 
-  /// Paths handed out by [newOriginalPath] and [newFlatPath] that no save has committed or dropped yet; the sweep spares them.
+  /// Paths handed out by [newOriginalPath] and [newFlatPath] that no save has referred to and whose document is not deleted; the sweep spares them, and one never saved stays until restart.
   final _pending = <String>{};
 
   static const _manifest = 'manifest.json';
@@ -157,12 +157,14 @@ class FileDocumentStore implements DocumentStore {
           ],
           _manifest,
         };
+        // List before reading pending names: a path handed out while listing is then spared.
+        final entries = await folder.list(followLinks: false).toList();
         final writing = {
           for (final path in _pending)
             if (_name(File(path).parent.path) == document.id) _name(path),
         };
         var removed = 0;
-        for (final entry in await folder.list(followLinks: false).toList()) {
+        for (final entry in entries) {
           final name = _name(entry.path);
           if (keep.contains(name) ||
               writing.any((w) => name == w || name.startsWith('$w.'))) {
