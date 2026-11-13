@@ -77,9 +77,10 @@ void main() {
     await h.shoot(tester);
 
     await h.back(tester);
+    await h.tapText(tester, 'Discard');
 
     expect(find.byType(LibraryScreen), findsOneWidget);
-    expect(h.routes.pops, 1);
+    expect(h.routes.pops, 2, reason: 'the question, then the camera');
     expect(File(shot).existsSync(), isFalse);
     expect(await h.store.list(), isEmpty);
   });

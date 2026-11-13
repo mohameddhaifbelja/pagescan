@@ -11,6 +11,7 @@ import 'package:pagescan/detect/opencv_page_detector.dart';
 import 'package:pagescan/flatten/raster_io.dart';
 import 'package:pagescan/ui/editor/outline_editor_screen.dart';
 
+import '../ui/workspace/app_font.dart';
 import 'app_fakes.dart';
 
 void main() {
@@ -94,19 +95,84 @@ void main() {
     expect(find.byType(OutlineEditorScreen), findsOneWidget);
   });
 
-  testWidgets('a throw on detect again shows the no-page message', (
+  testWidgets('a detector that breaks is reported and the editor opens', (
+    tester,
+  ) async {
+    detector.failure = StateError('isolate died');
+
+    await pump(tester);
+
+    expect(tester.takeException(), isStateError);
+    expect(
+      find.text('Could not look for the page. Drag the corners yourself.'),
+      findsOneWidget,
+    );
+    expect(find.byType(OutlineEditorScreen), findsOneWidget);
+  });
+
+  testWidgets('a break on detect again is reported as no page found', (
     tester,
   ) async {
     await pump(tester);
-    detector.failure = const FormatException('isolate died');
+    detector.failure = StateError('isolate died');
 
     await tester.tap(find.bySemanticsLabel('Find edges again'));
     await tester.pumpAndSettle();
 
+    expect(tester.takeException(), isStateError);
     expect(
       find.text('No page found. Drag the corners yourself.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('back works while the page is being looked for', (tester) async {
+    detector.gate = Completer<void>();
+    final photo = photoIn(dir, 'shot');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PageEditPage(
+          photoPath: photo,
+          detector: detector,
+          outline: null,
+          pageSize: const AutoPageSize(),
+          pageLabel: 'Adjust page 1',
+          onConfirm: (_, _) async {},
+          onRetake: () {},
+          onBack: () => calls.add('back'),
+        ),
+      ),
+    );
+
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await tester.pump();
+
+    expect(calls, ['back']);
+    detector.gate!.complete();
+    await tester.pump();
+  });
+
+  testWidgets('a photo gone before flattening says retake', (tester) async {
+    await pump(tester);
+    confirm = () async =>
+        throw const FlattenException(FlattenFailure.sourceMissing, 'gone');
+
+    await flatten(tester);
+
+    expect(find.text('The photo is gone. Retake the page.'), findsOneWidget);
+  });
+
+  testWidgets('any other save failure is reported and says try again', (
+    tester,
+  ) async {
+    await pump(tester);
+    confirm = () async => throw StateError('document gone');
+
+    await flatten(tester);
+
+    expect(tester.takeException(), isStateError);
+    expect(find.text('Could not save the page. Try again.'), findsOneWidget);
+    expect(find.byType(OutlineEditorScreen), findsOneWidget);
   });
 
   testWidgets('a photo over the pixel cap says so and stays to retry', (
@@ -125,10 +191,6 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(OutlineEditorScreen), findsOneWidget);
-    ScaffoldMessenger.of(
-      tester.element(find.byType(OutlineEditorScreen)),
-    ).clearSnackBars();
-    await tester.pumpAndSettle();
     confirm = () async {};
     await flatten(tester);
     expect(calls, ['confirm', 'confirm']);
@@ -171,5 +233,49 @@ void main() {
     await tester.pump();
 
     expect(calls, ['back']);
+  });
+
+  group('a save message leaves the buttons free', () {
+    for (final width in [320.0, 360.0, 393.0, 412.0]) {
+      for (final scale in [1.0, 1.3, 1.5, 2.0]) {
+        testWidgets('at $width wide, text x$scale', (tester) async {
+          await tester.runAsync(loadAppFont);
+          await pump(tester);
+          tester.view
+            ..physicalSize = Size(width, width < 350 ? 568 : 780)
+            ..devicePixelRatio = 1;
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          await tester.pumpAndSettle();
+          const message =
+              'This photo is too large or cannot be read. Retake the page.';
+          confirm = () async => throw const FlattenException(
+            FlattenFailure.sourceUndecodable,
+            'over the cap',
+          );
+          await flatten(tester);
+
+          expectWhole(tester, [message, 'Flatten page']);
+          confirm = () async {};
+          await tester.tapAt(tester.getCenter(find.text('Flatten page')));
+          await tester.pumpAndSettle();
+          expect(calls, ['confirm', 'confirm']);
+        });
+      }
+    }
+  });
+
+  testWidgets('a save message is announced and can be closed', (tester) async {
+    await pump(tester);
+    confirm = () async => throw const FileSystemException('No space left');
+    await flatten(tester);
+    const message =
+        'Could not save the page. Check there is free space and try again.';
+
+    final node = tester.getSemantics(find.text(message));
+    expect(node.flagsCollection.isLiveRegion, isTrue);
+    await tester.tap(find.bySemanticsLabel('Close message'));
+    await tester.pumpAndSettle();
+    expect(find.text(message), findsNothing);
   });
 }

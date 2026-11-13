@@ -15,6 +15,7 @@ import '../ui/export/review_export_screen.dart';
 import '../ui/library/library_screen.dart';
 import '../ui/workspace/workspace_screen.dart';
 import 'app_services.dart';
+import 'discard_dialog.dart';
 import 'page_edit_page.dart';
 import 'page_saver.dart';
 import 'page_slot.dart';
@@ -59,6 +60,9 @@ class AppCoordinator {
   final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
   NavigatorState get _nav => navigatorKey.currentState!;
+
+  /// A workspace action is reading its document; further taps wait for it.
+  var _opening = false;
 
   Widget library() => LibraryScreen(
     store: services.store,
@@ -113,6 +117,7 @@ class AppCoordinator {
           taken.isEmpty ? _close(route) : onDone([...taken], route);
         },
         onClose: () => _close(route),
+        confirmLeave: (photos) => confirmDiscard(_nav.context, photos),
       ),
     );
     _nav.push(route).whenComplete(() {
@@ -138,10 +143,17 @@ class AppCoordinator {
           _nav.removeRoute(route);
           _swap(camera, _editRoute(batch));
         }),
-        onBack: () => _finish(batch, route),
+        onBack: () => _leave(batch, route),
       ),
     );
     return route;
+  }
+
+  /// Back from an editor: photos still waiting after this one are only dropped once the user agrees.
+  Future<void> _leave(_Batch batch, Route<void> route) async {
+    final waiting = batch.photos.length;
+    if (waiting > 1 && !await confirmDiscard(_nav.context, waiting)) return;
+    _finish(batch, route);
   }
 
   Future<void> _confirm(
@@ -228,13 +240,19 @@ class AppCoordinator {
         redoOutline: redo,
       );
 
-  /// Runs [go] on the stored document, or says it is gone.
+  /// Runs [go] on the stored document, or says it is gone; one at a time, so a double tap opens one screen.
   Future<void> _fromWorkspace(
     String documentId,
     void Function(ScanDocument) go,
   ) async {
-    final doc = await services.store.get(documentId);
-    doc == null ? _tell('This document is gone.') : go(doc);
+    if (_opening) return;
+    _opening = true;
+    try {
+      final doc = await services.store.get(documentId);
+      doc == null ? _tell('This document is gone.') : go(doc);
+    } finally {
+      _opening = false;
+    }
   }
 
   Route<void> _reviewRoute(ScanDocument doc) {

@@ -24,6 +24,7 @@ class CameraScreen extends StatefulWidget {
     required this.onDone,
     required this.onClose,
     this.initialPageCount = 0,
+    this.confirmLeave,
   });
 
   final PageDetector detector;
@@ -44,6 +45,9 @@ class CameraScreen extends StatefulWidget {
 
   /// Close was tapped; fires at most once, and a shot or pick still in flight is then dropped and deleted.
   final VoidCallback onClose;
+
+  /// Asked before Close or system back leaves with photos taken here; false keeps the camera open.
+  final Future<bool> Function(int photos)? confirmLeave;
 
   @override
   State<CameraScreen> createState() => _CameraScreenState();
@@ -275,8 +279,14 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
-  void _close() {
+  int get _taken => _pageCount - widget.initialPageCount;
+
+  Future<void> _close() async {
     if (_closed) return;
+    final confirm = widget.confirmLeave;
+    if (_taken > 0 && confirm != null) {
+      if (!await confirm(_taken) || _gone) return;
+    }
     _closed = true;
     widget.onClose();
   }
@@ -310,8 +320,9 @@ class _CameraScreenState extends State<CameraScreen>
   @override
   Widget build(BuildContext context) {
     return PopScope(
+      canPop: widget.confirmLeave == null || _taken == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) _closed = true;
+        didPop ? _closed = true : _close();
       },
       child: Scaffold(
         backgroundColor: AppColors.darkGround,

@@ -1,6 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/app/startup.dart';
+import 'package:pagescan/ui/library/library_screen.dart';
+
+import 'app_harness.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -43,5 +48,31 @@ void main() {
       font.single.paragraphs.map((p) => p.text).join(' '),
       contains('SIL Open Font License'),
     );
+  });
+
+  testWidgets('storage that cannot be opened says so instead of hanging', (
+    tester,
+  ) async {
+    final app = await startApp(
+      () async => throw const FileSystemException('Read-only file system'),
+    );
+    await tester.pumpWidget(app);
+
+    expect(tester.takeException(), isA<FileSystemException>());
+    expect(
+      find.text('pagescan could not open its storage on this phone.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('storage that opens shows the library', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('startup');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final services = AppHarness(dir).coordinator.services;
+
+    await tester.pumpWidget(await startApp(() async => services));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LibraryScreen), findsOneWidget);
   });
 }

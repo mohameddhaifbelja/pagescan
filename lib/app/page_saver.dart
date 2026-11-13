@@ -39,7 +39,7 @@ class PageSaver {
   final PageFlattener flattener;
   final DateTime Function() _clock;
 
-  /// Puts [photo] flattened into [slot] and returns the slot right after it; on any failure the photo and the store are as before.
+  /// Puts [photo] flattened into [slot] and returns the slot right after it; on any failure the photo and the store are as before. An owned photo is deleted once its page is stored.
   Future<AfterPage> save({
     required Photo photo,
     required PageOutline outline,
@@ -55,8 +55,8 @@ class PageSaver {
       InPlaceOf(:final documentId) => (documentId, false),
     };
     final flat = store.newFlatPath(documentId);
-    String? moved;
-    var saved = false;
+    String? copy;
+    var keepFiles = false;
     try {
       await flattener.flatten(
         sourcePath: photo.path,
@@ -65,31 +65,49 @@ class PageSaver {
         outputPath: flat,
       );
       if (photo.owned) {
-        moved = store.newOriginalPath(documentId);
-        _move(photo.path, moved);
+        copy = store.newOriginalPath(documentId);
+        File(photo.path).copySync(copy);
       }
       final page = DocPage(
         id: flat.substring(flat.lastIndexOf('/') + 1).split('.').first,
-        originalPath: moved ?? photo.path,
+        originalPath: copy ?? photo.path,
         flatPath: flat,
         outline: outline,
       );
-      final stored = await _saveFresh(
-        documentId,
-        (d) => _place(d, slot, page, photo.owned).setPageSize(pageSize),
-      );
-      saved = true;
+      ScanDocument stored;
+      try {
+        stored = await _saveFresh(
+          documentId,
+          (d) => _place(d, slot, page, photo.owned).setPageSize(pageSize),
+        );
+      } on FileSystemException {
+        final (known, doc) = await _readBack(documentId);
+        keepFiles = !known;
+        if (doc == null || !doc.pages.any((p) => p.flatPath == flat)) rethrow;
+        stored = doc;
+      }
+      keepFiles = true;
+      if (photo.owned) _deleteQuietly(photo.path);
       return AfterPage(
         documentId,
         stored.pages.indexWhere((p) => p.flatPath == flat),
       );
     } finally {
-      if (!saved) {
+      if (!keepFiles) {
         _deleteQuietly(flat);
         _deleteQuietly(ImagePageFlattener.previewPathFor(flat));
-        if (moved != null) _move(moved, photo.path);
+        if (copy != null) _deleteQuietly(copy);
         if (created) await store.delete(documentId);
       }
+    }
+  }
+
+  /// The document after a save that failed on the disk; unknown when the store cannot be read, and its files then stay for the start-up sweep.
+  Future<(bool known, ScanDocument? doc)> _readBack(String id) async {
+    try {
+      return (true, await store.get(id));
+    } on Exception {
+      return (false, null);
     }
   }
 
@@ -135,16 +153,6 @@ class PageSaver {
 
   Future<ScanDocument> _stored(String id) async =>
       await store.get(id) ?? (throw StateError('Document $id is gone'));
-}
-
-/// A rename within the app's storage; a copy where the folders sit on different file systems.
-void _move(String from, String to) {
-  try {
-    File(from).renameSync(to);
-  } on FileSystemException {
-    File(from).copySync(to);
-    File(from).deleteSync();
-  }
 }
 
 void _deleteQuietly(String path) {
