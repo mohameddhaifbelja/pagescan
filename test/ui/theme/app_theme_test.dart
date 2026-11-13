@@ -25,6 +25,12 @@ void main() {
     }
   });
 
+  test('the font licence ships with the app', () async {
+    final licence = await rootBundle.loadString('assets/fonts/OFL.txt');
+
+    expect(licence, contains('SIL OPEN FONT LICENSE'));
+  });
+
   test('the text styles use four sizes and two weights only', () {
     final styles = [
       for (final theme in [AppTheme.light, AppTheme.dark]) ...[
