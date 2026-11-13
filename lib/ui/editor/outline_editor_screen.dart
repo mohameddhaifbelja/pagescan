@@ -176,12 +176,12 @@ class _OutlineEditorScreenState extends State<OutlineEditorScreen> {
                             child: Column(
                               spacing: AppSpace.s16,
                               children: [
-                                _HintLine(invalid: !flattenable),
                                 PageSizeRow(
                                   value: _pageSize,
                                   onChanged: (s) =>
                                       setState(() => _pageSize = s),
                                 ),
+                                _HintLine(invalid: !flattenable),
                               ],
                             ),
                           ),
@@ -305,7 +305,7 @@ class _HintLine extends StatelessWidget {
   }
 }
 
-/// Retake beside Flatten, or Flatten above Retake at full width once the text is large.
+/// Retake beside Flatten, or Flatten above Retake at full width when the row is too narrow for the text and the window tall enough.
 class _ButtonRow extends StatelessWidget {
   const _ButtonRow({required this.onRetake, required this.onFlatten});
 
@@ -320,19 +320,23 @@ class _ButtonRow extends StatelessWidget {
       onPressed: onFlatten,
     );
     final retake = _RetakeButton(onPressed: onRetake);
-    if (MediaQuery.textScalerOf(context).scale(1) >= 1.25) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpace.s12,
-        children: [flatten, retake],
-      );
-    }
-    return Row(
-      spacing: AppSpace.s12,
-      children: [
-        retake,
-        Expanded(child: flatten),
-      ],
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final tall = MediaQuery.sizeOf(context).height >= 480;
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          tall && constraints.maxWidth < 280 * scale
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpace.s12,
+              children: [flatten, retake],
+            )
+          : Row(
+              spacing: AppSpace.s12,
+              children: [
+                retake,
+                Expanded(child: flatten),
+              ],
+            ),
     );
   }
 }

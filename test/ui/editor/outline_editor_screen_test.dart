@@ -224,8 +224,12 @@ void main() {
     expect((h.retakes, h.backs), (1, 1));
   });
 
-  for (final surface in [const Size(320, 568), const Size(360, 640)]) {
-    for (final scale in [1.0, 1.3]) {
+  for (final surface in [
+    const Size(320, 568),
+    const Size(360, 640),
+    const Size(412, 915),
+  ]) {
+    for (final scale in [1.0, 1.15, 1.2, 1.25, 1.3, 2.0]) {
       testWidgets('shows both button labels whole on $surface at $scale', (
         tester,
       ) async {
@@ -240,6 +244,31 @@ void main() {
       });
     }
   }
+
+  for (final surface in [const Size(320, 568), const Size(360, 640)]) {
+    testWidgets('shows the size chips first at double text on $surface', (
+      tester,
+    ) async {
+      await loadAppFont();
+      await pumpEditor(tester, surface: surface, textScale: 2);
+      final visible = tester.getRect(find.byType(SingleChildScrollView));
+      final chip = tester.getRect(find.text('Auto'));
+      expect(visible.top, lessThanOrEqualTo(chip.top));
+      expect(visible.bottom, greaterThanOrEqualTo(chip.bottom));
+    });
+  }
+
+  testWidgets('keeps the size chips in a short landscape window', (
+    tester,
+  ) async {
+    await loadAppFont();
+    await pumpEditor(tester, surface: const Size(640, 360), textScale: 1.3);
+    expect(tester.takeException(), isNull);
+    final visible = tester.getRect(find.byType(SingleChildScrollView));
+    final chip = tester.getRect(find.text('Auto'));
+    expect(visible.top, lessThanOrEqualTo(chip.top));
+    expect(visible.bottom, greaterThanOrEqualTo(chip.bottom));
+  });
 
   testWidgets('fits a small phone at double text size', (tester) async {
     await loadAppFont();
