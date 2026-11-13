@@ -13,15 +13,22 @@ class PaperThumbnail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadius.r16,
-        boxShadow: selected
-            ? const [...AppShadows.raised, _ring]
-            : AppShadows.card,
+    return Semantics(
+      container: true,
+      selected: selected,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: AppRadius.r16,
+          boxShadow: selected
+              ? const [...AppShadows.raised, _ring]
+              : AppShadows.card,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpace.s8),
+          child: child,
+        ),
       ),
-      child: Padding(padding: const EdgeInsets.all(AppSpace.s8), child: child),
     );
   }
 }
