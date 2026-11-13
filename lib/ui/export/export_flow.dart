@@ -78,6 +78,7 @@ class ExportFlow extends ChangeNotifier {
     required ExportFormat format,
     required ExportDestination destination,
   }) async {
+    if (busy) return;
     final cancellation = ExportCancellation();
     void retry() => run(
       document,
@@ -94,6 +95,7 @@ class ExportFlow extends ChangeNotifier {
         onPage: (page, count) => _set(ExportWorking(page, count, cancellation)),
         cancellation: cancellation,
       );
+      if (_disposed) return;
       final finished = switch (destination) {
         ExportDestination.shared => await sharer.share(files),
         ExportDestination.downloads =>
@@ -116,6 +118,9 @@ class ExportFlow extends ChangeNotifier {
         'Could not write the file. Check there is free space and try again.',
         retry,
       );
+    } on Error catch (e, s) {
+      fail('Something went wrong while exporting. Try again.', retry);
+      Error.throwWithStackTrace(e, s);
     }
   }
 
@@ -130,6 +135,7 @@ class ExportFlow extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_phase case ExportWorking(:final cancellation)) cancellation.cancel();
     _disposed = true;
     super.dispose();
   }

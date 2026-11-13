@@ -139,10 +139,46 @@ void main() {
     expect(done, isEmpty);
   });
 
+  test('an unexpected error fails the export and is still reported', () async {
+    export.next = (_) async => throw StateError('bad quarter turns');
+
+    await expectLater(run(), throwsStateError);
+
+    final failed = flow.phase as ExportFailed;
+    expect(failed.message, 'Something went wrong while exporting. Try again.');
+    expect(flow.busy, isFalse);
+  });
+
+  test('leaving mid-export cancels it and opens no share sheet', () async {
+    final finish = Completer<ExportedFiles>();
+    export.next = (_) => finish.future;
+    final running = run();
+
+    flow.dispose();
+    expect(export.calls.single.cancellation!.isCancelled, isTrue);
+    finish.complete(exported);
+    await running;
+
+    expect(sharer.shared, isEmpty);
+  });
+
+  test('a second run while one is working is ignored', () async {
+    final finish = Completer<ExportedFiles>();
+    export.next = (_) => finish.future;
+
+    final first = run();
+    final second = run();
+    finish.complete(exported);
+    await Future.wait([first, second]);
+
+    expect(export.calls, hasLength(1));
+    expect(sharer.shared, hasLength(1));
+  });
+
   group('savePageSize', () {
     test('saves the new size', () async {
       final store = InMemoryDocumentStore();
-      final doc = await store.save(documentOf(1));
+      final doc = await store.create(name: 'Rent contract');
 
       final saved = await savePageSize(store, doc, const FixedPageSize(A4()));
 
