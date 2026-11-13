@@ -128,17 +128,21 @@ exactly 2.2.2.
 A candidate lying well inside another replaces it, a white page on a light
 desk that is itself fully in frame, when all of these hold:
 
-- it covers at least 0.215 of the frame (about a fifth), which keeps a sticky
-  note, a table, a receipt or a sunlit patch on the page from winning;
+- it covers at least 0.215 of the frame (about a fifth), so a sticky note, a
+  table, a receipt or a sunlit patch smaller than that never wins;
 - every one of its sides is at least 30 grey levels brighter within than
   without;
 - within it is at least 30 grey levels brighter than the strip just inside the
-  darkest side of the outer outline, which keeps paper with a printed border
-  band from losing its margin to the band. This holds for bands at least about
-  0.01 of the width in from the paper edge on a photo, and 0.02 on a live
-  frame.
+  second-darkest side of the outer outline, so one shadowed paper side or one
+  bright object along a desk side does not decide it.
 
-Known limits. The first five come from synthetic scenes, and a test asserts
+Measured on synthetic scenes of 40 each (photo / live frame), paper with a
+printed border band gives the paper in 33/32 single-band and 31/30 double-band
+scenes, 39/38 and 34/35 with one paper side in shadow. The misses are bands
+at, or within about 0.02 of the width of, the paper edge. A page with a dark
+ruled box and one side in shadow gives the page in 29/39.
+
+Known limits. The first seven come from synthetic scenes, and a test asserts
 each one as it stands:
 
 - A bright object covering about a fifth of the frame or more, lying on a
@@ -148,9 +152,12 @@ each one as it stands:
   than 30 grey levels brighter than the desk, a page darker than the desk, a
   page covering 85% of the desk, and a page smaller than about a fifth of the
   frame.
-- A dark band at or very near the paper edge gives the inside of the band:
-  at the edge on both paths, and up to about 0.015 of the width in on a live
-  frame, where the photo still finds the paper.
+- A wide band (0.06 of the width) at the paper edge gives the inside of the
+  band on both paths; a 0.03 band there differing from the floor by 20 grey
+  levels or more gives the paper. A band 0.015 of the width in gives the
+  inside of the band on a live frame, where the photo still finds the paper.
+- With the whole desk in frame, bright objects or a white mat along three or
+  all four desk sides give the desk.
 - A page cut by a frame edge, on a light desk cut by the same edge, gives the
   desk as the frame cuts it.
 - A page with a folded (dog-eared) corner gives null.

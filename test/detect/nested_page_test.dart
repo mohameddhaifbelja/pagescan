@@ -73,6 +73,7 @@ double _cornerMiss(PageOutline? outline, List<NormPoint> truth) {
 ({img.Image image, List<NormPoint> paper, List<NormPoint> inner}) _edgeBand(
   double inset, {
   double band = 0.03,
+  int grey = 40,
 }) {
   const w = 1200, h = 1600;
   List<NormPoint> box(double dx) {
@@ -87,7 +88,11 @@ double _cornerMiss(PageOutline? outline, List<NormPoint> truth) {
 
   final (paper, inner) = (box(0), box(inset + band));
   final image = paint(
-    paint(scene(paper, width: w, height: h), box(inset), grey: 40),
+    paint(
+      scene(paper, width: w, height: h),
+      box(inset),
+      grey: grey,
+    ),
     inner,
   );
   return (image: image, paper: paper, inner: inner);
@@ -153,6 +158,36 @@ void main() {
       }
     }
   });
+
+  test(
+    'finds the paper when a printed band is in and one paper side is in shadow',
+    () async {
+      const paper = [
+        NormPoint(0.1, 0.1),
+        NormPoint(0.9, 0.1),
+        NormPoint(0.9, 0.9),
+        NormPoint(0.1, 0.9),
+      ];
+      var image = scene(paper, width: 1200, height: 1600);
+      image = block(image, 40, x0: 0.14, y0: 0.13, x1: 0.86, y1: 0.87);
+      image = block(image, 245, x0: 0.17, y0: 0.1525, x1: 0.83, y1: 0.8475);
+      image = shade(
+        image,
+        (x, y) => y > 0.87 && y < 0.9 && x > 0.1 && x < 0.9 ? 0.7 : 1,
+      );
+      expect(await _miss(image, paper), lessThan(0.01));
+      expect(await _liveMiss(image, paper), lessThan(0.01));
+    },
+  );
+
+  test(
+    'finds the paper on both paths when a 0.03 band at its edge differs from the floor',
+    () async {
+      final band = _edgeBand(0, grey: 120);
+      expect(await _miss(band.image, band.paper), lessThan(0.01));
+      expect(await _liveMiss(band.image, band.paper), lessThan(0.01));
+    },
+  );
 
   test(
     'finds the paper on both paths when a band is 0.02 of the width in from its edge',
@@ -232,7 +267,51 @@ void main() {
     );
   });
 
+  test(
+    'finds the page on a desk with white strips along two desk sides',
+    () async {
+      const square = [
+        NormPoint(0.06, 0.06),
+        NormPoint(0.94, 0.06),
+        NormPoint(0.94, 0.94),
+        NormPoint(0.06, 0.94),
+      ];
+      var desk = scene(square, pageGrey: 190);
+      desk = block(desk, 250, x0: 0.064, y0: 0.064, x1: 0.936, y1: 0.11);
+      desk = block(desk, 250, x0: 0.89, y0: 0.064, x1: 0.936, y1: 0.936);
+      final image = paint(desk, _page);
+      expect(await _miss(image, _page), lessThan(0.01));
+    },
+  );
+
   group('known limits, asserted as they stand:', () {
+    for (final sides in [3, 4]) {
+      test(
+        'a page on a desk with white strips along $sides desk sides gives the desk',
+        () async {
+          // A white desk mat, or bright objects along the desk edges.
+          const square = [
+            NormPoint(0.06, 0.06),
+            NormPoint(0.94, 0.06),
+            NormPoint(0.94, 0.94),
+            NormPoint(0.06, 0.94),
+          ];
+          const strips = [
+            (0.064, 0.064, 0.936, 0.11),
+            (0.89, 0.064, 0.936, 0.936),
+            (0.064, 0.89, 0.936, 0.936),
+            (0.064, 0.064, 0.11, 0.936),
+          ];
+          var desk = scene(square, pageGrey: 190);
+          for (final (x0, y0, x1, y1) in strips.take(sides)) {
+            desk = block(desk, 250, x0: x0, y0: y0, x1: x1, y1: y1);
+          }
+          final image = paint(desk, _page);
+          expect(await _miss(image, square), lessThan(0.01));
+        },
+      );
+    }
+
     test(
       'a page cut by a frame edge on a light desk cut by the same edge gives the desk',
       () async {
@@ -255,9 +334,9 @@ void main() {
     );
 
     test(
-      'a dark band at the paper edge gives the inside of the band, photo and live frame',
+      'a band 0.06 wide at the paper edge gives the inside of the band, photo and live frame',
       () async {
-        final band = _edgeBand(0);
+        final band = _edgeBand(0, band: 0.06, grey: 120);
         expect(await _miss(band.image, band.inner), lessThan(0.01));
         expect(await _liveMiss(band.image, band.inner), lessThan(0.01));
       },

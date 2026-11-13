@@ -115,7 +115,7 @@ PageFit? bestPageFit(
   return best;
 }
 
-/// True when [inner] covers [_minNestedFrameShare] of the frame, sits well inside [outer], every side of it is [_brighterBy] brighter within than without, and within it is [_brighterBy] brighter than just inside the darkest side of [outer].
+/// True when [inner] covers [_minNestedFrameShare] of the frame, sits well inside [outer], every side of it is [_brighterBy] brighter within than without, and within it is [_brighterBy] brighter than just inside the second-darkest side of [outer].
 bool _liesOn(PageFit inner, PageFit outer, Uint8List gray, EdgeMap frame) {
   final (a, b) = (inner.corners, outer.corners);
   final width = frame.width;
@@ -129,19 +129,20 @@ bool _liesOn(PageFit inner, PageFit outer, Uint8List gray, EdgeMap frame) {
   }
   final (contrast, within, _) = _sideBrightness(a, gray, width, both: true);
   if (contrast < _brighterBy) return false;
-  // Paper with a printed band: even the darkest side just inside the outer outline is as bright as within the inner one.
+  // Paper with a printed band: just inside the outer outline is as bright as within the inner one. The second-darkest side lets one shadowed paper side, or one bright object along a desk side, not decide it.
   final (_, _, justInside) = _sideBrightness(b, gray, width, both: false);
   return within - justInside >= _brighterBy;
 }
 
-/// Over the middle of every side of the clockwise [quad]: the least mean of inside minus outside, the mean just inside, and the darkest side's mean just inside.
+/// Over the middle of every side of the clockwise [quad]: the least mean of inside minus outside, the mean just inside, and the second-darkest side's mean just inside.
 (double, double, double) _sideBrightness(
   List<Pt> quad,
   Uint8List gray,
   int width, {
   required bool both,
 }) {
-  var (least, inside, darkest) = (double.infinity, 0, double.infinity);
+  var (least, inside) = (double.infinity, 0);
+  final sides = <double>[];
   for (var i = 0; i < quad.length; i++) {
     final (from, to) = (quad[i], quad[(i + 1) % quad.length]);
     final d = to - from;
@@ -155,9 +156,10 @@ bool _liesOn(PageFit inner, PageFit outer, Uint8List gray, EdgeMap frame) {
     }
     inside += sideIn;
     least = min(least, (sideIn - sideOut) / _sideSamples);
-    darkest = min(darkest, sideIn / _sideSamples);
+    sides.add(sideIn / _sideSamples);
   }
-  return (least, inside / (_sideSamples * quad.length), darkest);
+  sides.sort();
+  return (least, inside / (_sideSamples * quad.length), sides[1]);
 }
 
 /// The grey level of the pixel nearest [p], held inside the image.
