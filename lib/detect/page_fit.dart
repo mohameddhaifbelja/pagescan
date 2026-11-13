@@ -127,39 +127,43 @@ bool _liesOn(PageFit inner, PageFit outer, Uint8List gray, EdgeMap frame) {
   if (!a.every((p) => _inside(p, b) && distanceToPolyline(p, rim) > margin)) {
     return false;
   }
-  final (contrast, within, _) = _sideBrightness(a, gray, width, both: true);
+  final inside = _sideMeans(a, gray, width, _sideProbePx);
+  final outside = _sideMeans(a, gray, width, -_sideProbePx);
+  final contrast = [
+    for (var i = 0; i < inside.length; i++) inside[i] - outside[i],
+  ].reduce(min);
   if (contrast < _brighterBy) return false;
+  final within = inside.reduce((x, y) => x + y) / inside.length;
   // Paper with a printed band: just inside the outer outline is as bright as within the inner one. The second-darkest side lets one shadowed paper side, or one bright object along a desk side, not decide it.
-  final (_, _, justInside) = _sideBrightness(b, gray, width, both: false);
-  return within - justInside >= _brighterBy;
+  final rimInside = _sideMeans(b, gray, width, _sideProbePx)..sort();
+  return within - rimInside[1] >= _brighterBy;
 }
 
-/// Over the middle of every side of the clockwise [quad]: the least mean of inside minus outside, the mean just inside, and the second-darkest side's mean just inside.
-(double, double, double) _sideBrightness(
+/// The mean grey over the middle of every side of the clockwise [quad], [offset] px towards its inside (negative: outside).
+List<double> _sideMeans(
   List<Pt> quad,
   Uint8List gray,
-  int width, {
-  required bool both,
-}) {
-  var (least, inside) = (double.infinity, 0);
-  final sides = <double>[];
-  for (var i = 0; i < quad.length; i++) {
-    final (from, to) = (quad[i], quad[(i + 1) % quad.length]);
-    final d = to - from;
-    // Corners run clockwise on screen, so this normal points into the page.
-    final normal = Pt(-d.y, d.x) * (_sideProbePx / d.magnitude);
-    var (sideIn, sideOut) = (0, 0);
-    for (var k = 0; k < _sideSamples; k++) {
-      final p = from + d * (0.2 + 0.6 * k / (_sideSamples - 1));
-      sideIn += _grayAt(gray, width, p + normal);
-      if (both) sideOut += _grayAt(gray, width, p - normal);
-    }
-    inside += sideIn;
-    least = min(least, (sideIn - sideOut) / _sideSamples);
-    sides.add(sideIn / _sideSamples);
+  int width,
+  double offset,
+) => [
+  for (var i = 0; i < quad.length; i++)
+    _sideMean(quad[i], quad[(i + 1) % quad.length], gray, width, offset),
+];
+
+/// The mean grey over the middle of the side [from]-[to], [offset] px along its normal.
+double _sideMean(Pt from, Pt to, Uint8List gray, int width, double offset) {
+  final d = to - from;
+  // Corners run clockwise on screen, so this normal points into the page.
+  final normal = Pt(-d.y, d.x) * (offset / d.magnitude);
+  var sum = 0;
+  for (var k = 0; k < _sideSamples; k++) {
+    sum += _grayAt(
+      gray,
+      width,
+      from + d * (0.2 + 0.6 * k / (_sideSamples - 1)) + normal,
+    );
   }
-  sides.sort();
-  return (least, inside / (_sideSamples * quad.length), sides[1]);
+  return sum / _sideSamples;
 }
 
 /// The grey level of the pixel nearest [p], held inside the image.
