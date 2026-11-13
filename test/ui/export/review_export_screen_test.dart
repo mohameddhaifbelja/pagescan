@@ -350,4 +350,31 @@ void main() {
     sharer.open!.complete(true);
     await tester.pumpAndSettle();
   });
+
+  testWidgets('a page size for a deleted document is said in plain words', (
+    tester,
+  ) async {
+    await pump(tester, store: InMemoryDocumentStore());
+
+    await choosePageSize(tester, 'A4');
+
+    expect(
+      find.text(
+        'Could not save the page size. This document may have been deleted.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a new page size clears an old export failure', (tester) async {
+    final store = InMemoryDocumentStore();
+    export.next = (_) async => throw PageRenderException(2, 'decoder');
+    await pump(tester, document: await storedDocument(store), store: store);
+    await tapText(tester, 'Share PDF');
+    expect(find.text('Page 2 could not be prepared.'), findsOneWidget);
+
+    await choosePageSize(tester, 'A4');
+
+    expect(find.text('Page 2 could not be prepared.'), findsNothing);
+  });
 }
