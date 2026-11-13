@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 import '../core/document_store.dart';
 import '../core/model/doc_page.dart';
 import '../core/model/page_outline.dart';
@@ -87,7 +89,7 @@ class PageSaver {
         stored = doc;
       }
       keepFiles = true;
-      if (photo.owned) _deleteQuietly(photo.path);
+      if (photo.owned) _deleteTemp(photo.path);
       return AfterPage(
         documentId,
         stored.pages.indexWhere((p) => p.flatPath == flat),
@@ -160,5 +162,16 @@ void _deleteQuietly(String path) {
     File(path).deleteSync();
   } on PathNotFoundException {
     return;
+  }
+}
+
+/// The page is stored, so a temp photo that cannot be deleted is only logged; the cache is cleared by the system.
+void _deleteTemp(String path) {
+  try {
+    File(path).deleteSync();
+  } on FileSystemException catch (e) {
+    debugPrint(
+      'Could not delete a temp photo: ${e.osError?.message ?? e.message}',
+    );
   }
 }
