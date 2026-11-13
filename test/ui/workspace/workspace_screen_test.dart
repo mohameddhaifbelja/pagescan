@@ -416,6 +416,82 @@ void main() {
     });
   }
 
+  for (final backs in [
+    ['system', 'system'],
+    ['button', 'system'],
+    ['system', 'button'],
+  ]) {
+    testWidgets(
+      'two backs (${backs.join(', ')}) while a removal saves pop once',
+      (tester) async {
+        await h.pump(tester, ['a', 'b', 'c']);
+        final pops = _PopLog();
+        final navigator = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          MaterialApp(
+            navigatorKey: navigator,
+            navigatorObservers: [pops],
+            home: const Scaffold(body: Text('library')),
+          ),
+        );
+        navigator.currentState!.push(
+          MaterialPageRoute<void>(
+            builder: (context) =>
+                h.screen(onBack: () => Navigator.pop(context)),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(tile('b'));
+        await tester.pump();
+        await tester.tap(find.text('Delete'));
+        await tester.pump();
+        final hold = Completer<void>();
+        h.store.beforeSave = () => hold.future;
+
+        for (final back in backs) {
+          if (back == 'system') {
+            await tester.binding.handlePopRoute();
+          } else {
+            await tester.tap(
+              find.bySemanticsLabel('Back to library'),
+              warnIfMissed: false,
+            );
+          }
+          await tester.pump();
+        }
+        hold.complete();
+        await tester.pumpAndSettle();
+
+        expect(pops.count, 1);
+        expect(find.text('library'), findsOneWidget);
+        expect(await h.storedIds(), ['a', 'c']);
+      },
+    );
+  }
+
+  testWidgets(
+    'an error queued behind a delete message still shows after leaving',
+    (tester) async {
+      await h.pump(tester, ['a', 'b', 'c']);
+      await tester.tap(tile('a'));
+      await tester.pump();
+      await tester.tap(find.text('Delete'));
+      await tester.pump();
+      await tester.tap(tile('b'));
+      await tester.pump();
+      h.store.failNextSave = const FileSystemException('disk full');
+      await tester.tap(find.text('Enhance'));
+      await tester.pump();
+
+      tester.widget<ArrowButton>(find.byType(ArrowButton)).onPressed!();
+      await tester.pumpAndSettle();
+
+      expect(h.calls, ['export']);
+      expect(find.text('Could not save the change. disk full'), findsOneWidget);
+      await outlastUndo(tester);
+    },
+  );
+
   testWidgets('leaving clears a delete message queued behind another', (
     tester,
   ) async {
@@ -905,4 +981,12 @@ void main() {
     expect(find.textContaining('Could not'), findsNothing);
     expect(h.calls, isEmpty);
   });
+}
+
+/// Counts the routes popped.
+class _PopLog extends NavigatorObserver {
+  var count = 0;
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => count++;
 }

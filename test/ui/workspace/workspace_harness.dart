@@ -49,24 +49,22 @@ class Harness {
         ],
       ),
     );
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light,
-        home: WorkspaceScreen(
-          store: store,
-          flattener: flattener,
-          previewDirectory: Directory('${dir.path}/previews'),
-          documentId: doc.id,
-          onBack: () => _call('back'),
-          onAddPage: (after) => _call('add $after'),
-          onRetake: (id) => _call('retake $id'),
-          onRedoCorners: (id) => _call('corners $id'),
-          onReviewExport: () => _call('export'),
-        ),
-      ),
-    );
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: screen()));
     await tester.pump();
   }
+
+  /// The workspace of [doc], recording its callbacks; [onBack] replaces the recorded back.
+  WorkspaceScreen screen({VoidCallback? onBack}) => WorkspaceScreen(
+    store: store,
+    flattener: flattener,
+    previewDirectory: Directory('${dir.path}/previews'),
+    documentId: doc.id,
+    onBack: onBack ?? () => _call('back'),
+    onAddPage: (after) => _call('add $after'),
+    onRetake: (id) => _call('retake $id'),
+    onRedoCorners: (id) => _call('corners $id'),
+    onReviewExport: () => _call('export'),
+  );
 
   void _call(String call) {
     calls.add(call);
