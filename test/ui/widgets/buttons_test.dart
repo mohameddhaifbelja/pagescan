@@ -117,6 +117,29 @@ void main() {
     expect(arrow.dx, greaterThan(label.dx));
   });
 
+  testWidgets('side padding is 24 on the tint button and 16 on the primary', (
+    tester,
+  ) async {
+    phone(tester, width: 393);
+    await tester.pumpWidget(
+      host(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TintButton(label: 'Save', icon: Icons.save, onPressed: () {}),
+            PrimaryButton(label: 'Go', icon: Icons.check, onPressed: () {}),
+          ],
+        ),
+      ),
+    );
+
+    double inset(Type button, IconData icon) =>
+        tester.getTopLeft(find.byIcon(icon)).dx -
+        tester.getTopLeft(find.byType(button)).dx;
+    expect(inset(TintButton, Icons.save), 24);
+    expect(inset(PrimaryButton, Icons.check), 16);
+  });
+
   group('with the real font', () {
     setUpAll(loadAppFont);
 
@@ -160,7 +183,7 @@ void main() {
               ),
             );
 
-            expectNothingCut(tester);
+            await expectNothingCut(tester);
             for (final button in buttons) {
               expect(
                 tester.getSize(find.byWidget(button)).height,

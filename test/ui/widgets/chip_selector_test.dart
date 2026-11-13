@@ -159,7 +159,7 @@ void main() {
     expect(y('Enhance'), y('Original'));
     expect(y('Gray'), greaterThan(y('Original')));
     expect(y('B&W'), y('Gray'));
-    expectNothingCut(tester);
+    await expectNothingCut(tester);
   });
 
   group('with the real font', () {
@@ -187,7 +187,7 @@ void main() {
                   ),
                 );
 
-                expectNothingCut(tester);
+                await expectNothingCut(tester);
                 for (final label in labels) {
                   final chip = find.ancestor(
                     of: find.text(label),

@@ -141,7 +141,7 @@ void main() {
           'at $width px, text scale $scale, the buttons read in full',
           (tester) async {
             await phone(tester, width, textScale: scale);
-            expectNothingCut(tester, within: find.byType(PrimaryButton));
+            await expectNothingCut(tester, within: find.byType(PrimaryButton));
             expectWhole(tester, 'Back to your scans');
           },
         );

@@ -81,7 +81,7 @@ void main() {
           await tester.tap(find.text('OK'));
           await tester.pump();
 
-          expectNothingCut(tester);
+          await expectNothingCut(tester);
           for (final button in ['Cancel', 'OK']) {
             final tap = find.ancestor(
               of: find.text(button),
