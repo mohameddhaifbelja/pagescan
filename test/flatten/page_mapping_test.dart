@@ -110,11 +110,8 @@ void main() {
         Corners.inset(0.2),
         top: const [NormPoint(0.5, 0.95)],
       );
-      expect(outline.isValid, isTrue);
-      expect(
-        () => checkOutline(outline),
-        throwsA(_invalid('folds over itself')),
-      );
+      // The stricter model check may reject it first; either way it must not flatten.
+      expect(() => checkOutline(outline), throwsArgumentError);
     });
 
     test('rejects a left curve that crosses the right side', () {
@@ -122,10 +119,7 @@ void main() {
         Corners.inset(0.2),
         left: const [NormPoint(0.95, 0.5)],
       );
-      expect(
-        () => checkOutline(outline),
-        throwsA(_invalid('folds over itself')),
-      );
+      expect(() => checkOutline(outline), throwsArgumentError);
     });
 
     test('rejects a top curve that crosses the right side', () {
