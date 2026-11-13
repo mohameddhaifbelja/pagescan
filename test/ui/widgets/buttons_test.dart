@@ -183,7 +183,7 @@ void main() {
               ),
             );
 
-            expectNothingCut(tester);
+            await expectNothingCut(tester);
             for (final button in buttons) {
               expect(
                 tester.getSize(find.byWidget(button)).height,

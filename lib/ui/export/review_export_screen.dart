@@ -319,7 +319,6 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
 
   Widget _fileName() {
     return Container(
-      height: 48,
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
       decoration: const BoxDecoration(
         color: AppColors.ground,
@@ -335,8 +334,11 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
                 enabled: !_busy,
                 onChanged: (_) => _flow.dismissFailure(),
                 style: AppType.title.copyWith(color: AppColors.ink),
-                decoration: const InputDecoration.collapsed(
+                decoration: const InputDecoration(
                   hintText: 'File name',
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.symmetric(vertical: AppSpace.s12),
                 ),
               ),
             ),

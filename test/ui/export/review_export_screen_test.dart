@@ -337,12 +337,12 @@ void main() {
           'at $width px, text scale $scale, Save and Share read in full',
           (tester) async {
             await pump(tester, screen: Size(width, 640), textScale: scale);
-            expectNothingCut(tester, within: find.byType(PrimaryButton));
-            expectNothingCut(tester, within: find.byType(TintButton));
+            await expectNothingCut(tester, within: find.byType(PrimaryButton));
+            await expectNothingCut(tester, within: find.byType(TintButton));
 
             await tester.tap(find.text('Images'));
             await tester.pump();
-            expectNothingCut(tester, within: find.byType(PrimaryButton));
+            await expectNothingCut(tester, within: find.byType(PrimaryButton));
           },
         );
       }
