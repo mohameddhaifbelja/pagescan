@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/ui/camera/camera_controls.dart';
 import 'package:pagescan/ui/camera/scan_camera.dart';
@@ -100,8 +101,20 @@ void main() {
         tester.getRect(find.bySemanticsLabel('b')).right,
         lessThanOrEqualTo(320),
       );
+      for (final segment in tester.widgetList(find.byType(TapSurface))) {
+        expect(tester.getRect(find.byWidget(segment)).height, 48);
+      }
     },
   );
+
+  testWidgets('the mode segment ripple is rounded', (tester) async {
+    await tester.pumpWidget(
+      app(CaptureModeSwitch(mode: CaptureMode.single, onChanged: (_) {})),
+    );
+
+    final ink = tester.widget<InkWell>(find.byType(InkWell).first);
+    expect(ink.borderRadius, AppRadius.r16);
+  });
 
   testWidgets('the shutter ripple is round', (tester) async {
     await tester.pumpWidget(app(ShutterButton(onPressed: () {})));
@@ -142,6 +155,12 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Done, 3 pages scanned'));
 
     expect(find.text('3'), findsOneWidget);
+    expect(done, 1);
+
+    await tester.pumpWidget(
+      app(const DoneButton(pageCount: 3, onPressed: null)),
+    );
+    await tester.tap(find.bySemanticsLabel('Done, 3 pages scanned'));
     expect(done, 1);
 
     await tester.pumpWidget(app(DoneButton(pageCount: 1, onPressed: () {})));
@@ -234,4 +253,24 @@ void main() {
       },
     );
   }
+
+  testWidgets('the import link is laid out in full at 320 wide, text x2', (
+    tester,
+  ) async {
+    await pumpOnPhone(
+      tester,
+      CameraFailureView(
+        failure: CameraFailure.noCamera,
+        onRetry: () {},
+        onImport: () {},
+      ),
+      size: const Size(320, 640),
+    );
+
+    final label = tester.renderObject<RenderParagraph>(
+      find.text('Import a photo instead'),
+    );
+    expect(label.size.height, label.getMinIntrinsicHeight(label.size.width));
+    expect(label.size.height, greaterThan(48));
+  });
 }
