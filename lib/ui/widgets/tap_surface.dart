@@ -39,6 +39,9 @@ class TapSurface extends StatelessWidget {
           child: InkWell(
             onTap: onPressed,
             onLongPress: onLongPress,
+            customBorder: decoration.shape == BoxShape.circle
+                ? const CircleBorder()
+                : null,
             borderRadius: decoration.borderRadius?.resolve(
               Directionality.of(context),
             ),

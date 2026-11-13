@@ -34,7 +34,7 @@ class LibraryBottomBar extends StatelessWidget {
         AppSpace.s24,
         AppSpace.s16,
       ),
-      child: largeText(context)
+      child: stackRows(context)
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: AppSpace.s12,

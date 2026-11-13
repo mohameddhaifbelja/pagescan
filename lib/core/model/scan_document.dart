@@ -17,7 +17,20 @@ class ScanDocument {
     List<DocPage> pages = const [],
   }) : pages = List.unmodifiable(pages);
 
-  factory ScanDocument.fromJson(Map<String, Object?> json) => ScanDocument(
+  /// Parses what [toJson] wrote; any malformed input throws [FormatException].
+  factory ScanDocument.fromJson(Map<String, Object?> json) {
+    try {
+      return ScanDocument._fromJson(json);
+    } on TypeError catch (e) {
+      throw FormatException('malformed document: $e');
+    } on StateError catch (e) {
+      throw FormatException('malformed document: $e');
+    } on ArgumentError catch (e) {
+      throw FormatException('malformed document: $e');
+    }
+  }
+
+  factory ScanDocument._fromJson(Map<String, Object?> json) => ScanDocument(
     id: json['id'] as String,
     name: json['name'] as String,
     createdAt: DateTime.parse(json['createdAt'] as String),
@@ -38,15 +51,23 @@ class ScanDocument {
   final DocumentStatus status;
   final List<DocPage> pages;
 
-  /// Inserts [page] after [index]; -1 inserts it first.
+  /// Inserts [page] after [index] (-1 = first) and reopens a finished document as a draft when [page] has an original; page ids are unique per document, made by the caller (e.g. from the page's fresh flat file name), so a duplicate throws [ArgumentError].
   ScanDocument insertPageAfter(int index, DocPage page) {
     RangeError.checkValueInInterval(index, -1, pages.length - 1, 'index');
-    return _with(pages: [...pages]..insert(index + 1, page));
+    if (pages.any((p) => p.id == page.id)) {
+      throw ArgumentError.value(page.id, 'page.id', 'already in $id');
+    }
+    return _with(
+      status: page.originalPath == null ? status : DocumentStatus.draft,
+      pages: [...pages]..insert(index + 1, page),
+    );
   }
 
-  /// Replaces the page with [page]'s id, keeping its position.
-  ScanDocument replacePage(DocPage page) =>
-      _with(pages: [...pages]..[_indexOf(page.id)] = page);
+  /// Replaces the page with [page]'s id, keeping its position, and reopens a finished document as a draft when [page] has an original.
+  ScanDocument replacePage(DocPage page) => _with(
+    status: page.originalPath == null ? status : DocumentStatus.draft,
+    pages: [...pages]..[_indexOf(page.id)] = page,
+  );
 
   ScanDocument removePage(String pageId) =>
       _with(pages: [...pages]..removeAt(_indexOf(pageId)));
