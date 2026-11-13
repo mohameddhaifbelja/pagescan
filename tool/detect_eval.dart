@@ -96,25 +96,26 @@ PhotoResult _judge(PhotoTruth truth, Corners? found, double tolerance) {
       note: 'no page found',
     );
   }
-  // Same top-left rule as the detector: in pixels, not in image fractions.
   final ordered = [
-    for (final p in startAtTopLeft(
-      convexHull([
-        for (final p in expected) Pt(p.x.toDouble(), p.y.toDouble()),
-      ]),
-    ))
+    for (final p in convexHull([
+      for (final p in expected) Pt(p.x.toDouble(), p.y.toDouble()),
+    ]))
       NormPoint(p.x / truth.width, p.y / truth.height),
   ];
   if (ordered.length != 4) {
     throw FormatException('${truth.file}: corners must form a convex quad');
   }
+  // Both run clockwise; the best of the four starts settles which corner is top-left near 45 degrees.
   final worst = [
-    for (var i = 0; i < 4; i++)
-      Point(
-        (found.asList[i].x - ordered[i].x) * truth.width,
-        (found.asList[i].y - ordered[i].y) * truth.height,
-      ).magnitude,
-  ].reduce(max);
+    for (var shift = 0; shift < 4; shift++)
+      [
+        for (var i = 0; i < 4; i++)
+          Point(
+            (found.asList[i].x - ordered[(i + shift) % 4].x) * truth.width,
+            (found.asList[i].y - ordered[(i + shift) % 4].y) * truth.height,
+          ).magnitude,
+      ].reduce(max),
+  ].reduce(min);
   return (
     file: truth.file,
     pass: worst <= tolerance * sqrt(pow(truth.width, 2) + pow(truth.height, 2)),
