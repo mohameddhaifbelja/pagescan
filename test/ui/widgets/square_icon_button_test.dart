@@ -98,4 +98,16 @@ void main() {
 
     expect(tester.getSize(find.byType(SquareIconButton)), const Size(56, 56));
   });
+
+  test('a square smaller than the 48 tap target is rejected', () {
+    expect(
+      () => SquareIconButton(
+        icon: Icons.close,
+        semanticLabel: 'Close',
+        dimension: 40,
+        onPressed: () {},
+      ),
+      throwsAssertionError,
+    );
+  });
 }

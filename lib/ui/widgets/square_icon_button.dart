@@ -12,7 +12,7 @@ class SquareIconButton extends StatelessWidget {
     required this.onPressed,
     this.tone = AppTone.light,
     this.dimension = 48,
-  });
+  }) : assert(dimension >= 48);
 
   final IconData icon;
   final String semanticLabel;
