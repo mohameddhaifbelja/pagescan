@@ -47,6 +47,8 @@ void main() {
     final results = await evaluate(_fixture, FakePageDetector(anywhere));
     expect(results[1].pass, isFalse);
     expect(results[1].note, 'found a page where none is');
+    expect(results[1].found, isTrue);
+    expect(report([results[1]]), endsWith('wrong page found 1/1'));
   });
 
   test('rejects ground truth without four corners', () {
@@ -98,21 +100,24 @@ void main() {
     expect(result.worstPx, closeTo(0, 1e-6));
   });
 
-  test('orders a page turned 50 degrees the way the detector does', () async {
-    final turned = [
-      for (final (x, y) in [(-1, -1), (1, -1), (1, 1), (-1, 1)])
-        Pt(
-          150 + 110 * x * cos(-0.87) - 80 * y * sin(-0.87),
-          200 + 110 * x * sin(-0.87) + 80 * y * cos(-0.87),
-        ),
-    ];
-    final [result] = await evaluate(
-      _truth(300, 400, turned),
-      FakePageDetector(_detected(300, 400, turned)),
-    );
-    expect(result.worstPx, closeTo(0, 1e-6));
-    expect(result.pass, isTrue);
-  });
+  test(
+    'matches a page turned 50 degrees whichever corner each list starts at',
+    () async {
+      final turned = [
+        for (final (x, y) in [(-1, -1), (1, -1), (1, 1), (-1, 1)])
+          Pt(
+            150 + 110 * x * cos(-0.87) - 80 * y * sin(-0.87),
+            200 + 110 * x * sin(-0.87) + 80 * y * cos(-0.87),
+          ),
+      ];
+      final [result] = await evaluate(
+        _truth(300, 400, turned),
+        FakePageDetector(_detected(300, 400, turned)),
+      );
+      expect(result.worstPx, closeTo(0, 1e-6));
+      expect(result.pass, isTrue);
+    },
+  );
 
   test('defaults the tolerance to 30 px on a 3072 x 4080 photo', () async {
     final page = [Pt(400, 400), Pt(2600, 400), Pt(2600, 3600), Pt(400, 3600)];
@@ -144,4 +149,16 @@ void main() {
       );
     },
   );
+
+  test('passes a page turned 45 degrees whose top-left corner ties', () async {
+    // Truth starts at the top corner, the found outline at the left one: a few px apart either way.
+    const truth = [Pt(150, 49), Pt(250, 150), Pt(150, 250), Pt(50, 150)];
+    const found = [Pt(152, 51), Pt(250, 152), Pt(150, 250), Pt(50, 148)];
+    final [result] = await evaluate(
+      _truth(300, 400, truth, tolerance: 0.02),
+      FakePageDetector(_detected(300, 400, found)),
+    );
+    expect(result.worstPx, lessThan(3));
+    expect(result.pass, isTrue);
+  });
 }
