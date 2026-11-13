@@ -9,6 +9,7 @@ import 'package:pagescan/core/model/norm_point.dart';
 import 'package:pagescan/core/model/page_outline.dart';
 import 'package:pagescan/ui/editor/outline_canvas.dart';
 import 'package:pagescan/ui/editor/outline_geometry.dart';
+import 'package:pagescan/ui/theme/tokens.dart';
 
 const canvasSize = Size(300, 400);
 
@@ -98,6 +99,29 @@ void main() {
       expect(
         tester.getCenter(handle(const GhostHandle(Side.left))),
         fit.toDisplay(const NormPoint(0.2, 0.5)),
+      );
+    });
+  }
+
+  for (final (name, outline, color) in [
+    ('valid', PageOutline(Corners.inset(0.2)), AppColors.outline),
+    (
+      'invalid',
+      PageOutline(Corners.inset(0.2)).moveCorner(0, const NormPoint(0.9, 0.9)),
+      AppColors.danger,
+    ),
+  ]) {
+    testWidgets('draws a $name outline in its colour', (tester) async {
+      await pumpCanvas(tester, width: 400, height: 400, outline: outline);
+      final painted = find.descendant(
+        of: find.byType(OutlineCanvas),
+        matching: find.byType(CustomPaint),
+      );
+      expect(
+        tester.renderObject(painted.first),
+        paints
+          ..path(color: color.withValues(alpha: 0.12))
+          ..path(color: color, style: PaintingStyle.stroke),
       );
     });
   }
