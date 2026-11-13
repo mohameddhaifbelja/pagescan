@@ -28,16 +28,21 @@ class CaptureModeSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.onDarkSurface,
-        borderRadius: AppRadius.r16,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [for (final option in CaptureMode.values) _segment(option)],
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: AppColors.onDarkSurface,
+          borderRadius: AppRadius.r16,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final option in CaptureMode.values) _segment(option),
+            ],
+          ),
         ),
       ),
     );
@@ -46,28 +51,25 @@ class CaptureModeSwitch extends StatelessWidget {
   // The outer padding keeps the tap target 48 high around the 40 high pill.
   Widget _segment(CaptureMode option) {
     final on = option == mode;
-    return Semantics(
-      button: true,
+    return TapSurface(
       selected: on,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onChanged(option),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.s4),
-          child: Container(
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: on ? AppColors.onDark : null,
-              borderRadius: AppRadius.r12,
-            ),
-            child: Text(
-              option.label,
-              style: on
-                  ? AppType.label.copyWith(color: AppColors.ink)
-                  : AppType.bodySmall.copyWith(color: AppColors.onDarkMuted),
-            ),
+      decoration: const BoxDecoration(),
+      onPressed: () => onChanged(option),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.s4),
+        child: Container(
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? AppColors.onDark : null,
+            borderRadius: AppRadius.r12,
+          ),
+          child: Text(
+            option.label,
+            style: on
+                ? AppType.label.copyWith(color: AppColors.ink)
+                : AppType.bodySmall.copyWith(color: AppColors.onDarkMuted),
           ),
         ),
       ),
@@ -135,7 +137,8 @@ class DoneButton extends StatelessWidget {
                 color: AppColors.onDarkSurface,
                 borderRadius: AppRadius.r16,
               ),
-              semanticLabel: 'Done, $pageCount pages scanned',
+              semanticLabel:
+                  'Done, $pageCount ${pageCount == 1 ? 'page' : 'pages'} scanned',
               onPressed: enabled ? onPressed : null,
               child: const Center(
                 child: SizedBox(
@@ -196,33 +199,40 @@ class FinderStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dot = pageFound ? AppColors.outline : AppColors.onDarkMuted;
-    return Container(
-      height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
-      decoration: BoxDecoration(
-        color: AppColors.darkGround.withValues(alpha: 0.8),
-        borderRadius: const BorderRadius.all(Radius.circular(20)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: AppSpace.s8,
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: dot,
-              shape: BoxShape.circle,
-              boxShadow: [
-                if (pageFound) BoxShadow(color: dot, blurRadius: AppSpace.s8),
-              ],
-            ),
+    return Semantics(
+      liveRegion: true,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Container(
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+          decoration: BoxDecoration(
+            color: AppColors.darkGround.withValues(alpha: 0.8),
+            borderRadius: const BorderRadius.all(Radius.circular(20)),
           ),
-          Text(
-            pageFound ? 'Page found. Hold steady' : 'Looking for a page',
-            style: AppType.label.copyWith(color: AppColors.onDark),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: AppSpace.s8,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: dot,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    if (pageFound)
+                      BoxShadow(color: dot, blurRadius: AppSpace.s8),
+                  ],
+                ),
+              ),
+              Text(
+                pageFound ? 'Page found. Hold steady' : 'Looking for a page',
+                style: AppType.label.copyWith(color: AppColors.onDark),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -252,43 +262,45 @@ class CameraFailureView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final canRetry = failure != CameraFailure.noCamera;
-    return Padding(
-      padding: const EdgeInsets.all(AppSpace.s24),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        spacing: AppSpace.s16,
-        children: [
-          Text(
-            _message,
-            textAlign: TextAlign.center,
-            style: AppType.body.copyWith(color: AppColors.onDarkBody),
-          ),
-          if (canRetry)
-            Row(
-              children: [
-                Expanded(
-                  child: PrimaryButton(label: 'Retry', onPressed: onRetry),
-                ),
-              ],
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpace.s24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: AppSpace.s16,
+          children: [
+            Text(
+              _message,
+              textAlign: TextAlign.center,
+              style: AppType.body.copyWith(color: AppColors.onDarkBody),
             ),
-          SizedBox(
-            height: 48,
-            child: TapSurface(
-              decoration: const BoxDecoration(borderRadius: AppRadius.r12),
-              onPressed: onImport,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
-                child: Center(
-                  widthFactor: 1,
-                  child: Text(
-                    'Import a photo instead',
-                    style: AppType.label.copyWith(color: AppColors.onDark),
+            if (canRetry)
+              Row(
+                children: [
+                  Expanded(
+                    child: PrimaryButton(label: 'Retry', onPressed: onRetry),
+                  ),
+                ],
+              ),
+            SizedBox(
+              height: 48,
+              child: TapSurface(
+                decoration: const BoxDecoration(borderRadius: AppRadius.r12),
+                onPressed: onImport,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text(
+                      'Import a photo instead',
+                      style: AppType.label.copyWith(color: AppColors.onDark),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
