@@ -1,0 +1,129 @@
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pagescan/core/model/corners.dart';
+import 'package:pagescan/core/model/norm_point.dart';
+import 'package:pagescan/core/model/page_outline.dart';
+import 'package:pagescan/core/model/page_size.dart';
+import 'package:pagescan/core/model/page_size_choice.dart';
+import 'package:pagescan/flatten/output_size.dart';
+
+const _imageW = 4000;
+const _imageH = 3000;
+
+/// An A4 sheet (mm) tilted [pitch] and [yaw] degrees, seen by a pinhole camera of focal [f] px.
+PageOutline _photographedA4({
+  required double pitch,
+  required double yaw,
+  required double f,
+  double distance = 520,
+}) {
+  final a = pitch * math.pi / 180;
+  final b = yaw * math.pi / 180;
+  NormPoint project(double x, double y) {
+    final x1 = x * math.cos(b);
+    final z1 = -x * math.sin(b);
+    final y2 = y * math.cos(a) - z1 * math.sin(a);
+    final z2 = y * math.sin(a) + z1 * math.cos(a) + distance;
+    return NormPoint(
+      (f * x1 / z2 + _imageW / 2) / _imageW,
+      (f * y2 / z2 + _imageH / 2) / _imageH,
+    );
+  }
+
+  return PageOutline(
+    Corners(
+      topLeft: project(-105, -148.5),
+      topRight: project(105, -148.5),
+      bottomRight: project(105, 148.5),
+      bottomLeft: project(-105, 148.5),
+    ),
+  );
+}
+
+double _aspect(PixelSize s) => s.width / s.height;
+
+double _sideAverageAspect(PageOutline o) {
+  double len(NormPoint a, NormPoint b) => math.sqrt(
+    math.pow((b.x - a.x) * _imageW, 2) + math.pow((b.y - a.y) * _imageH, 2),
+  );
+  final c = o.corners;
+  return (len(c.topLeft, c.topRight) + len(c.bottomLeft, c.bottomRight)) /
+      (len(c.topLeft, c.bottomLeft) + len(c.topRight, c.bottomRight));
+}
+
+const _a4Aspect = 210 / 297;
+
+void main() {
+  test('a fixed size never samples finer than the photo or 300 dpi', () {
+    // About 1000 px across a sheet, so well under 300 dpi.
+    final outline = PageOutline(Corners.inset(0.2));
+    final size = outputSize(outline, const FixedPageSize(A4()), 1600, 1400);
+    expect(size.width, lessThanOrEqualTo(960));
+    expect(size.height, lessThanOrEqualTo(840));
+    expect(_aspect(size), closeTo(_a4Aspect, 0.005));
+    expect(
+      outputSize(
+        PageOutline(Corners.inset(0)),
+        const FixedPageSize(A4()),
+        6000,
+        8000,
+      ),
+      const A4().toPixels(300),
+    );
+  });
+
+  test('a tiny outline still gives at least one pixel each way', () {
+    final tiny = PageOutline(Corners.inset(0.4999));
+    final size = outputSize(tiny, const FixedPageSize(Letter()), 100, 100);
+    expect(size.width, greaterThanOrEqualTo(1));
+    expect(size.height, greaterThanOrEqualTo(1));
+  });
+
+  test('auto recovers the A4 aspect through perspective', () {
+    final outline = _photographedA4(pitch: 35, yaw: 20, f: 3400);
+    expect(outline.isValid, isTrue);
+    final size = outputSize(outline, const AutoPageSize(), _imageW, _imageH);
+    final error = (_aspect(size) - _a4Aspect).abs() / _a4Aspect;
+    final naive = _sideAverageAspect(outline);
+    final naiveError = (naive - _a4Aspect).abs() / _a4Aspect;
+    debugPrint(
+      'auto aspect error ${(error * 100).toStringAsFixed(2)}% '
+      '(side average alone ${(naiveError * 100).toStringAsFixed(2)}%)',
+    );
+    expect(error, lessThan(0.01));
+    expect(naiveError, greaterThan(0.05), reason: 'the tilt is strong');
+  });
+
+  test(
+    'auto falls back to the typical phone lens when the focal is unknowable',
+    () {
+      // Pure pitch keeps top and bottom parallel, so the quad cannot reveal the focal length.
+      final outline = _photographedA4(pitch: 30, yaw: 0, f: 2500);
+      final size = outputSize(outline, const AutoPageSize(), _imageW, _imageH);
+      final error = (_aspect(size) - _a4Aspect).abs() / _a4Aspect;
+      debugPrint('fallback aspect error ${(error * 100).toStringAsFixed(2)}%');
+      expect(error, lessThan(0.03));
+    },
+  );
+
+  test('auto of a fronto-parallel page keeps its proportions', () {
+    final outline = _photographedA4(pitch: 0, yaw: 0, f: 3000);
+    final size = outputSize(outline, const AutoPageSize(), _imageW, _imageH);
+    expect(_aspect(size), closeTo(_a4Aspect, 0.003));
+  });
+
+  test('auto measures a curled side along its curve', () {
+    final flat = PageOutline(Corners.inset(0.2));
+    final bowed = PageOutline(
+      Corners.inset(0.2),
+      top: const [NormPoint(0.5, 0.1)],
+      bottom: const [NormPoint(0.5, 0.7)],
+    );
+    final flatSize = outputSize(flat, const AutoPageSize(), 1000, 1000);
+    final bowedSize = outputSize(bowed, const AutoPageSize(), 1000, 1000);
+    expect(bowedSize.width, greaterThan(flatSize.width));
+    expect(flatSize, const PixelSize(600, 600));
+  });
+}
