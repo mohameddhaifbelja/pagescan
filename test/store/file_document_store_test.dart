@@ -509,4 +509,27 @@ void main() {
       expect(exists(flat), true);
     },
   );
+
+  test(
+    'a page written while a sweep runs survives it, at every event turn',
+    () async {
+      for (var turns = 0; turns < 60; turns++) {
+        final d = await store.create(name: 'Scan');
+        final sweep = store.sweepOrphans();
+        for (var i = 0; i < turns; i++) {
+          await Future<void>.delayed(Duration.zero);
+        }
+        final page = await newPage(d.id, 'p');
+        final save = store.save(d.insertPageAfter(-1, page));
+        await Future.wait([sweep, save]);
+        expect(
+          (exists(page.originalPath), exists(page.flatPath)),
+          (true, true),
+          reason: 'after $turns turns',
+        );
+        expect((await open().get(d.id))?.pages.single.flatPath, page.flatPath);
+        await store.delete(d.id);
+      }
+    },
+  );
 }
