@@ -172,10 +172,12 @@ void main() {
       await tester.scrollUntilVisible(
         find.text(long),
         200,
-        scrollable: find.descendant(
-          of: find.byType(CustomScrollView),
-          matching: find.byType(Scrollable),
-        ),
+        scrollable: find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       expect(tester.takeException(), isNull);
       expect(name(long).maxLines, 2);
@@ -354,5 +356,22 @@ void main() {
     await tester.pump();
     expect(find.text('Your scans'), findsOneWidget);
     expect(find.text('Scan a page'), findsOneWidget);
+  });
+
+  testWidgets('320 x 568 at scale 2.0 fits without the keyboard', (
+    tester,
+  ) async {
+    final shelf = Shelf();
+    for (var i = 0; i < 6; i++) {
+      await shelf.seed('Doc $i', daysAgo: i);
+    }
+    await pumpLibrary(
+      tester,
+      shelf.store,
+      width: 320,
+      height: 568,
+      textScale: 2,
+    );
+    expect(tester.takeException(), isNull);
   });
 }

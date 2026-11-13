@@ -115,6 +115,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final searchShown = shelf is _Loaded && !empty;
     final typing =
         _searchFocus.hasFocus && MediaQuery.viewInsetsOf(context).bottom > 0;
+    final header = LibraryHeader(
+      typing: typing,
+      onSettings: empty ? null : widget.onSettings,
+      search: searchShown
+          ? LibrarySearchField(controller: _search, focusNode: _searchFocus)
+          : null,
+    );
     return PopScope(
       canPop: !searchShown || (_search.text.isEmpty && !_searchFocus.hasFocus),
       onPopInvokedWithResult: (didPop, _) {
@@ -128,16 +135,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              LibraryHeader(
-                typing: typing,
-                onSettings: empty ? null : widget.onSettings,
-                search: searchShown
-                    ? LibrarySearchField(
-                        controller: _search,
-                        focusNode: _searchFocus,
-                      )
-                    : null,
-              ),
+              if (!searchShown) header,
               Expanded(
                 child: switch (shelf) {
                   _Loading() => const Center(
@@ -151,7 +149,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     onScan: widget.onScan,
                     onImport: widget.onImport,
                   ),
-                  _Loaded(:final documents) => _results(documents),
+                  _Loaded(:final documents) => _results(documents, header),
                 },
               ),
               if (shelf is _Loaded && !empty && !typing)
@@ -166,7 +164,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  Widget _results(List<ScanDocument> documents) {
+  /// The results, under a [header] that scrolls away with them.
+  Widget _results(List<ScanDocument> documents, Widget header) {
     final query = _search.text.trim();
     final (:draft, :listed) = arrange(
       documents,
@@ -177,6 +176,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     return CustomScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
+        SliverToBoxAdapter(child: header),
         if (draft != null)
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(
