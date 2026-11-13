@@ -78,6 +78,7 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
             child: PageView.builder(
               controller: _controller,
               padEnds: false,
+              clipBehavior: Clip.none,
               itemCount: pages.length,
               onPageChanged: (i) => setState(() => _current = i),
               itemBuilder: (_, i) => Padding(
@@ -118,6 +119,8 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
               File(path),
               fit: BoxFit.contain,
               cacheWidth: 480,
+              frameBuilder: (_, image, frame, _) =>
+                  frame == null ? const PaperLines() : image,
               errorBuilder: (_, _, _) => const PaperLines(),
             ),
             null => const PaperLines(),
