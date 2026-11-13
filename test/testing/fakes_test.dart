@@ -78,6 +78,14 @@ void main() {
       expect((await store.save(saved.rename('c'))).name, 'c');
     });
 
+    test('save accepts a copy that went through JSON', () async {
+      now = DateTime(2026, 11, 13, 9);
+      final d = await store.create(name: 'a');
+      final copy = ScanDocument.fromJson(d.toJson()).rename('b');
+      expect(copy.updatedAt.isUtc, isNot(d.updatedAt.isUtc));
+      expect((await store.save(copy)).name, 'b');
+    });
+
     test('a stale save after finish keeps the document finished', () async {
       final d = await withPage(await store.create(name: 'a'));
       await store.save(d.finish());

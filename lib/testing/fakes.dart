@@ -51,7 +51,7 @@ class InMemoryDocumentStore implements DocumentStore {
   Future<ScanDocument> save(ScanDocument document) async {
     final stored = _documents[document.id];
     if (stored == null) throw StateError('no document ${document.id}');
-    if (document.updatedAt != stored.updatedAt) {
+    if (!document.updatedAt.isAtSameMomentAs(stored.updatedAt)) {
       throw StateError('${document.id} is stale; get it and edit again');
     }
     final now = _clock();
