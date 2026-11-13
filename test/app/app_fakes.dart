@@ -156,14 +156,16 @@ class FakeImporter implements PhotoImporter {
 /// Writes a small photo under [dir].
 String photoIn(Directory dir, String name) => writePng('${dir.path}/$name.png');
 
-/// A detector that finds an inset page, or throws [failure].
+/// A detector that finds an inset page, or throws [failure]; while [gate] is set it waits for it.
 class SwitchDetector implements PageDetector {
-  Exception? failure;
+  Object? failure;
+  Completer<void>? gate;
   var calls = 0;
 
   @override
   Future<PageOutline?> detect(String imagePath) async {
     calls++;
+    await gate?.future;
     if (failure case final f?) throw f;
     return PageOutline(Corners.inset());
   }
