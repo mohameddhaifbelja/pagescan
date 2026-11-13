@@ -81,14 +81,19 @@ final class ImagePageFlattener implements PageFlattener {
   }
 }
 
-/// Reads the preview of [flatPath], rebuilding it when missing or older than the flat page.
+/// Reads the preview of [flatPath], rebuilding it when missing, damaged or older than the flat page.
 Raster _readPreview(String flatPath) {
   final preview = File(ImagePageFlattener.previewPathFor(flatPath));
   final flat = File(flatPath);
   if (preview.existsSync() &&
       flat.existsSync() &&
-      !preview.lastModifiedSync().isBefore(flat.lastModifiedSync())) {
-    return readRgb(preview.path);
+      !preview.lastModifiedSync().isBefore(flat.lastModifiedSync()) &&
+      _endsWithJpegEnd(preview)) {
+    try {
+      return readRgb(preview.path);
+    } on FlattenException {
+      // A damaged preview is only a cache; rebuild it from the flat page below.
+    }
   }
   final small = shrinkToFit(
     readRgb(flatPath),
@@ -96,4 +101,18 @@ Raster _readPreview(String flatPath) {
   );
   writeJpeg(small, preview.path);
   return small;
+}
+
+/// A cut-off JPEG still decodes, so only a file ending in the end-of-image marker counts as whole.
+bool _endsWithJpegEnd(File file) {
+  final length = file.lengthSync();
+  if (length < 2) return false;
+  final reader = file.openSync();
+  try {
+    reader.setPositionSync(length - 2);
+    final tail = reader.readSync(2);
+    return tail[0] == 0xFF && tail[1] == 0xD9;
+  } finally {
+    reader.closeSync();
+  }
 }

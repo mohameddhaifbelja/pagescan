@@ -416,6 +416,21 @@ void main() {
       expect((small.width, small.height), (size.width, size.height));
     });
 
+    test('flatten shrinks the preview of a large page to 1600 px', () async {
+      final out = '${dir.path}/large.jpg';
+      final size = await flattener.flatten(
+        sourcePath: flat,
+        outline: PageOutline(Corners.inset(0.01)),
+        pageSize: const AutoPageSize(),
+        outputPath: out,
+      );
+      final small = img.decodeJpg(
+        File(ImagePageFlattener.previewPathFor(out)).readAsBytesSync(),
+      )!;
+      expect(size.width, greaterThan(1600));
+      expect(math.max(small.width, small.height), 1600);
+    });
+
     test(
       'a missing preview is built at 1600 px and gives the same picture',
       () async {
@@ -456,6 +471,19 @@ void main() {
       );
     });
 
+    test('an empty or cut-off preview is rebuilt', () async {
+      final whole = img.encodeJpg(img.Image(width: 160, height: 80));
+      for (final bytes in [<int>[], whole.sublist(0, whole.length ~/ 2)]) {
+        File(preview).writeAsBytesSync(bytes);
+        File(preview).setLastModifiedSync(
+          File(flat).lastModifiedSync().add(const Duration(seconds: 60)),
+        );
+        expect(isBlack(await render(max: 400)), isFalse);
+        final rebuilt = File(preview).readAsBytesSync();
+        expect(rebuilt.sublist(rebuilt.length - 2), [0xFF, 0xD9]);
+      }
+    });
+
     test('a stale preview is rebuilt', () async {
       writeBlackPreview(stale: true);
       expect(isBlack(await render(max: 400)), isFalse);
@@ -477,6 +505,29 @@ void main() {
       (_) => fail('flatten succeeded'),
       onError: (Object e) => expect(e, isArgumentError),
     );
+  });
+
+  test('jobs on separate instances share one queue', () async {
+    final flat = '${dir.path}/flat.jpg';
+    File(
+      flat,
+    ).writeAsBytesSync(img.encodeJpg(img.Image(width: 600, height: 400)));
+    final first = flattener.render(
+      flatPath: flat,
+      filter: ScanFilter.original,
+      quarterTurns: 0,
+      outputPath: '${dir.path}/a.jpg',
+    );
+    // Reads what the first job writes, so it only succeeds if it starts after the first ends.
+    final second = ImagePageFlattener().render(
+      flatPath: '${dir.path}/a.jpg',
+      filter: ScanFilter.original,
+      quarterTurns: 0,
+      outputPath: '${dir.path}/b.jpg',
+    );
+    await first;
+    await second;
+    expect(File('${dir.path}/b.jpg').existsSync(), isTrue);
   });
 
   test('a failed flatten does not hold up the next job', () async {
