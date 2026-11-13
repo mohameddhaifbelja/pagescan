@@ -5,7 +5,13 @@ import 'package:image/image.dart' as img;
 
 import '../imaging/raster.dart';
 
-enum FlattenFailure { sourceMissing, sourceUndecodable }
+enum FlattenFailure {
+  sourceMissing,
+  sourceUndecodable,
+
+  /// The source declares more pixels than the cap of 8192 x 6144.
+  sourceTooLarge,
+}
 
 /// Why a flatten or render could not read its source.
 final class FlattenException implements Exception {
@@ -73,7 +79,7 @@ img.Image? _decodeCapped(Uint8List bytes, String path) {
   final info = decoder.startDecode(bytes);
   if (info != null && !withinPixelCap(info.width, info.height)) {
     throw FlattenException(
-      FlattenFailure.sourceUndecodable,
+      FlattenFailure.sourceTooLarge,
       '$path: ${info.width}x${info.height} is over $_maxPixels pixels',
     );
   }

@@ -22,7 +22,8 @@ final class ImagePageFlattener implements PageFlattener {
   static const previewMaxDimension = 1600;
 
   /// Where the preview of the flat page at [flatPath] is kept.
-  static String previewPathFor(String flatPath) => '$flatPath.preview.jpg';
+  static String previewPathFor(String flatPath) =>
+      '$flatPath$flatPreviewSuffix';
 
   // Each job holds a whole decoded photo, so jobs run one after another to bound memory.
   static final _queue = SerialQueue();
@@ -52,7 +53,7 @@ final class ImagePageFlattener implements PageFlattener {
     );
   }
 
-  /// Also takes [maxDimension] to write a page no larger than that; up to [previewMaxDimension] it reads the preview.
+  /// Up to [previewMaxDimension], a [maxDimension] render reads the kept preview instead of the full page.
   @override
   Future<void> render({
     required String flatPath,
