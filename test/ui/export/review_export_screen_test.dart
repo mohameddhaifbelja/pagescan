@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/document_store.dart';
 import 'package:pagescan/core/model/page_size.dart';
@@ -17,6 +18,7 @@ import 'package:pagescan/ui/export/review_export_screen.dart';
 import 'package:pagescan/ui/theme/app_theme.dart';
 import 'package:pagescan/ui/widgets/buttons.dart';
 
+import 'app_font.dart';
 import 'export_fakes.dart';
 
 late Directory tmp;
@@ -25,11 +27,25 @@ late FakeSharer sharer;
 late FakeSaver saver;
 late List<ExportDone> done;
 
+ReviewExportScreen screenOf({ScanDocument? document, DocumentStore? store}) =>
+    ReviewExportScreen(
+      document: document ?? documentOf(3),
+      store: store ?? InMemoryDocumentStore(),
+      flattener: FakePageFlattener(),
+      export: export.call,
+      sharer: sharer,
+      saver: saver,
+      previewDirectory: tmp,
+      onBack: () {},
+      onDone: done.add,
+    );
+
 Future<void> pump(
   WidgetTester tester, {
   ScanDocument? document,
   DocumentStore? store,
   Size screen = const Size(390, 844),
+  double textScale = 1,
 }) async {
   tester.view.physicalSize = screen;
   tester.view.devicePixelRatio = 1;
@@ -37,19 +53,37 @@ Future<void> pump(
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.light,
-      home: ReviewExportScreen(
-        document: document ?? documentOf(3),
-        store: store ?? InMemoryDocumentStore(),
-        flattener: FakePageFlattener(),
-        export: export.call,
-        sharer: sharer,
-        saver: saver,
-        previewDirectory: tmp,
-        onBack: () {},
-        onDone: done.add,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
       ),
+      home: screenOf(document: document, store: store),
     ),
   );
+}
+
+/// The store's own copy of a two-page document, as the review screen gets it.
+Future<ScanDocument> storedDocument(InMemoryDocumentStore store) async {
+  final created = await store.create(name: 'Rent contract');
+  return store.save(created.insertPageAfter(-1, documentOf(1).pages.single));
+}
+
+/// The whole of [text] fits its box, neither cut nor wrapped onto hidden lines.
+void expectWhole(WidgetTester tester, String text) {
+  final p = tester.renderObject<RenderParagraph>(find.text(text));
+  expect(
+    p.getMaxIntrinsicWidth(double.infinity),
+    lessThanOrEqualTo(p.size.width + 0.5),
+    reason: '"$text" is cut',
+  );
+}
+
+class FullDiskStore extends InMemoryDocumentStore {
+  @override
+  Future<ScanDocument> save(ScanDocument document) =>
+      throw const FileSystemException('disk full');
 }
 
 VoidCallback? shareButton(WidgetTester tester) =>
@@ -166,7 +200,7 @@ void main() {
 
   testWidgets('a new page size is saved to the document', (tester) async {
     final store = InMemoryDocumentStore();
-    final doc = await store.save(documentOf(2));
+    final doc = await storedDocument(store);
     await pump(tester, document: doc, store: store);
 
     await choosePageSize(tester, 'A4');
@@ -189,5 +223,99 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('Share PDF'), findsOneWidget);
+  });
+
+  testWidgets('system back does nothing while an export runs', (tester) async {
+    export.next = (_) => Completer<ExportedFiles>().future;
+    await tester.pumpWidget(
+      MaterialApp(theme: AppTheme.light, home: const Text('library')),
+    );
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(navigator.push(MaterialPageRoute(builder: (_) => screenOf())));
+    await tester.pumpAndSettle();
+
+    await tapText(tester, 'Share PDF');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ReviewExportScreen), findsOneWidget);
+  });
+
+  testWidgets('changing the format or the name clears an old failure', (
+    tester,
+  ) async {
+    export.next = (_) async => throw PageRenderException(2, 'decoder');
+    await pump(tester);
+    await tapText(tester, 'Share PDF');
+
+    await tapText(tester, 'Images');
+    expect(find.text('Page 2 could not be prepared.'), findsNothing);
+
+    await tapText(tester, 'Share images');
+    await tester.enterText(find.byType(TextField), 'Bills');
+    await tester.pump();
+    expect(find.text('Page 2 could not be prepared.'), findsNothing);
+  });
+
+  testWidgets('a page size the store cannot write is said in plain words', (
+    tester,
+  ) async {
+    await pump(tester, store: FullDiskStore());
+
+    await choosePageSize(tester, 'A4');
+
+    expect(find.textContaining('Could not save the page size'), findsOneWidget);
+  });
+
+  testWidgets('the file name field is named for screen readers', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester);
+
+    expect(
+      tester.getSemantics(find.byType(TextField)),
+      isSemantics(
+        label: 'File name',
+        value: 'Rent contract',
+        isTextField: true,
+      ),
+    );
+    semantics.dispose();
+  });
+
+  group('on a 320 px phone at text scale 2 with the real font', () {
+    setUpAll(loadAppFont);
+
+    testWidgets('every setting reads in full', (tester) async {
+      await pump(
+        tester,
+        document: documentOf(3).setPageSize(const FixedPageSize(Letter())),
+        screen: const Size(320, 640),
+        textScale: 2,
+      );
+
+      for (final text in ['PDF', 'Images', 'Letter']) {
+        await tester.ensureVisible(find.text(text));
+        expectWhole(tester, text);
+      }
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('with the keyboard up the file name stays in view', (
+      tester,
+    ) async {
+      await pump(tester, screen: const Size(320, 640), textScale: 2);
+
+      await tester.showKeyboard(find.byType(TextField));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+
+      final field = tester.getRect(find.byType(TextField));
+      final viewport = tester.getRect(find.byType(SingleChildScrollView));
+      expect(viewport.top, lessThanOrEqualTo(field.top));
+      expect(viewport.bottom, greaterThanOrEqualTo(field.bottom));
+      expect(tester.takeException(), isNull);
+    });
   });
 }

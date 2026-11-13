@@ -86,67 +86,75 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
         'Could not save the page size. This document may have been deleted.',
         () => _setPageSize(choice),
       );
+    } on FileSystemException {
+      _flow.fail(
+        'Could not save the page size. Check there is free space and try again.',
+        () => _setPageSize(choice),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final pdf = _format == ExportFormat.pdf;
-    return Scaffold(
-      backgroundColor: AppColors.ground,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _header(),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Column(
+    return PopScope(
+      canPop: !_busy,
+      child: Scaffold(
+        backgroundColor: AppColors.ground,
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      _header(),
+                      PagePreviewPager(
+                        pages: _document.pages,
+                        flattener: widget.flattener,
+                        previewDirectory: widget.previewDirectory,
+                      ),
+                      Opacity(opacity: _busy ? 0.64 : 1, child: _settings()),
+                    ],
+                  ),
+                ),
+              ),
+              ...switch (_flow.phase) {
+                ExportIdle() => const <Widget>[],
+                final ExportWorking w => [_progress(w)],
+                final ExportFailed f => [_failure(f)],
+              },
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.s16,
+                  AppSpace.s16,
+                  AppSpace.s16,
+                  AppSpace.s32,
+                ),
+                child: Row(
+                  spacing: AppSpace.s12,
                   children: [
-                    PagePreviewPager(
-                      pages: _document.pages,
-                      flattener: widget.flattener,
-                      previewDirectory: widget.previewDirectory,
+                    TintButton(
+                      label: 'Save',
+                      icon: Icons.download_rounded,
+                      onPressed: _busy
+                          ? null
+                          : () => _run(ExportDestination.downloads),
                     ),
-                    Opacity(opacity: _busy ? 0.64 : 1, child: _settings()),
+                    Expanded(
+                      child: PrimaryButton(
+                        label: pdf ? 'Share PDF' : 'Share images',
+                        icon: Icons.share_outlined,
+                        onPressed: _busy
+                            ? null
+                            : () => _run(ExportDestination.shared),
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ),
-            ...switch (_flow.phase) {
-              ExportIdle() => const <Widget>[],
-              final ExportWorking w => [_progress(w)],
-              final ExportFailed f => [_failure(f)],
-            },
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpace.s16,
-                AppSpace.s16,
-                AppSpace.s16,
-                AppSpace.s32,
-              ),
-              child: Row(
-                spacing: AppSpace.s12,
-                children: [
-                  TintButton(
-                    label: 'Save',
-                    icon: Icons.download_rounded,
-                    onPressed: _busy
-                        ? null
-                        : () => _run(ExportDestination.downloads),
-                  ),
-                  Expanded(
-                    child: PrimaryButton(
-                      label: pdf ? 'Share PDF' : 'Share images',
-                      icon: Icons.share_outlined,
-                      onPressed: _busy
-                          ? null
-                          : () => _run(ExportDestination.shared),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -192,6 +200,19 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
     );
   }
 
+  /// Side by side only when the two settings fit their labels.
+  bool _roomy(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(14) <= 20 &&
+      MediaQuery.sizeOf(context).width >= 360;
+
+  Widget _share({required Widget child}) =>
+      _roomy(context) ? Expanded(child: child) : child;
+
+  void _setFormat(ExportFormat format) {
+    _flow.dismissFailure();
+    setState(() => _format = format);
+  }
+
   Widget _settings() {
     return Container(
       margin: const EdgeInsets.fromLTRB(
@@ -210,11 +231,12 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
         spacing: AppSpace.s24,
         children: [
           _labelled('File name', _fileName()),
-          Row(
+          Flex(
+            direction: _roomy(context) ? Axis.horizontal : Axis.vertical,
             crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: AppSpace.s12,
+            spacing: _roomy(context) ? AppSpace.s12 : AppSpace.s24,
             children: [
-              Expanded(
+              _share(
                 child: _labelled(
                   'Send as',
                   SegmentedTrack<ExportFormat>(
@@ -224,13 +246,11 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
                       ExportFormat.pdf => 'PDF',
                       ExportFormat.images => 'Images',
                     },
-                    onSelected: _busy
-                        ? null
-                        : (f) => setState(() => _format = f),
+                    onSelected: _busy ? null : _setFormat,
                   ),
                 ),
               ),
-              Expanded(
+              _share(
                 child: _labelled(
                   'Page size',
                   PageSizeField(
@@ -266,12 +286,16 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
       child: Row(
         children: [
           Expanded(
-            child: TextField(
-              controller: _name,
-              enabled: !_busy,
-              style: AppType.title.copyWith(color: AppColors.ink),
-              decoration: const InputDecoration.collapsed(
-                hintText: 'File name',
+            child: Semantics(
+              label: 'File name',
+              child: TextField(
+                controller: _name,
+                enabled: !_busy,
+                onChanged: (_) => _flow.dismissFailure(),
+                style: AppType.title.copyWith(color: AppColors.ink),
+                decoration: const InputDecoration.collapsed(
+                  hintText: 'File name',
+                ),
               ),
             ),
           ),
