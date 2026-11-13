@@ -160,6 +160,46 @@ void main() {
       },
     );
 
+    group('reads a JPEG with stray bytes between header segments:', () {
+      final plain = img.encodeJpg(_scene());
+      // The APP0 segment the encoder writes first ends here.
+      final app0End = 4 + (plain[4] << 8 | plain[5]);
+      final cases = {
+        'three zero bytes after APP0': [0, 0, 0],
+        'fill bytes before the next marker': [0xFF, 0xFF],
+      };
+      for (final MapEntry(key: name, value: stray) in cases.entries) {
+        test(name, () {
+          final bytes = [
+            ...plain.sublist(0, app0End),
+            ...stray,
+            ...plain.sublist(app0End),
+          ];
+          final reference = readGray(_saveBytes(plain, 'plain'))!;
+          final gray = readGray(_saveBytes(bytes, 'stray'))!;
+          expect(gray.data, reference.data);
+          gray.dispose();
+          reference.dispose();
+        });
+      }
+    });
+
+    test('gives null for JPEGs with no scan', () {
+      final plain = img.encodeJpg(_scene());
+      final scan = [
+        for (var i = 0; i + 1 < plain.length; i++)
+          if (plain[i] == 0xFF && plain[i + 1] == 0xDA) i,
+      ].first;
+      final files = {
+        'no_scan': [...plain.sublist(0, scan), 0xFF, 0xD9],
+        'soi_eoi': [0xFF, 0xD8, 0xFF, 0xD9],
+        'short_app1': [0xFF, 0xD8, 0xFF, 0xE1, 0x00, 0x01, 0xFF, 0xD9],
+      };
+      for (final MapEntry(key: name, value: bytes) in files.entries) {
+        expect(readGray(_saveBytes(bytes, name)), isNull, reason: name);
+      }
+    });
+
     test('gives null for a file that is not an image', () {
       final file = File('${_dir.path}/notes.jpg')..writeAsStringSync('text');
       expect(readGray(file.path), isNull);
