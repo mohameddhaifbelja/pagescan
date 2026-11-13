@@ -73,6 +73,33 @@ void main() {
     expect(calls.log, ['scan', 'import']);
   });
 
+  testWidgets('says how many scans could not be read, beside the documents', (
+    tester,
+  ) async {
+    final shelf = Shelf();
+    await shelf.seed('Receipts');
+    shelf.store.unreadable = 2;
+    await pumpLibrary(tester, shelf.store);
+    expect(find.text("2 scans couldn't be read"), findsOneWidget);
+    expect(find.text('Receipts'), findsWidgets);
+  });
+
+  testWidgets(
+    'one unreadable scan is named in the singular on the empty screen',
+    (tester) async {
+      final store = Shelf().store..unreadable = 1;
+      await pumpLibrary(tester, store, width: 320, textScale: 2);
+      expect(find.text("1 scan couldn't be read"), findsOneWidget);
+      expect(find.text('Scan your first page'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('no note when every scan was read', (tester) async {
+    await pumpLibrary(tester, Shelf().store);
+    expect(find.textContaining("couldn't be read"), findsNothing);
+  });
+
   testWidgets('a store that throws shows an error and retries', (tester) async {
     final store = FailingStore();
     await store.create(name: 'Lease');

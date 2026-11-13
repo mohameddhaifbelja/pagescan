@@ -48,9 +48,10 @@ final class _Loading extends _Shelf {}
 final class _Failed extends _Shelf {}
 
 final class _Loaded extends _Shelf {
-  _Loaded(this.documents);
+  _Loaded(this.documents, this.unreadable);
 
   final List<ScanDocument> documents;
+  final int unreadable;
 }
 
 class _LibraryScreenState extends State<LibraryScreen> {
@@ -83,7 +84,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final generation = ++_generation;
     _Shelf next;
     try {
-      next = _Loaded(await widget.store.list());
+      final library = await widget.store.load();
+      next = _Loaded(library.documents, library.unreadable);
     } on Exception catch (error, stack) {
       log(
         'listing documents failed',
@@ -136,6 +138,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (!searchShown) header,
+              if (shelf case _Loaded(:final unreadable) when unreadable > 0)
+                _UnreadableNote(count: unreadable),
               Expanded(
                 child: switch (shelf) {
                   _Loading() => const Center(
@@ -226,6 +230,30 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _UnreadableNote extends StatelessWidget {
+  const _UnreadableNote({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.s24,
+        AppSpace.s8,
+        AppSpace.s24,
+        0,
+      ),
+      child: Text(
+        count == 1
+            ? "1 scan couldn't be read"
+            : "$count scans couldn't be read",
+        style: AppType.bodySmall.copyWith(color: AppColors.inkMuted),
+      ),
     );
   }
 }

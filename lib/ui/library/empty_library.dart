@@ -13,56 +13,73 @@ class EmptyLibrary extends StatelessWidget {
   final VoidCallback onScan;
   final VoidCallback onImport;
 
+  /// Below this height the actions scroll with the welcome instead of squeezing it to nothing, as when the keyboard is up.
+  static const _pinnedActionsMinHeight = 360.0;
+
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, box) => SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpace.s24),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: box.maxHeight - 2 * AppSpace.s24,
-                ),
-                child: const Center(child: _Welcome()),
-              ),
+    final actions = Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.s24,
+        AppSpace.s16,
+        AppSpace.s24,
+        AppSpace.s16,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.s12,
+        children: [
+          PrimaryButton(
+            label: 'Scan a page',
+            icon: Icons.document_scanner_outlined,
+            onPressed: onScan,
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.accent,
+              textStyle: AppType.title,
+              minimumSize: const Size.fromHeight(48),
+            ),
+            onPressed: onImport,
+            child: const Text(
+              'Or import a photo from your gallery',
+              textAlign: TextAlign.center,
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpace.s24,
-            AppSpace.s16,
-            AppSpace.s24,
-            AppSpace.s16,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.s12,
-            children: [
-              PrimaryButton(
-                label: 'Scan a page',
-                icon: Icons.document_scanner_outlined,
-                onPressed: onScan,
-              ),
-              TextButton(
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.accent,
-                  textStyle: AppType.title,
-                  minimumSize: const Size.fromHeight(48),
+        ],
+      ),
+    );
+    const welcome = Padding(
+      padding: EdgeInsets.all(AppSpace.s24),
+      child: Center(child: _Welcome()),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxHeight < _pinnedActionsMinHeight) {
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [welcome, actions],
+            ),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) => SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: box.maxHeight),
+                    child: welcome,
+                  ),
                 ),
-                onPressed: onImport,
-                child: const Text(
-                  'Or import a photo from your gallery',
-                  textAlign: TextAlign.center,
-                ),
               ),
-            ],
-          ),
-        ),
-      ],
+            ),
+            actions,
+          ],
+        );
+      },
     );
   }
 }
