@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/scan_document.dart';
 import 'package:pagescan/core/model/scan_filter.dart';
@@ -82,6 +84,32 @@ void main() {
       render.outputPath.replaceFirst('.part.jpg', '.jpg'),
     );
   });
+
+  testWidgets(
+    'the unfiltered flat page shows, turned, until the preview is ready',
+    (tester) async {
+      await h.pump(tester, ['a']);
+      await tester.tap(tile('a'));
+      await tester.pump();
+      h.flattener.gate = Completer<void>();
+
+      await tester.tap(find.text('Turn right'));
+      await tester.pump();
+
+      final rotated = tester.widget<RotatedBox>(
+        find.descendant(of: tile('a'), matching: find.byType(RotatedBox)),
+      );
+      expect(rotated.quarterTurns, 1);
+      expect(shownPath(tester, 'a'), (await h.stored()).pages[0].flatPath);
+
+      h.flattener.gate!.complete();
+      await tester.pump();
+      expect(
+        find.descendant(of: tile('a'), matching: find.byType(RotatedBox)),
+        findsNothing,
+      );
+    },
+  );
 
   testWidgets('turn left and turn right are saved', (tester) async {
     await h.pump(tester, ['a']);
@@ -182,6 +210,76 @@ void main() {
     expect(tile('cam'), findsOneWidget);
   });
 
+  testWidgets('rename saves the trimmed name and refuses an empty one', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a']);
+
+    await tester.tap(find.text('Rent contract'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.pump();
+    final rename = find.widgetWithText(TextButton, 'Rename');
+    expect(tester.widget<TextButton>(rename).onPressed, isNull);
+
+    await tester.enterText(find.byType(TextField), '  Lease 2026 ');
+    await tester.pump();
+    await tester.tap(rename);
+    await tester.pumpAndSettle();
+
+    expect((await h.stored()).name, 'Lease 2026');
+    expect(find.text('Lease 2026'), findsOneWidget);
+  });
+
+  testWidgets('cancelling rename keeps the name', (tester) async {
+    await h.pump(tester, ['a']);
+    await tester.tap(find.text('Rent contract'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Other');
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect((await h.stored()).name, 'Rent contract');
+  });
+
+  testWidgets(
+    'finish asks first, then drops the originals and disables corners',
+    (tester) async {
+      await h.pump(tester, ['a', 'b']);
+      final originals = [for (final p in h.doc.pages) p.originalPath!];
+
+      await tester.tap(find.text('Finish'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('original photos will be deleted'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect((await h.stored()).status, DocumentStatus.draft);
+
+      await tester.tap(find.text('Finish'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Finish'));
+      await tester.pumpAndSettle();
+
+      final stored = await h.stored();
+      expect(stored.status, DocumentStatus.finished);
+      expect(stored.pages.every((p) => p.originalPath == null), isTrue);
+      expect(h.store.deletedPaths, unorderedEquals(originals));
+      expect(find.text('Finished'), findsOneWidget);
+      expect(find.text('Finish'), findsNothing);
+
+      await tester.tap(tile('a'));
+      await tester.pump();
+      await tester.tap(find.text('Corners'));
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+      expect(h.calls, isEmpty);
+      expect((await h.stored()).pages[0].filter, ScanFilter.original);
+    },
+  );
+
   testWidgets(
     'a document deleted elsewhere leaves through onBack with a message',
     (tester) async {
@@ -204,5 +302,33 @@ void main() {
     expect(ago(const Duration(minutes: 5)), 'saved 5 min ago');
     expect(ago(const Duration(hours: 1)), 'saved 1 hour ago');
     expect(ago(const Duration(days: 3)), 'saved 3 days ago');
+  });
+
+  testWidgets('a document without pages shows the empty state', (tester) async {
+    await h.pump(tester, []);
+
+    expect(find.text('No pages yet'), findsOneWidget);
+    expect(find.text('0 pages · saved a moment ago'), findsOneWidget);
+    await tester.tap(find.text('Scan a page'));
+    await tester.tap(find.text('Review and export'));
+    await tester.tap(find.text('Finish'));
+    expect(h.calls, ['add -1']);
+  });
+
+  testWidgets('fits 320 wide at text scale 2 with labelled 48 tap targets', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await h.pump(tester, ['a', 'b', 'c', 'd']);
+    tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.tap(tile('a'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    semantics.dispose();
   });
 }

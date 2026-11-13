@@ -8,11 +8,14 @@ import '../../core/model/doc_page.dart';
 import '../../core/model/scan_document.dart';
 import '../../core/page_flattener.dart';
 import '../theme/tokens.dart';
+import '../widgets/buttons.dart';
 import 'arrow_button.dart';
 import 'document_edits.dart';
+import 'empty_workspace.dart';
 import 'page_grid.dart';
 import 'page_tools.dart';
 import 'preview_cache.dart';
+import 'workspace_dialogs.dart';
 import 'workspace_header.dart';
 
 /// One document's pages to select, filter, turn, retake, reorder and delete, saved after every change.
@@ -118,6 +121,17 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     widget.onAddPage(selected == -1 ? document.pages.length - 1 : selected);
   }
 
+  Future<void> _rename(ScanDocument document) async {
+    final name = await showRenameDialog(context, document.name);
+    if (name == null || name == document.name || !mounted) return;
+    await _apply((d) => d.rename(name));
+  }
+
+  Future<void> _finish() async {
+    if (!await confirmFinish(context) || !mounted) return;
+    await _apply((d) => d.finish());
+  }
+
   @override
   Widget build(BuildContext context) {
     final document = _document;
@@ -140,32 +154,37 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
           document: document,
           pageCount: pages.length,
           onBack: widget.onBack,
+          onRename: () => _rename(document),
         ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
-            children: [
-              PageGrid(
-                pages: pages,
-                selectedId: selected?.id,
-                previews: _previews,
-                onTap: _select,
-                onAdd: () => _addPage(document),
-              ),
-              _hint(
-                'Hold and drag to reorder. '
-                'A new page lands after the selected one.',
-              ),
-            ],
+        if (pages.isEmpty)
+          Expanded(child: EmptyWorkspace(onAdd: () => _addPage(document)))
+        else ...[
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+              children: [
+                PageGrid(
+                  pages: pages,
+                  selectedId: selected?.id,
+                  previews: _previews,
+                  onTap: _select,
+                  onAdd: () => _addPage(document),
+                ),
+                _hint(
+                  'Hold and drag to reorder. '
+                  'A new page lands after the selected one.',
+                ),
+              ],
+            ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
-          child: selected == null
-              ? _hint('Tap a page to filter, turn, retake or delete it.')
-              : _tools(selected),
-        ),
-        _bottomBar(document),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+            child: selected == null
+                ? _hint('Tap a page to filter, turn, retake or delete it.')
+                : _tools(selected),
+          ),
+        ],
+        _bottomBar(pages.isNotEmpty, document.status),
       ],
     );
   }
@@ -180,21 +199,31 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         _apply(onPage(page.id, (d) => d.rotatePageRight(page.id))),
   );
 
-  Widget _bottomBar(ScanDocument document) {
-    final hasPages = document.pages.isNotEmpty;
+  /// Finish beside Review and export, stacked when large text would squeeze them.
+  Widget _bottomBar(bool hasPages, DocumentStatus status) {
+    final review = ArrowButton(
+      label: 'Review and export',
+      onPressed: hasPages ? widget.onReviewExport : null,
+    );
+    final finish = status == DocumentStatus.draft
+        ? TintButton(label: 'Finish', onPressed: hasPages ? _finish : null)
+        : null;
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     return Padding(
       padding: const EdgeInsets.all(AppSpace.s16),
-      child: Row(
-        spacing: AppSpace.s12,
-        children: [
-          Expanded(
-            child: ArrowButton(
-              label: 'Review and export',
-              onPressed: hasPages ? widget.onReviewExport : null,
+      child: stacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpace.s12,
+              children: [?finish, review],
+            )
+          : Row(
+              spacing: AppSpace.s12,
+              children: [
+                ?finish,
+                Expanded(child: review),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 
