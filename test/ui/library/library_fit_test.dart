@@ -76,4 +76,74 @@ void main() {
       }
     });
   }
+
+  for (final width in [320.0, 360.0, 393.0, 412.0]) {
+    for (final scale in [1.0, 1.15, 1.3, 1.5, 2.0]) {
+      testWidgets('grid names, captions and count fit at $width px, '
+          'scale $scale', (tester) async {
+        tester.view.physicalSize =
+            Size(width, 844) * tester.view.devicePixelRatio;
+        addTearDown(tester.view.reset);
+        final shelf = Shelf();
+        final documents = [
+          await shelf.seed('Car insurance', pages: 3, daysAgo: 4),
+          await shelf.seed('Lecture notes', pages: 12, daysAgo: 11),
+          await shelf.seed('Pharmacy receipt', daysAgo: 400),
+        ];
+        await tester.pumpWidget(
+          host(
+            MediaQuery.withClampedTextScaling(
+              minScaleFactor: scale,
+              maxScaleFactor: scale,
+              child: CustomScrollView(
+                slivers: [
+                  const SliverPadding(
+                    padding: EdgeInsets.all(AppSpace.s24),
+                    sliver: SliverToBoxAdapter(
+                      child: SectionHeader(title: 'Recent', count: 3),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.s24,
+                    ),
+                    sliver: DocumentGrid(
+                      documents: documents,
+                      now: now,
+                      onOpen: (_) {},
+                      onActions: (_) {},
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final accepted = width == 320 && scale == 2.0;
+        final texts = [
+          '3 documents',
+          for (final d in documents)
+            if (!(accepted && d.name == 'Car insurance')) d.name,
+        ];
+        final captions = find.textContaining(' · ');
+        for (final text in texts) {
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.text(text),
+          );
+          expect(paragraph.didExceedMaxLines, isFalse, reason: text);
+        }
+        expect(captions, findsNWidgets(3));
+        for (final caption in tester.renderObjectList<RenderParagraph>(
+          captions,
+        )) {
+          expect(
+            caption.didExceedMaxLines,
+            isFalse,
+            reason: caption.text.toPlainText(),
+          );
+        }
+      });
+    }
+  }
 }

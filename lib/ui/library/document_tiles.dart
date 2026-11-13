@@ -195,7 +195,7 @@ class DocumentTile extends StatelessWidget {
           const SizedBox(height: AppSpace.s4),
           Text(
             '${_capitalized(date)} · $pages',
-            maxLines: 2,
+            maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: AppType.caption.copyWith(color: AppColors.inkMuted),
           ),
@@ -248,31 +248,36 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final heading = Text(
+      title,
+      style: AppType.title.copyWith(color: AppColors.ink),
+    );
+    final total = Text(
+      count == 1 ? '1 document' : '$count documents',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppType.bodySmall.copyWith(color: AppColors.inkMuted),
+    );
+    if (stackRows(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpace.s4,
+        children: [heading, total],
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       spacing: AppSpace.s16,
       children: [
-        Expanded(
-          child: Text(
-            title,
-            style: AppType.title.copyWith(color: AppColors.ink),
-          ),
-        ),
-        Flexible(
-          child: Text(
-            count == 1 ? '1 document' : '$count documents',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppType.bodySmall.copyWith(color: AppColors.inkMuted),
-          ),
-        ),
+        Expanded(child: heading),
+        Flexible(child: total),
       ],
     );
   }
 }
 
-/// Documents three to a row, two with large text; rows grow with their text.
+/// Documents three to a row, two when text is large for the screen; rows grow with their text.
 class DocumentGrid extends StatelessWidget {
   const DocumentGrid({
     super.key,
@@ -289,7 +294,7 @@ class DocumentGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final columns = largeText(context) ? 2 : 3;
+    final columns = narrowForGrid(context) ? 2 : 3;
     return SliverList.separated(
       itemCount: (documents.length / columns).ceil(),
       separatorBuilder: (_, _) => const SizedBox(height: AppSpace.s12),
