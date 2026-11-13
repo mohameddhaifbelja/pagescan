@@ -42,31 +42,39 @@ cv.Mat? readGray(String path) {
   throw StateError('unreachable');
 }
 
-/// Bytes read from the end of a JPEG to find its end marker past any zero padding.
-const _jpegTailBytes = 64 * 1024;
-
-/// True for a JPEG whose last non-zero bytes are not the end marker FF D9: the decoder would return a half-grey image.
+/// True for a JPEG with no end marker FF D9 after its scan starts: the decoder would return a half-grey image.
+///
+/// Data after the image (a Motion Photo video, a gain map, a SEF trailer) is allowed; markers before the scan, such as an EXIF thumbnail's, do not count.
 bool _isTruncatedJpeg(String path) {
   final file = File(path);
   if (!file.existsSync()) return false;
-  final raf = file.openSync();
-  try {
-    final length = raf.lengthSync();
-    if (length < 4) return false;
-    if (raf.readSync(2) case [0xFF, 0xD8]) {
-      final start = max(2, length - _jpegTailBytes);
-      raf.setPositionSync(start);
-      final tail = raf.readSync(length - start);
-      var end = tail.length;
-      while (end > 0 && tail[end - 1] == 0) {
-        end--;
-      }
-      return end < 2 || tail[end - 2] != 0xFF || tail[end - 1] != 0xD9;
-    }
-    return false;
-  } finally {
-    raf.closeSync();
+  final bytes = file.readAsBytesSync();
+  if (bytes.length < 4 || bytes[0] != 0xFF || bytes[1] != 0xD8) return false;
+  final scan = _scanStart(bytes);
+  if (scan == null) return true;
+  for (var i = scan; i + 1 < bytes.length; i++) {
+    if (bytes[i] == 0xFF && bytes[i + 1] == 0xD9) return false;
   }
+  return true;
+}
+
+/// Offset of the first start-of-scan marker, skipping each segment before it by its length; null when the file ends first.
+int? _scanStart(Uint8List bytes) {
+  var pos = 2;
+  while (pos + 3 < bytes.length) {
+    if (bytes[pos] != 0xFF) return null;
+    final marker = bytes[pos + 1];
+    if (marker == 0xFF) {
+      pos++;
+    } else if (marker == 0xDA) {
+      return pos;
+    } else if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) {
+      pos += 2;
+    } else {
+      pos += 2 + (bytes[pos + 2] << 8 | bytes[pos + 3]);
+    }
+  }
+  return null;
 }
 
 /// Copies [height] rows of [width] luma bytes, [rowStride] apart, into a grayscale Mat.

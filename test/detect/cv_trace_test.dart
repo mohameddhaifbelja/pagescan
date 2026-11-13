@@ -27,6 +27,9 @@ String _save(img.Image image, String name) => (File(
 
 late Directory _dir;
 
+String _saveBytes(List<int> bytes, String name) =>
+    (File('${_dir.path}/$name.jpg')..writeAsBytesSync(bytes)).path;
+
 /// Resident memory of this process in kB, from /proc.
 int _rssKb() => int.parse(
   File('/proc/self/status')
@@ -95,6 +98,66 @@ void main() {
       expect((gray.cols, gray.rows), (_w, _h));
       gray.dispose();
     });
+
+    group('reads a photo with data after the image, as the plain file', () {
+      final plain = img.encodeJpg(_scene());
+      final random = Random(3);
+      List<int> noise(int n) => [
+        for (var i = 0; i < n; i++) random.nextInt(256),
+      ];
+      final trailers = {
+        'a Motion Photo video': () => [
+          ...plain,
+          ...'ftypmp42'.codeUnits,
+          ...noise(2 << 20),
+        ],
+        'a gain map and a trailer': () => [
+          ...plain,
+          ...img.encodeJpg(img.Image(width: 64, height: 80)),
+          ...noise(4096),
+        ],
+        'a SEF trailer': () => [
+          ...plain,
+          ...'SEFH'.codeUnits,
+          ...noise(900),
+          ...'SEFT'.codeUnits,
+        ],
+      };
+      for (final MapEntry(key: name, value: bytes) in trailers.entries) {
+        test(name, () {
+          final reference = readGray(_saveBytes(plain, 'plain'))!;
+          final gray = readGray(_saveBytes(bytes(), 'trailer'))!;
+          expect(gray.data, reference.data);
+          gray.dispose();
+          reference.dispose();
+        });
+      }
+    });
+
+    test(
+      'gives null for a cut JPEG whose EXIF thumbnail ends with the end marker',
+      () {
+        final bytes = img.encodeJpg(_scene());
+        final thumbnail = img.encodeJpg(img.Image(width: 16, height: 16));
+        final app1 = [...'Exif'.codeUnits, 0, 0, ...thumbnail];
+        final length = app1.length + 2;
+        final withThumbnail = [
+          0xFF,
+          0xD8,
+          0xFF,
+          0xE1,
+          length >> 8,
+          length & 0xFF,
+          ...app1,
+          ...bytes.sublist(2),
+        ];
+        final cut = withThumbnail.sublist(
+          0,
+          (withThumbnail.length * 0.6).round(),
+        );
+        expect(readGray(_saveBytes(cut, 'thumb_cut')), isNull);
+      },
+    );
 
     test('gives null for a file that is not an image', () {
       final file = File('${_dir.path}/notes.jpg')..writeAsStringSync('text');
