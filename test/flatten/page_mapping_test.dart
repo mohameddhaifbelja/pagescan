@@ -145,6 +145,22 @@ void main() {
       );
     });
 
+    test('rejects a fold a 32-cell grid misses', () {
+      final outline = PageOutline(
+        const Corners(
+          topLeft: NormPoint(0.0510, 0.0233),
+          topRight: NormPoint(0.9203, 0.1683),
+          bottomRight: NormPoint(0.9170, 0.9467),
+          bottomLeft: NormPoint(0.1468, 0.9227),
+        ),
+        left: const [NormPoint(0.2942, 0.8096)],
+      );
+      expect(
+        () => checkOutline(outline),
+        throwsA(_invalid('folds over itself')),
+      );
+    });
+
     test('accepts 200 random moderate curls and a full-frame page', () {
       final random = math.Random(3);
       double jitter(double r) => (random.nextDouble() * 2 - 1) * r;
