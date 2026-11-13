@@ -80,6 +80,17 @@ void expectWhole(WidgetTester tester, String text) {
   );
 }
 
+/// Holds every save open until [release] completes, then fails as for a document it never had.
+class SlowStore extends InMemoryDocumentStore {
+  final release = Completer<void>();
+
+  @override
+  Future<ScanDocument> save(ScanDocument document) async {
+    await release.future;
+    return super.save(document);
+  }
+}
+
 class FullDiskStore extends InMemoryDocumentStore {
   @override
   Future<ScanDocument> save(ScanDocument document) =>
@@ -297,6 +308,7 @@ void main() {
             for (final (size, label) in [
               (const FixedPageSize(Letter()), 'Letter'),
               (FixedPageSize(CustomPageSize(210, 297)), '210 × 297'),
+              (FixedPageSize(CustomPageSize(1000, 1000)), '1000 × 1000'),
             ]) {
               await tester.pumpWidget(const SizedBox());
               await pump(
@@ -376,5 +388,36 @@ void main() {
     await choosePageSize(tester, 'A4');
 
     expect(find.text('Page 2 could not be prepared.'), findsNothing);
+  });
+
+  testWidgets('Share waits for a page size that is still being saved', (
+    tester,
+  ) async {
+    final store = SlowStore();
+    await pump(tester, store: store);
+
+    await choosePageSize(tester, 'A4');
+
+    expect(shareButton(tester), isNull);
+    store.release.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('progress is announced to screen readers', (tester) async {
+    final semantics = tester.ensureSemantics();
+    export.next = (onPage) {
+      onPage!(2, 3);
+      return Completer<ExportedFiles>().future;
+    };
+    await pump(tester);
+
+    await tester.tap(find.text('Share PDF'));
+    await tester.pump();
+
+    expect(
+      tester.getSemantics(find.text('Preparing page 2 of 3')),
+      isSemantics(label: 'Preparing page 2 of 3', isLiveRegion: true),
+    );
+    semantics.dispose();
   });
 }
