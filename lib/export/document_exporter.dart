@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:path_provider/path_provider.dart';
+
 import '../core/model/doc_page.dart';
 import '../core/model/scan_document.dart';
 import '../core/page_flattener.dart';
@@ -36,6 +38,16 @@ class DocumentExporter {
     required this.outputDirectory,
     this.writePdf = writeDocumentPdf,
   });
+
+  /// Works and writes under the app cache, where the share sheet can read the files.
+  static Future<DocumentExporter> inAppCache(PageFlattener flattener) async {
+    final cache = await getApplicationCacheDirectory();
+    return DocumentExporter(
+      flattener: flattener,
+      workDirectory: Directory('${cache.path}/export-work'),
+      outputDirectory: Directory('${cache.path}/exports'),
+    );
+  }
 
   final PageFlattener flattener;
   final Directory workDirectory;

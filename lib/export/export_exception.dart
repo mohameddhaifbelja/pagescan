@@ -24,3 +24,11 @@ class PageRenderException extends ExportException {
   final int pageNumber;
   final Object cause;
 }
+
+class ShareFailedException extends ExportException {
+  const ShareFailedException() : super('The share sheet could not open.');
+}
+
+class SaveToDownloadsException extends ExportException {
+  const SaveToDownloadsException(super.message);
+}
