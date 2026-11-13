@@ -30,6 +30,7 @@ class PageThumbnail extends StatelessWidget {
             child: DecoratedBox(
               position: DecorationPosition.foreground,
               decoration: const BoxDecoration(border: _paperEdge),
+              // shortcut: shows the unfiltered flat page; integration switches to the filtered preview.
               child: Image(
                 image: ResizeImage(
                   FileImage(File(page.flatPath), scale: dpr),
@@ -70,17 +71,22 @@ class PaperPlaceholder extends StatelessWidget {
 
 /// A white sheet with grey ruled lines inside [margin], as drawn in the mockups.
 class RuledPaper extends StatelessWidget {
-  const RuledPaper({super.key, required this.margin});
+  const RuledPaper({
+    super.key,
+    required this.margin,
+    this.decoration = const BoxDecoration(
+      color: AppColors.surface,
+      border: _paperEdge,
+    ),
+  });
 
   final EdgeInsets margin;
+  final BoxDecoration decoration;
 
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: _paperEdge,
-      ),
+      decoration: decoration,
       child: CustomPaint(painter: _RulesPainter(margin)),
     );
   }
