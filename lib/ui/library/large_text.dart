@@ -1,8 +1,9 @@
 import 'package:flutter/widgets.dart';
 
-/// Whether text is scaled past 1.5x, where the grid drops a column.
-bool largeText(BuildContext context) =>
-    MediaQuery.textScalerOf(context).scale(16) > 24;
+/// Whether the grid drops to two columns: 16 scaled 16 px glyphs outrun the screen.
+bool narrowForGrid(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(16) * 16 >
+    MediaQuery.sizeOf(context).width;
 
 /// Whether a row of text and buttons should stack: 24 scaled 16 px glyphs outrun the screen.
 bool stackRows(BuildContext context) =>
