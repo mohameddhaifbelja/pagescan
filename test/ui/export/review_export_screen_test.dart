@@ -348,6 +348,22 @@ void main() {
       }
     }
 
+    for (final width in phoneWidths) {
+      for (final scale in textScales) {
+        testWidgets(
+          'at $width px, text scale $scale, the file name hint reads in full',
+          (tester) async {
+            await pump(tester, screen: Size(width, 640), textScale: scale);
+            await tester.enterText(find.byType(TextField), '');
+            await tester.pump();
+
+            expect(find.text('File name'), findsWidgets);
+            expectNothingCut(tester, within: find.byType(TextField));
+          },
+        );
+      }
+    }
+
     testWidgets('with the keyboard up the file name stays in view', (
       tester,
     ) async {

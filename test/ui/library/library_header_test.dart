@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/ui/library/library_header.dart';
 
+import '../app_font.dart';
 import '../widgets/host.dart';
 
 void main() {
@@ -40,5 +41,39 @@ void main() {
     expect(find.bySemanticsLabel('Search by name'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'lease');
     expect(controller.text, 'lease');
+  });
+
+  group('with the real font', () {
+    setUpAll(loadAppFont);
+
+    for (final width in phoneWidths) {
+      for (final scale in textScales) {
+        testWidgets('at $width px, text scale $scale, the hint reads in full', (
+          tester,
+        ) async {
+          final controller = TextEditingController();
+          final focus = FocusNode();
+          addTearDown(controller.dispose);
+          addTearDown(focus.dispose);
+          phone(tester, width: width, textScale: scale);
+          await tester.pumpWidget(
+            host(
+              SizedBox(
+                width: width,
+                child: LibraryHeader(
+                  onSettings: () {},
+                  search: LibrarySearchField(
+                    controller: controller,
+                    focusNode: focus,
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          expectNothingCut(tester, within: find.byType(TextField));
+        });
+      }
+    }
   });
 }

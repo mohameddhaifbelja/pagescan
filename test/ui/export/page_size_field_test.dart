@@ -78,7 +78,7 @@ void main() {
       expect(find.text('216 × 279'), findsOneWidget);
     });
 
-    // Field widths in the review screen: two columns at 360 and 412 px, stacked at 320 px with large text.
+    // 134 and 160 px are the field's two-column widths at 360 and 412 px; a custom size always stacks, which gives it 240 px at 320 px.
     for (final (width, scale) in [(134.0, 1.0), (160.0, 1.0), (240.0, 2.0)]) {
       testWidgets('a custom size reads in full in $width px at scale $scale', (
         tester,

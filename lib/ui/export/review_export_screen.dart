@@ -319,7 +319,7 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
 
   Widget _fileName() {
     return Container(
-      height: 48,
+      constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
       decoration: const BoxDecoration(
         color: AppColors.ground,
@@ -330,13 +330,18 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
           Expanded(
             child: Semantics(
               label: 'File name',
-              child: TextField(
-                controller: _name,
-                enabled: !_busy,
-                onChanged: (_) => _flow.dismissFailure(),
-                style: AppType.title.copyWith(color: AppColors.ink),
-                decoration: const InputDecoration.collapsed(
-                  hintText: 'File name',
+              child: ValueListenableBuilder(
+                valueListenable: _name,
+                builder: (context, name, _) => TextField(
+                  controller: _name,
+                  enabled: !_busy,
+                  onChanged: (_) => _flow.dismissFailure(),
+                  style: AppType.title.copyWith(color: AppColors.ink),
+                  // An empty-only hint, so its second line at large text never holds a typed name's height.
+                  decoration: InputDecoration.collapsed(
+                    hintText: name.text.isEmpty ? 'File name' : null,
+                    hintMaxLines: 2,
+                  ),
                 ),
               ),
             ),
