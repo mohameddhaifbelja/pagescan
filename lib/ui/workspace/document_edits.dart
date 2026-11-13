@@ -7,7 +7,7 @@ typedef DocumentEdit = ScanDocument Function(ScanDocument document);
 
 const _attempts = 3;
 
-/// Applies [edit] to the stored document [id] and saves it, re-reading on a stale save; null when the document is gone.
+/// Applies [edit] to the stored document [id] and saves it, re-reading on a stale save; null when the document is gone; throws StateError after 3 stale tries.
 Future<ScanDocument?> saveEdit(
   DocumentStore store,
   String id,
@@ -16,8 +16,9 @@ Future<ScanDocument?> saveEdit(
   for (var attempt = 1; ; attempt++) {
     final latest = await store.get(id);
     if (latest == null) return null;
+    final edited = edit(latest);
     try {
-      return await store.save(edit(latest));
+      return await store.save(edited);
     } on StateError {
       if (attempt == _attempts) rethrow;
     }
