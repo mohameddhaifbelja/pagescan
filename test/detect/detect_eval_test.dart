@@ -161,4 +161,21 @@ void main() {
     expect(result.worstPx, lessThan(3));
     expect(result.pass, isTrue);
   });
+
+  test(
+    'fails an upright page found starting at its top-right corner',
+    () async {
+      final [tl, tr, br, bl] = [
+        for (final p in _square) NormPoint(p.x / 1000, p.y / 2000),
+      ];
+      final turned = PageOutline(
+        Corners(topLeft: tr, topRight: br, bottomRight: bl, bottomLeft: tl),
+      );
+      final [result] = await evaluate(
+        _truth(1000, 2000, _square),
+        FakePageDetector(turned),
+      );
+      expect(result.pass, isFalse);
+    },
+  );
 }
