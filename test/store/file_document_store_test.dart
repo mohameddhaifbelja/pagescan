@@ -153,6 +153,39 @@ void main() {
       await store.save(saved.finish());
       expect(exists(outside), true);
     });
+
+    test(
+      'a path escaping through .. never deletes another document\'s file',
+      () async {
+        final a = await withPages(1);
+        final b = await store.create(name: 'B');
+        final aFlat = a.pages.single.flatPath;
+        final sneaky = DocPage(
+          id: 'p',
+          originalPath: null,
+          flatPath:
+              '${folderOf(b.id).path}/../${a.id}/${aFlat.split('/').last}',
+          outline: _outline,
+        );
+        final saved = await store.save(b.insertPageAfter(-1, sneaky));
+        await store.save(saved.removePage('p'));
+        expect(exists(aFlat), true);
+      },
+    );
+
+    test('a file two pages share survives removing one of them', () async {
+      final d = await withPages(1);
+      final shared = d.pages.single;
+      final twin = DocPage(
+        id: 'twin',
+        originalPath: null,
+        flatPath: shared.flatPath,
+        outline: _outline,
+      );
+      final both = await store.save(d.insertPageAfter(0, twin));
+      await store.save(both.removePage('twin'));
+      expect(exists(shared.flatPath), true);
+    });
   });
 
   test(
@@ -226,6 +259,56 @@ void main() {
       expect((library.documents.length, library.unreadable), (0, 0));
     });
   });
+
+  test('a manifest with invalid UTF-8 is unreadable, not fatal', () async {
+    final good = await store.create(name: 'Good');
+    final bad = await store.create(name: 'Bad');
+    await File(
+      '${folderOf(bad.id).path}/manifest.json',
+    ).writeAsBytes([0xff, 0xfe, 0x00]);
+    final library = await open().load();
+    expect([for (final d in library.documents) d.id], [good.id]);
+    expect(library.unreadable, 1);
+    expect(await store.get(bad.id), isNull);
+  });
+
+  test(
+    'a copied folder whose manifest names another id is unreadable',
+    () async {
+      final d = await store.create(name: 'Scan');
+      final copy = await Directory('${root.path}/1-0000abcd').create();
+      await File(
+        '${folderOf(d.id).path}/manifest.json',
+      ).copy('${copy.path}/manifest.json');
+      final library = await open().load();
+      expect((library.documents.length, library.unreadable), (1, 1));
+    },
+  );
+
+  test('ids not made by create are rejected and touch nothing', () async {
+    await store.create(name: 'Scan');
+    for (final id in ['', '..', '../x', 'a/b']) {
+      await expectLater(store.delete(id), throwsArgumentError, reason: id);
+      expect(() => store.newFlatPath(id), throwsArgumentError, reason: id);
+      expect(await store.get(id), isNull, reason: id);
+    }
+    expect(root.existsSync(), true);
+    expect(await store.list(), hasLength(1));
+  });
+
+  test(
+    'sweepOrphans keeps page files when the root is reached by another path',
+    () async {
+      final d = await withPages(1);
+      final link = Link('${root.path}-link');
+      await link.create(root.path);
+      addTearDown(link.delete);
+      final viaLink = FileDocumentStore(Directory(link.path), clock: () => now);
+      expect(await viaLink.sweepOrphans(), 0);
+      final kept = d.pages.single;
+      expect((exists(kept.originalPath), exists(kept.flatPath)), (true, true));
+    },
+  );
 
   test('a corrupt manifest is skipped, counted and keeps its files', () async {
     final good = await store.create(name: 'Good');

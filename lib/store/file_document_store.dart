@@ -23,6 +23,7 @@ class FileDocumentStore implements DocumentStore {
 
   static const _manifest = 'manifest.json';
   static const _tempManifest = 'manifest.json.tmp';
+  static final _idFormat = RegExp(r'^\d+-[0-9a-f]{8}$');
 
   @override
   Stream<void> get changes => _changes.stream;
@@ -48,11 +49,13 @@ class FileDocumentStore implements DocumentStore {
   }
 
   @override
-  Future<ScanDocument?> get(String id) async =>
-      switch (await _read(_folder(id))) {
-        _Parsed(:final document) => document,
-        _ => null,
-      };
+  Future<ScanDocument?> get(String id) async {
+    if (!_idFormat.hasMatch(id)) return null;
+    return switch (await _read(_folder(id))) {
+      _Parsed(:final document) => document,
+      _ => null,
+    };
+  }
 
   @override
   Future<ScanDocument> create({required String name}) async {
@@ -90,7 +93,7 @@ class FileDocumentStore implements DocumentStore {
       final dropped = before.difference(_files(stamped));
       await Future.wait([
         for (final path in dropped)
-          if (path.startsWith('$folder/')) _deleteFile(path),
+          if (File(path).parent.path == folder) _deleteFile(path),
       ]);
       return stamped;
     });
@@ -100,8 +103,8 @@ class FileDocumentStore implements DocumentStore {
 
   @override
   Future<void> delete(String id) async {
+    final folder = Directory(_folder(id));
     await _serially(id, () async {
-      final folder = Directory(_folder(id));
       if (await folder.exists()) await folder.delete(recursive: true);
     });
     _changes.add(null);
@@ -120,7 +123,7 @@ class FileDocumentStore implements DocumentStore {
     if (!await root.exists()) return 0;
     var removed = 0;
     await for (final folder in root.list().where((e) => e is Directory)) {
-      final id = folder.path.substring(root.path.length + 1);
+      final id = _name(folder.path);
       removed += await _serially(id, () => _sweep(folder as Directory));
     }
     return removed;
@@ -134,10 +137,10 @@ class FileDocumentStore implements DocumentStore {
         await folder.delete(recursive: true);
         return 1;
       case _Parsed(:final document):
-        final keep = {..._files(document), _path(folder, _manifest)};
+        final keep = {..._files(document).map(_name), _manifest};
         var removed = 0;
         for (final entry in await folder.list().toList()) {
-          if (keep.contains(entry.path)) continue;
+          if (keep.contains(_name(entry.path))) continue;
           await entry.delete(recursive: true);
           removed++;
         }
@@ -167,15 +170,17 @@ class FileDocumentStore implements DocumentStore {
   }
 
   Future<_ReadResult> _read(String folder) async {
-    final String text;
+    final List<int> bytes;
     try {
-      text = await File('$folder/$_manifest').readAsString();
+      bytes = await File('$folder/$_manifest').readAsBytes();
     } on PathNotFoundException {
       return const _Missing();
     }
     try {
-      final json = jsonDecode(text) as Map<String, Object?>;
-      return _Parsed(ScanDocument.fromJson(json));
+      final json = jsonDecode(utf8.decode(bytes)) as Map<String, Object?>;
+      final document = ScanDocument.fromJson(json);
+      if (document.id != _name(folder)) return const _Unreadable();
+      return _Parsed(document);
     } on FormatException {
       return const _Unreadable();
     } on TypeError {
@@ -201,7 +206,13 @@ class FileDocumentStore implements DocumentStore {
         : previous.add(const Duration(microseconds: 1));
   }
 
-  String _folder(String id) => '${root.path}/$id';
+  /// The folder of document [id]; throws on an id `create` could not have made, so no path can escape [root].
+  String _folder(String id) {
+    if (!_idFormat.hasMatch(id)) throw ArgumentError.value(id, 'id');
+    return '${root.path}/$id';
+  }
+
+  static String _name(String path) => path.substring(path.lastIndexOf('/') + 1);
 
   static String _path(Directory folder, String name) => '${folder.path}/$name';
 
