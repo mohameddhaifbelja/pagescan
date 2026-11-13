@@ -107,6 +107,55 @@ void main() {
     },
   );
 
+  for (final width in [320.0, 360.0]) {
+    for (final scale in [1.3, 2.0]) {
+      testWidgets(
+        'mode labels are shrunk, not cut, at $width wide, text x$scale',
+        (tester) async {
+          await pumpOnPhone(
+            tester,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                SquareIconButton(
+                  icon: Icons.close,
+                  semanticLabel: 'a',
+                  onPressed: () {},
+                ),
+                Flexible(
+                  child: CaptureModeSwitch(
+                    mode: CaptureMode.single,
+                    onChanged: (_) {},
+                  ),
+                ),
+                SquareIconButton(
+                  icon: Icons.flash_off,
+                  semanticLabel: 'b',
+                  onPressed: () {},
+                ),
+              ],
+            ),
+            size: Size(width, 640),
+            scale: scale,
+          );
+
+          for (final mode in CaptureMode.values) {
+            final label = tester.renderObject<RenderParagraph>(
+              find.text(mode.label),
+            );
+            expect(label.didExceedMaxLines, isFalse);
+            expect(
+              label.size.height,
+              greaterThanOrEqualTo(
+                label.getMinIntrinsicHeight(label.size.width),
+              ),
+            );
+          }
+        },
+      );
+    }
+  }
+
   testWidgets('the mode segment ripple is rounded', (tester) async {
     await tester.pumpWidget(
       app(CaptureModeSwitch(mode: CaptureMode.single, onChanged: (_) {})),
