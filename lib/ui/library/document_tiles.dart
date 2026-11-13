@@ -70,7 +70,7 @@ class ContinueCard extends StatelessWidget {
       onLongPress: () => onActions(document),
       child: Padding(
         padding: const EdgeInsets.all(AppSpace.s16),
-        child: largeText(context)
+        child: stackRows(context)
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: AppSpace.s16,

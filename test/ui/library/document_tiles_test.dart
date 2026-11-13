@@ -14,6 +14,8 @@ Future<List<String>> pumpTile(
   double textScale = 1,
 }) async {
   final calls = <String>[];
+  tester.view.physicalSize = Size(width, 844) * tester.view.devicePixelRatio;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(
     host(
       MediaQuery.withClampedTextScaling(

@@ -9,6 +9,8 @@ Future<List<String>> pumpBar(
   double textScale = 1,
 }) async {
   final calls = <String>[];
+  tester.view.physicalSize = Size(600, 844) * tester.view.devicePixelRatio;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(
     host(
       MediaQuery.withClampedTextScaling(
