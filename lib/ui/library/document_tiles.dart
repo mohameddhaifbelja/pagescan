@@ -314,28 +314,33 @@ class DocumentGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final columns = narrowForGrid(context) ? 2 : 3;
-    return SliverList.separated(
-      itemCount: (documents.length / columns).ceil(),
-      separatorBuilder: (_, _) => const SizedBox(height: AppSpace.s12),
-      itemBuilder: (context, row) => Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: AppSpace.s12,
-        children: [
-          for (var i = row * columns; i < (row + 1) * columns; i++)
-            Expanded(
-              child: i < documents.length
-                  ? DocumentTile(
-                      document: documents[i],
-                      now: now,
-                      onOpen: onOpen,
-                      onActions: onActions,
-                      previews: previews,
-                    )
-                  : const SizedBox.shrink(),
-            ),
-        ],
-      ),
+    return SliverLayoutBuilder(
+      builder: (context, box) {
+        // Below 70 px of unscaled text per card, "Pharmacy" breaks mid-word.
+        final columns = gridColumns(context, box.crossAxisExtent, minCell: 70);
+        return SliverList.separated(
+          itemCount: (documents.length / columns).ceil(),
+          separatorBuilder: (_, _) => const SizedBox(height: AppSpace.s12),
+          itemBuilder: (context, row) => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpace.s12,
+            children: [
+              for (var i = row * columns; i < (row + 1) * columns; i++)
+                Expanded(
+                  child: i < documents.length
+                      ? DocumentTile(
+                          document: documents[i],
+                          now: now,
+                          onOpen: onOpen,
+                          onActions: onActions,
+                          previews: previews,
+                        )
+                      : const SizedBox.shrink(),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

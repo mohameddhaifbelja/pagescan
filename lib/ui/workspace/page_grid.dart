@@ -38,7 +38,7 @@ class PageGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
-        final columns = isLargeText(context) ? 2 : 3;
+        final columns = gridColumns(context, box.maxWidth, minCell: 58);
         final width = (box.maxWidth - (columns - 1) * AppSpace.s12) / columns;
         return Wrap(
           spacing: AppSpace.s12,

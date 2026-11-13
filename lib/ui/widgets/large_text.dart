@@ -1,9 +1,20 @@
 import 'package:flutter/widgets.dart';
 
-/// Whether a grid drops to two columns: 16 scaled 16 px glyphs outrun the screen.
-bool narrowForGrid(BuildContext context) =>
-    MediaQuery.textScalerOf(context).scale(16) * 16 >
-    MediaQuery.sizeOf(context).width;
+import '../theme/tokens.dart';
+
+/// Grid columns, [most] down to one, keeping each cell at least [minCell] px of unscaled text wide.
+int gridColumns(
+  BuildContext context,
+  double width, {
+  required double minCell,
+  int most = 3,
+}) {
+  final scale = MediaQuery.textScalerOf(context).scale(1);
+  for (var n = most; n > 1; n--) {
+    if ((width - (n - 1) * AppSpace.s12) / n / scale >= minCell) return n;
+  }
+  return 1;
+}
 
 /// Whether a row of text and buttons should stack: 24 scaled 16 px glyphs outrun the screen.
 bool stackRows(BuildContext context) =>
