@@ -5,9 +5,9 @@ import 'package:flutter/semantics.dart';
 
 import '../../core/model/doc_page.dart';
 import '../theme/tokens.dart';
+import '../widgets/large_text.dart';
 import '../widgets/paper_thumbnail.dart';
 import '../widgets/tap_surface.dart';
-import 'large_text.dart';
 import 'preview_cache.dart';
 
 /// Tile height over width, as in the mockup's 144 high tiles.

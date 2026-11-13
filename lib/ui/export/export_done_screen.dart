@@ -6,8 +6,8 @@ import 'package:flutter/material.dart';
 import '../../export/document_exporter.dart';
 import '../theme/tokens.dart';
 import '../widgets/buttons.dart';
+import '../widgets/paper_lines.dart';
 import '../widgets/tap_surface.dart';
-import 'paper_lines.dart';
 
 /// Where the exported files went.
 enum ExportDestination { shared, downloads }

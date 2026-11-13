@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/model/scan_document.dart';
 import '../theme/tokens.dart';
+import '../widgets/large_text.dart';
 import '../widgets/tap_surface.dart';
-import 'large_text.dart';
 import 'page_thumbnail.dart';
 import 'relative_date.dart';
 
