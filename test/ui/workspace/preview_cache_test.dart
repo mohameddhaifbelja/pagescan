@@ -47,9 +47,9 @@ void main() {
   );
 
   test(
-    'a new filter, turn or flat file is a cache miss and drops the stale preview',
+    'a new filter, turn or flat file is a cache miss; a newer flat file drops older previews',
     () async {
-      final page = realPage(dir, 'p1');
+      final page = realPage(dir, 'p1', filter: ScanFilter.enhance);
       final first = await cache.render(page);
 
       expect(
@@ -57,7 +57,9 @@ void main() {
         isNull,
       );
       expect(cache.cached(page.copyWith(quarterTurns: 2)), isNull);
-      File(page.flatPath).setLastModifiedSync(DateTime(2001));
+      File(
+        page.flatPath,
+      ).setLastModifiedSync(DateTime.now().add(const Duration(hours: 1)));
       expect(cache.cached(page), isNull);
 
       await cache.render(page);
@@ -67,7 +69,7 @@ void main() {
   );
 
   test('concurrent requests for one preview share a single render', () async {
-    final page = realPage(dir, 'p1');
+    final page = realPage(dir, 'p1', filter: ScanFilter.enhance);
     flattener.gate = Completer<void>();
 
     final a = cache.render(page);
@@ -84,4 +86,55 @@ void main() {
 
     expect(() => cache.cached(page), throwsA(isA<FileSystemException>()));
   });
+
+  test('a late render keeps the preview the page shows again', () async {
+    final a = realPage(dir, 'p1', filter: ScanFilter.grayscale);
+    final shown = await cache.render(a);
+    flattener.gate = Completer<void>();
+
+    final b = cache.render(a.copyWith(filter: ScanFilter.enhance));
+    expect(cache.cached(a)!.path, shown.path);
+    flattener.gate!.complete();
+    await b;
+
+    expect(shown.existsSync(), isTrue);
+  });
+
+  test('an original, unturned page is its own flat file', () async {
+    final page = realPage(dir, 'p1');
+
+    expect(cache.cached(page)!.path, page.flatPath);
+    expect((await cache.render(page)).path, page.flatPath);
+    expect(flattener.renders, isEmpty);
+  });
+
+  test('forget deletes every preview of a page', () async {
+    final page = realPage(dir, 'p1', filter: ScanFilter.grayscale);
+    final file = await cache.render(page);
+
+    cache.forget('p1');
+
+    expect(file.existsSync(), isFalse);
+    expect(Directory('${dir.path}/previews/p1').existsSync(), isFalse);
+    expect(() => cache.forget('p1'), returnsNormally);
+  });
+
+  test(
+    'a new flat file made in the same second drops the old previews',
+    () async {
+      final page = realPage(dir, 'p1', filter: ScanFilter.enhance);
+      final old = await cache.render(page);
+      final retaken = '${dir.path}/retaken.png';
+      writePng(retaken);
+      File(retaken).setLastModifiedSync(File(page.flatPath).lastModifiedSync());
+
+      final fresh = await cache.render(page.copyWith(flatPath: retaken));
+
+      expect(old.existsSync(), isFalse);
+      expect(
+        Directory('${dir.path}/previews/p1').listSync().map((f) => f.path),
+        [fresh.path],
+      );
+    },
+  );
 }

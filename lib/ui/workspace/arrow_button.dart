@@ -38,8 +38,8 @@ class ArrowButton extends StatelessWidget {
         child: DecoratedBox(
           position: DecorationPosition.foreground,
           decoration: _highlight,
-          child: SizedBox(
-            height: _height,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: _height),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
               child: Row(
@@ -49,7 +49,8 @@ class ArrowButton extends StatelessWidget {
                   Flexible(
                     child: Text(
                       label,
-                      maxLines: 1,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
                       overflow: TextOverflow.ellipsis,
                       style: AppType.title.copyWith(color: AppColors.onDark),
                     ),

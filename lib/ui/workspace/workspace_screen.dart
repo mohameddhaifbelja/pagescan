@@ -1,0 +1,286 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import '../../core/document_store.dart';
+import '../../core/model/doc_page.dart';
+import '../../core/model/scan_document.dart';
+import '../../core/page_flattener.dart';
+import '../theme/tokens.dart';
+import '../widgets/buttons.dart';
+import 'arrow_button.dart';
+import 'document_edits.dart';
+import 'empty_workspace.dart';
+import 'large_text.dart';
+import 'page_grid.dart';
+import 'page_tools.dart';
+import 'preview_cache.dart';
+import 'workspace_dialogs.dart';
+import 'workspace_header.dart';
+
+/// One document's pages to select, filter, turn, retake, reorder and delete, saved after every change.
+class WorkspaceScreen extends StatefulWidget {
+  const WorkspaceScreen({
+    super.key,
+    required this.store,
+    required this.flattener,
+    required this.previewDirectory,
+    required this.documentId,
+    required this.onBack,
+    required this.onAddPage,
+    required this.onRetake,
+    required this.onRedoCorners,
+    required this.onReviewExport,
+  });
+
+  final DocumentStore store;
+  final PageFlattener flattener;
+
+  /// Where rendered previews are cached; the app's temporary directory is a good home.
+  final Directory previewDirectory;
+  final String documentId;
+  final VoidCallback onBack;
+
+  /// Scan a new page into the document after page [afterIndex]; -1 means first.
+  final ValueChanged<int> onAddPage;
+  final ValueChanged<String> onRetake;
+  final ValueChanged<String> onRedoCorners;
+  final VoidCallback onReviewExport;
+
+  @override
+  State<WorkspaceScreen> createState() => _WorkspaceScreenState();
+}
+
+/// Bar width, in unscaled text pixels, below which Finish stacks over Review and export; measured with the app font.
+const _barOneRowWidth = 232;
+
+/// Shown when the document was deleted elsewhere.
+const documentGone = 'This document was deleted.';
+
+/// Shown when an edit could not be saved because the document kept changing elsewhere.
+const saveFailed = 'Could not save the change: the document changed elsewhere.';
+
+class _WorkspaceScreenState extends State<WorkspaceScreen> {
+  late final _previews = PreviewCache(
+    flattener: widget.flattener,
+    directory: widget.previewDirectory,
+  );
+  late final StreamSubscription<void> _changes;
+
+  ScanDocument? _document;
+  String? _selectedId;
+  Future<void> _saves = Future.value();
+  var _pendingSaves = 0;
+  var _left = false;
+  var _reloadTicket = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _changes = widget.store.changes.listen((_) => _reload());
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    _changes.cancel();
+    super.dispose();
+  }
+
+  /// Shows the stored document, unless a newer reload or an unsaved edit has overtaken this one.
+  Future<void> _reload() async {
+    final ticket = ++_reloadTicket;
+    final ScanDocument? document;
+    try {
+      document = await widget.store.get(widget.documentId);
+    } on FileSystemException catch (error) {
+      if (!mounted || ticket != _reloadTicket) return;
+      if (_document == null) {
+        return _leave('Could not open this document. ${error.message}');
+      }
+      return _tell('Could not reload this document. ${error.message}');
+    }
+    if (!mounted || ticket != _reloadTicket || _pendingSaves > 0) return;
+    if (document == null) return _leave(documentGone);
+    setState(() => _document = document);
+  }
+
+  void _leave(String message) {
+    if (_left) return;
+    _left = true;
+    _tell(message);
+    widget.onBack();
+  }
+
+  void _tell(String message) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(message)));
+
+  /// Shows [edit] at once and saves it on top of whatever the store holds, one save at a time; once all saves are done, shows what is stored.
+  Future<void> _apply(DocumentEdit edit) async {
+    setState(() => _document = edit(_document!));
+    _pendingSaves++;
+    final save = _saves.then(
+      (_) => saveEdit(widget.store, widget.documentId, edit),
+    );
+    _saves = save.then<void>((_) {}, onError: (Object _) {});
+    try {
+      await save;
+    } on StateError {
+      if (mounted) _tell(saveFailed);
+    } on FileSystemException catch (error) {
+      if (mounted) _tell('Could not save the change. ${error.message}');
+    } finally {
+      _pendingSaves--;
+    }
+    if (mounted && _pendingSaves == 0) await _reload();
+  }
+
+  void _select(String pageId) =>
+      setState(() => _selectedId = _selectedId == pageId ? null : pageId);
+
+  void _addPage(ScanDocument document) {
+    final selected = document.pages.indexWhere((p) => p.id == _selectedId);
+    widget.onAddPage(selected == -1 ? document.pages.length - 1 : selected);
+  }
+
+  Future<void> _rename(ScanDocument document) async {
+    final name = await showRenameDialog(context, document.name);
+    if (name == null || name == document.name || !mounted) return;
+    await _apply((d) => d.rename(name));
+  }
+
+  Future<void> _finish() async {
+    if (!await confirmFinish(context) || !mounted) return;
+    await _apply((d) => d.finish());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final document = _document;
+    return Scaffold(
+      backgroundColor: AppColors.ground,
+      resizeToAvoidBottomInset: false,
+      body: SafeArea(
+        child: document == null
+            ? const Center(child: CircularProgressIndicator())
+            : _workspace(document),
+      ),
+    );
+  }
+
+  /// Header, pages and tools over the bottom bar; at large text the header and tools scroll with the pages.
+  Widget _workspace(ScanDocument document) {
+    final pages = document.pages;
+    final selected = pageOf(document, _selectedId);
+    final large = isLargeText(context);
+    final header = WorkspaceHeader(
+      document: document,
+      pageCount: pages.length,
+      onBack: widget.onBack,
+      onRename: () => _rename(document),
+    );
+    final tools = _padded(
+      selected == null
+          ? _hint('Tap a page to filter, turn, retake or delete it.')
+          : _tools(selected),
+    );
+    return Column(
+      children: [
+        if (!large || pages.isEmpty) header,
+        if (pages.isEmpty)
+          Expanded(child: EmptyWorkspace(onAdd: () => _addPage(document)))
+        else ...[
+          Expanded(
+            child: ListView(
+              children: [
+                if (large) header,
+                _padded(
+                  PageGrid(
+                    pages: pages,
+                    selectedId: selected?.id,
+                    previews: _previews,
+                    onTap: _select,
+                    onAdd: () => _addPage(document),
+                  ),
+                ),
+                _padded(
+                  _hint(
+                    'Hold and drag to reorder. '
+                    'A new page lands after the selected one.',
+                  ),
+                ),
+                if (large) tools,
+              ],
+            ),
+          ),
+          if (!large) tools,
+        ],
+        _bottomBar(pages.isNotEmpty, document.status),
+      ],
+    );
+  }
+
+  static Widget _padded(Widget child) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+    child: child,
+  );
+
+  Widget _tools(DocPage page) => PageTools(
+    page: page,
+    onFilter: (f) => _apply(onPage(page.id, (d) => d.setFilter(page.id, f))),
+    onCorners: () => widget.onRedoCorners(page.id),
+    onRetake: () => widget.onRetake(page.id),
+    onTurnLeft: () => _apply(onPage(page.id, (d) => d.rotatePageLeft(page.id))),
+    onTurnRight: () =>
+        _apply(onPage(page.id, (d) => d.rotatePageRight(page.id))),
+  );
+
+  /// Finish beside Review and export, stacked when the bar is too narrow for the text size.
+  Widget _bottomBar(bool hasPages, DocumentStatus status) {
+    final review = ArrowButton(
+      label: 'Review and export',
+      onPressed: hasPages ? widget.onReviewExport : null,
+    );
+    final finish = status == DocumentStatus.draft
+        ? TintButton(label: 'Finish', onPressed: hasPages ? _finish : null)
+        : null;
+    return Padding(
+      padding: const EdgeInsets.all(AppSpace.s16),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final scale = MediaQuery.textScalerOf(context).scale(1);
+          if (finish == null || box.maxWidth / scale >= _barOneRowWidth) {
+            return Row(
+              spacing: AppSpace.s12,
+              children: [
+                ?finish,
+                Expanded(child: review),
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpace.s12,
+            children: [finish, review],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _hint(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpace.s8,
+      AppSpace.s16,
+      AppSpace.s8,
+      AppSpace.s16,
+    ),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: AppType.caption.copyWith(color: AppColors.inkMuted),
+    ),
+  );
+}
