@@ -69,6 +69,17 @@ void main() {
       expect(changes, [FixedPageSize(CustomPageSize(100, 150.5))]);
     });
 
+    testWidgets('cancelling Custom reports nothing', (tester) async {
+      final changes = await pumpField(tester);
+
+      await choose(tester, 'Custom');
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(changes, isEmpty);
+      expect(find.text('Auto'), findsOneWidget);
+    });
+
     testWidgets('a custom size shows whole millimetres', (tester) async {
       await pumpField(
         tester,
