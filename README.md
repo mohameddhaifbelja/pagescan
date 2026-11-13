@@ -142,7 +142,7 @@ scenes, 39/38 and 34/35 with one paper side in shadow. The misses are bands
 at, or within about 0.02 of the width of, the paper edge. A page with a dark
 ruled box and one side in shadow gives the page in 29/39.
 
-Known limits. The first seven come from synthetic scenes, and a test asserts
+Known limits. The first eight come from synthetic scenes, and a test asserts
 each one as it stands:
 
 - A bright object covering about a fifth of the frame or more, lying on a
@@ -158,6 +158,8 @@ each one as it stands:
   inside of the band on a live frame, where the photo still finds the paper.
 - With the whole desk in frame, bright objects or a white mat along three or
   all four desk sides give the desk.
+- A printed border band with two paper sides in shadow (a shadowed corner,
+  or opposite sides) gives the inside of the band on both paths.
 - A page cut by a frame edge, on a light desk cut by the same edge, gives the
   desk as the frame cuts it.
 - A page with a folded (dog-eared) corner gives null.
