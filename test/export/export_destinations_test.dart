@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/export/document_exporter.dart';
@@ -103,13 +104,21 @@ void main() {
       );
     });
 
-    test('any other failure says the save failed', () async {
-      answer((_) => throw PlatformException(code: 'io', message: 'no space'));
+    test('any other failure says the save failed and logs why once', () async {
+      final logged = <String?>[];
+      final print = debugPrint;
+      debugPrint = (message, {wrapWidth}) => logged.add(message);
+      addTearDown(() => debugPrint = print);
+      answer((_) => throw PlatformException(code: 'io', message: 'x' * 300));
 
       await expectLater(
         const MediaStoreDownloadsSaver().save(pdf),
         throwsA(isA<SaveToDownloadsException>()),
       );
+      expect(logged, hasLength(1));
+      expect(logged.single, contains('io'));
+      expect(logged.single, contains('x' * 100));
+      expect(logged.single, isNot(contains('x' * 101)));
     });
   });
 }
