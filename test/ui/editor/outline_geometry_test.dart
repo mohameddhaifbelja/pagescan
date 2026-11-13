@@ -146,7 +146,7 @@ void main() {
         const CornerHandle(1),
         const NormPoint(0.4, 0.2),
       ).outline;
-      expect(isFlattenable(stranded), isFalse);
+      expect(stranded.isValid, isFalse);
       final r = dragHandle(
         stranded,
         const SidePointHandle(Side.top, 2),
@@ -177,32 +177,6 @@ void main() {
       );
       expect(r.outline, square);
       expect(r.handle, const GhostHandle(Side.top));
-    });
-  });
-
-  group('isFlattenable', () {
-    test('accepts a convex outline with ordered side points', () {
-      expect(
-        isFlattenable(
-          PageOutline(Corners.inset(0.2), top: const [NormPoint(0.5, 0.1)]),
-        ),
-        isTrue,
-      );
-    });
-
-    test('rejects crossed corners', () {
-      final crossed = PageOutline(
-        Corners.inset(0.2),
-      ).moveCorner(0, const NormPoint(0.9, 0.9));
-      expect(isFlattenable(crossed), isFalse);
-    });
-
-    test('rejects side points out of order along their side', () {
-      final folded = PageOutline(
-        Corners.inset(0.2),
-        top: const [NormPoint(0.4, 0.15), NormPoint(0.6, 0.15)],
-      ).moveSidePoint(Side.top, 0, const NormPoint(0.7, 0.15));
-      expect(isFlattenable(folded), isFalse);
     });
   });
 
