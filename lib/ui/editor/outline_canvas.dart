@@ -145,7 +145,12 @@ class _OutlineCanvasState extends State<OutlineCanvas> {
                       photoRect: fit.rect,
                       curves: curves,
                       target: fit.toDisplay(
-                        handles.firstWhere((h) => h.$1 == drag.handle).$2,
+                        handles
+                            .firstWhere(
+                              (h) => h.$1 == drag.handle,
+                              orElse: () => (drag.handle, fit.toNorm(drag.at)),
+                            )
+                            .$2,
                       ),
                       color: color,
                     ),

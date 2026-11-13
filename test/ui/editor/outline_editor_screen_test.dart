@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:pagescan/core/model/corners.dart';
@@ -13,6 +15,7 @@ import 'package:pagescan/core/model/page_size_choice.dart';
 import 'package:pagescan/ui/editor/outline_canvas.dart';
 import 'package:pagescan/ui/editor/outline_editor_screen.dart';
 import 'package:pagescan/ui/editor/outline_geometry.dart';
+import 'package:pagescan/ui/theme/tokens.dart';
 import 'package:pagescan/ui/widgets/buttons.dart';
 
 class Harness {
@@ -95,6 +98,14 @@ Future<Harness> pumpEditor(
   );
   await tester.pump();
   return h;
+}
+
+/// Loads Plus Jakarta Sans, so layout tests measure the widths the app draws.
+Future<void> loadAppFont() async {
+  await (FontLoader(AppType.fontFamily)
+        ..addFont(rootBundle.load('assets/fonts/PlusJakartaSans-Medium.ttf'))
+        ..addFont(rootBundle.load('assets/fonts/PlusJakartaSans-Bold.ttf')))
+      .load();
 }
 
 Finder handle(EditorHandle h) => find.byKey(handleKey(h));
@@ -213,7 +224,25 @@ void main() {
     expect((h.retakes, h.backs), (1, 1));
   });
 
+  for (final surface in [const Size(320, 568), const Size(360, 640)]) {
+    for (final scale in [1.0, 1.3]) {
+      testWidgets('shows both button labels whole on $surface at $scale', (
+        tester,
+      ) async {
+        await loadAppFont();
+        await pumpEditor(tester, surface: surface, textScale: scale);
+        for (final label in ['Flatten page', 'Retake']) {
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.text(label),
+          );
+          expect(paragraph.didExceedMaxLines, isFalse, reason: label);
+        }
+      });
+    }
+  }
+
   testWidgets('fits a small phone at double text size', (tester) async {
+    await loadAppFont();
     await pumpEditor(
       tester,
       surface: const Size(360, 640),
@@ -224,7 +253,10 @@ void main() {
       tester.getSize(find.byType(OutlineCanvas)).height,
       greaterThanOrEqualTo(200),
     );
-    expect(find.text('Flatten page'), findsOneWidget);
+    final screen = Offset.zero & const Size(360, 640);
+    final button = tester.getRect(find.byType(PrimaryButton));
+    expect(screen.contains(button.topLeft), isTrue);
+    expect(screen.contains(button.bottomRight - const Offset(1, 1)), isTrue);
   });
 
   testWidgets('a detection that ends after an edit leaves the edit alone', (
@@ -236,9 +268,12 @@ void main() {
     );
     await tester.tap(find.bySemanticsLabel('Find edges again'));
     await tester.pump();
+    expect(find.bySemanticsLabel('Finding edges'), findsOneWidget);
     await drag(tester, const CornerHandle(1), const Offset(30, -30));
     h.detection!.complete(PageOutline(Corners.inset(0.3)));
     await tester.pump();
+    expect(find.text('Kept your changes.'), findsOneWidget);
+    expect(find.bySemanticsLabel('Find edges again'), findsOneWidget);
     final (outline, _) = await confirm(tester, h);
     expect(outline.corners.topRight.x, greaterThan(0.8));
   });

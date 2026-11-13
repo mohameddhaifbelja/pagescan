@@ -96,8 +96,12 @@ class _OutlineEditorScreenState extends State<OutlineEditorScreen> {
     final before = _outline;
     try {
       final found = await widget.onDetectAgain();
-      if (!mounted || _outline != before) return;
-      if (found == null) {
+      if (!mounted) return;
+      if (_outline != before) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Kept your changes.')));
+      } else if (found == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('No page found. Drag the corners yourself.'),
@@ -159,35 +163,34 @@ class _OutlineEditorScreenState extends State<OutlineEditorScreen> {
                 ),
                 ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxHeight: constraints.maxHeight * 0.4,
+                    maxHeight: constraints.maxHeight * 0.45,
                   ),
-                  child: SingleChildScrollView(
+                  child: Padding(
                     padding: const EdgeInsets.all(AppSpace.s16),
                     child: Column(
+                      mainAxisSize: MainAxisSize.min,
                       spacing: AppSpace.s16,
                       children: [
-                        _HintLine(invalid: !flattenable),
-                        PageSizeRow(
-                          value: _pageSize,
-                          onChanged: (s) => setState(() => _pageSize = s),
+                        Flexible(
+                          child: SingleChildScrollView(
+                            child: Column(
+                              spacing: AppSpace.s16,
+                              children: [
+                                _HintLine(invalid: !flattenable),
+                                PageSizeRow(
+                                  value: _pageSize,
+                                  onChanged: (s) =>
+                                      setState(() => _pageSize = s),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        Row(
-                          spacing: AppSpace.s12,
-                          children: [
-                            Flexible(
-                              child: _RetakeButton(onPressed: widget.onRetake),
-                            ),
-                            Expanded(
-                              child: PrimaryButton(
-                                label: 'Flatten page',
-                                icon: Icons.check,
-                                onPressed: flattenable && photo != null
-                                    ? () =>
-                                          widget.onConfirm(_outline, _pageSize)
-                                    : null,
-                              ),
-                            ),
-                          ],
+                        _ButtonRow(
+                          onRetake: widget.onRetake,
+                          onFlatten: flattenable && photo != null
+                              ? () => widget.onConfirm(_outline, _pageSize)
+                              : null,
                         ),
                       ],
                     ),
@@ -238,12 +241,24 @@ class _OutlineEditorScreenState extends State<OutlineEditorScreen> {
               ],
             ),
           ),
-          SquareIconButton(
-            icon: Icons.auto_awesome,
-            semanticLabel: 'Find edges again',
-            tone: AppTone.dark,
-            onPressed: _detecting ? null : _detectAgain,
-          ),
+          if (_detecting)
+            Semantics(
+              label: 'Finding edges',
+              child: const SizedBox.square(
+                dimension: 48,
+                child: Padding(
+                  padding: EdgeInsets.all(AppSpace.s12),
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          else
+            SquareIconButton(
+              icon: Icons.auto_awesome,
+              semanticLabel: 'Find edges again',
+              tone: AppTone.dark,
+              onPressed: _detectAgain,
+            ),
         ],
       ),
     );
@@ -290,6 +305,38 @@ class _HintLine extends StatelessWidget {
   }
 }
 
+/// Retake beside Flatten, or Flatten above Retake at full width once the text is large.
+class _ButtonRow extends StatelessWidget {
+  const _ButtonRow({required this.onRetake, required this.onFlatten});
+
+  final VoidCallback onRetake;
+  final VoidCallback? onFlatten;
+
+  @override
+  Widget build(BuildContext context) {
+    final flatten = PrimaryButton(
+      label: 'Flatten page',
+      icon: Icons.check,
+      onPressed: onFlatten,
+    );
+    final retake = _RetakeButton(onPressed: onRetake);
+    if (MediaQuery.textScalerOf(context).scale(1) >= 1.25) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.s12,
+        children: [flatten, retake],
+      );
+    }
+    return Row(
+      spacing: AppSpace.s12,
+      children: [
+        retake,
+        Expanded(child: flatten),
+      ],
+    );
+  }
+}
+
 class _RetakeButton extends StatelessWidget {
   const _RetakeButton({required this.onPressed});
 
@@ -306,7 +353,7 @@ class _RetakeButton extends StatelessWidget {
       child: SizedBox(
         height: 56,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s24),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
           child: Center(
             widthFactor: 1,
             child: Text(

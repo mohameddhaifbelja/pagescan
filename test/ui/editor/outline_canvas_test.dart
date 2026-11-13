@@ -366,7 +366,10 @@ void main() {
   ) async {
     await pumpCanvas(tester, width: 400, height: 400, accepts: false);
     final from = tester.getCenter(handle(const GhostHandle(Side.top)));
-    await tester.dragFrom(from, const Offset(0, -40));
+    final gesture = await tester.startGesture(from);
+    await gesture.moveBy(const Offset(0, -40));
+    await tester.pump();
+    await gesture.up();
     await tester.pump();
     expect(outlineOf(tester), PageOutline(Corners.inset(0.2)));
   });
