@@ -113,7 +113,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final shelf = _shelf;
     final empty = shelf is _Loaded && shelf.documents.isEmpty;
     final searchShown = shelf is _Loaded && !empty;
-    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final typing =
+        _searchFocus.hasFocus && MediaQuery.viewInsetsOf(context).bottom > 0;
     return PopScope(
       canPop: !searchShown || (_search.text.isEmpty && !_searchFocus.hasFocus),
       onPopInvokedWithResult: (didPop, _) {
