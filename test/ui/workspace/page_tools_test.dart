@@ -33,6 +33,7 @@ void main() {
               onRetake: () => calls.add('retake'),
               onTurnLeft: () => calls.add('left'),
               onTurnRight: () => calls.add('right'),
+              onDelete: () => calls.add('delete'),
             ),
           ),
         ),
@@ -58,11 +59,17 @@ void main() {
   testWidgets('each tool calls back', (tester) async {
     await pumpTools(tester, realPage(dir, 'a'));
 
-    for (final label in ['Corners', 'Retake', 'Turn left', 'Turn right']) {
+    for (final label in [
+      'Corners',
+      'Retake',
+      'Turn left',
+      'Turn right',
+      'Delete',
+    ]) {
       await tester.tap(find.text(label));
     }
 
-    expect(calls, ['corners', 'retake', 'left', 'right']);
+    expect(calls, ['corners', 'retake', 'left', 'right', 'delete']);
   });
 
   testWidgets('corners without the original photo are disabled and say why', (
@@ -79,7 +86,7 @@ void main() {
   });
 
   const filters = ['Original', 'Enhance', 'Gray', 'B&W'];
-  const tools = ['Corners', 'Retake', 'Turn left', 'Turn right'];
+  const tools = ['Corners', 'Retake', 'Turn left', 'Turn right', 'Delete'];
 
   testWidgets('every filter label shows in full at 288 content width', (
     tester,
@@ -109,18 +116,14 @@ void main() {
     double y(String label) => tester.getCenter(find.text(label)).dy;
     expect(y('Gray'), greaterThan(y('Original')));
     expect(y('Enhance'), y('Original'));
-    expect(y('Turn left'), greaterThan(y('Corners')));
+    expect(y('Turn left'), y('Corners'));
+    expect(y('Turn right'), greaterThan(y('Corners')));
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
   });
 
   for (final (width, scale) in [
-    (320.0, 1.15),
-    (320.0, 1.3),
-    (320.0, 1.5),
-    (360.0, 1.3),
-    (360.0, 1.5),
-    (393.0, 1.5),
-    (412.0, 1.5),
+    for (final width in [320.0, 360.0, 393.0, 412.0])
+      for (final scale in [1.0, 1.15, 1.3, 1.5, 2.0]) (width, scale),
   ]) {
     testWidgets('every label shows in full at $width px, text scale $scale', (
       tester,

@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/scan_document.dart';
 import 'package:pagescan/core/model/scan_filter.dart';
 
+import 'package:pagescan/ui/workspace/arrow_button.dart';
 import 'package:pagescan/ui/workspace/page_grid.dart';
 import 'package:pagescan/ui/workspace/workspace_header.dart';
 import 'package:pagescan/ui/workspace/workspace_screen.dart';
@@ -320,15 +323,374 @@ void main() {
     expect(ago(const Duration(days: 3)), 'saved 3 days ago');
   });
 
-  testWidgets('a document without pages shows the empty state', (tester) async {
-    await h.pump(tester, []);
+  testWidgets(
+    'delete hides the page and keeps its files until undo time is up',
+    (tester) async {
+      await h.pump(tester, ['a', 'b', 'c']);
+      await tester.tap(tile('b'));
+      await tester.pump();
+
+      await tester.tap(find.text('Delete'));
+      await tester.pump();
+
+      expect(tile('b'), findsNothing);
+      expect(find.text('2 pages · saved a moment ago'), findsOneWidget);
+      expect(find.text('Page 2 deleted'), findsOneWidget);
+      expect(await h.storedIds(), ['a', 'b', 'c']);
+      expect(h.store.deletedPaths, isEmpty);
+
+      await outlastUndo(tester);
+
+      expect(await h.storedIds(), ['a', 'c']);
+      expect(h.store.deletedPaths, [
+        h.doc.pages[1].originalPath,
+        h.doc.pages[1].flatPath,
+      ]);
+    },
+  );
+
+  testWidgets('undo brings the deleted page back and deletes nothing', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Undo'));
+    await outlastUndo(tester);
+
+    expect(tile('a'), findsOneWidget);
+    expect(await h.storedIds(), ['a', 'b']);
+    expect(h.store.deletedPaths, isEmpty);
+  });
+
+  testWidgets('edits during the undo window keep the deleted page stored', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+    await tester.tap(find.text('Delete'));
+    await tester.pump();
+
+    await tester.tap(tile('b'));
+    await tester.pump();
+    await tester.tap(find.text('Enhance'));
+    await tester.pump();
+
+    expect(await h.storedIds(), ['a', 'b']);
+    expect(h.store.deletedPaths, isEmpty);
+    expect(find.text('1 selected'), findsOneWidget);
+    await outlastUndo(tester);
+    expect(await h.storedIds(), ['b']);
+    expect((await h.stored()).pages.single.filter, ScanFilter.enhance);
+  });
+
+  for (final route in ['export', 'add 1', 'back']) {
+    testWidgets('a double tap on $route while a removal saves leaves once', (
+      tester,
+    ) async {
+      await h.pump(tester, ['a', 'b', 'c']);
+      await tester.tap(tile('b'));
+      await tester.pump();
+      await tester.tap(find.text('Delete'));
+      await tester.pump();
+      final hold = Completer<void>();
+      h.store.beforeSave = () => hold.future;
+      final target = switch (route) {
+        'export' => find.text('Review and export'),
+        'add 1' => addTile,
+        _ => find.bySemanticsLabel('Back to library'),
+      };
+
+      await tester.tap(target);
+      await tester.pump();
+      await tester.tap(target, warnIfMissed: false);
+      await tester.pump();
+      hold.complete();
+      await tester.pumpAndSettle();
+
+      expect(h.calls, [route]);
+    });
+  }
+
+  for (final backs in [
+    ['system', 'system'],
+    ['button', 'system'],
+    ['system', 'button'],
+  ]) {
+    testWidgets(
+      'two backs (${backs.join(', ')}) while a removal saves pop once',
+      (tester) async {
+        await h.pump(tester, ['a', 'b', 'c']);
+        final pops = _PopLog();
+        final navigator = GlobalKey<NavigatorState>();
+        await tester.pumpWidget(
+          MaterialApp(
+            navigatorKey: navigator,
+            navigatorObservers: [pops],
+            home: const Scaffold(body: Text('library')),
+          ),
+        );
+        navigator.currentState!.push(
+          MaterialPageRoute<void>(
+            builder: (context) =>
+                h.screen(onBack: () => Navigator.pop(context)),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(tile('b'));
+        await tester.pump();
+        await tester.tap(find.text('Delete'));
+        await tester.pump();
+        final hold = Completer<void>();
+        h.store.beforeSave = () => hold.future;
+
+        for (final back in backs) {
+          if (back == 'system') {
+            await tester.binding.handlePopRoute();
+          } else {
+            await tester.tap(
+              find.bySemanticsLabel('Back to library'),
+              warnIfMissed: false,
+            );
+          }
+          await tester.pump();
+        }
+        hold.complete();
+        await tester.pumpAndSettle();
+
+        expect(pops.count, 1);
+        expect(find.text('library'), findsOneWidget);
+        expect(await h.storedIds(), ['a', 'c']);
+      },
+    );
+  }
+
+  testWidgets(
+    'an error queued behind a delete message still shows after leaving',
+    (tester) async {
+      await h.pump(tester, ['a', 'b', 'c']);
+      await tester.tap(tile('a'));
+      await tester.pump();
+      await tester.tap(find.text('Delete'));
+      await tester.pump();
+      await tester.tap(tile('b'));
+      await tester.pump();
+      h.store.failNextSave = const FileSystemException('disk full');
+      await tester.tap(find.text('Enhance'));
+      await tester.pump();
+
+      tester.widget<ArrowButton>(find.byType(ArrowButton)).onPressed!();
+      await tester.pumpAndSettle();
+
+      expect(h.calls, ['export']);
+      expect(find.text('Could not save the change. disk full'), findsOneWidget);
+      await outlastUndo(tester);
+    },
+  );
+
+  testWidgets('leaving clears a delete message queued behind another', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b', 'c']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+    h.store.failNextSave = const FileSystemException('disk full');
+    await tester.tap(find.text('Enhance'));
+    await tester.pumpAndSettle();
+    await tester.tap(tile('b'));
+    await tester.pump();
+
+    await tester.tap(find.text('Delete'));
+    await tester.pump();
+    tester.widget<ArrowButton>(find.byType(ArrowButton)).onPressed!();
+    await tester.pumpAndSettle();
+
+    expect(h.calls, ['export']);
+    expect(find.text('Page 2 deleted'), findsNothing);
+    await outlastUndo(tester);
+  });
+
+  for (final route in ['export', 'add 1', 'corners c', 'retake c', 'back']) {
+    testWidgets('$route during the undo window first saves the removal', (
+      tester,
+    ) async {
+      await h.pump(tester, ['a', 'b', 'c']);
+      await tester.tap(tile('b'));
+      await tester.pump();
+      await tester.tap(find.text('Delete'));
+      await tester.pump();
+      if (route.endsWith(' c')) {
+        await tester.tap(tile('c'));
+        await tester.pump();
+      }
+
+      await tester.tap(switch (route) {
+        'export' => find.text('Review and export'),
+        'add 1' => addTile,
+        'corners c' => find.text('Corners'),
+        'retake c' => find.text('Retake'),
+        _ => find.bySemanticsLabel('Back to library'),
+      });
+      await tester.pumpAndSettle();
+
+      expect(h.calls, [route]);
+      expect(h.idsAtCall, [
+        ['a', 'c'],
+      ]);
+      expect(find.text('Page 2 deleted'), findsNothing);
+    });
+  }
+
+  testWidgets(
+    'system back during the undo window saves the removal, then leaves',
+    (tester) async {
+      await h.pump(tester, ['a', 'b']);
+      await tester.tap(tile('b'));
+      await tester.pump();
+      await tester.tap(find.text('Delete'));
+      await tester.pump();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(h.calls, ['back']);
+      expect(h.idsAtCall, [
+        ['a'],
+      ]);
+    },
+  );
+
+  testWidgets('finish during the undo window saves the removal first', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b']);
+    await tester.tap(tile('b'));
+    await tester.pump();
+    await tester.tap(find.text('Delete'));
+    await tester.pump();
+
+    await tester.tap(find.text('Finish'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Finish'));
+    await tester.pumpAndSettle();
+
+    final stored = await h.stored();
+    expect(stored.status, DocumentStatus.finished);
+    expect([for (final p in stored.pages) p.id], ['a']);
+    expect(find.text('Page 2 deleted'), findsNothing);
+  });
+
+  testWidgets('a removal that cannot be saved shows the page again', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b']);
+    await tester.tap(tile('b'));
+    await tester.pump();
+    await tester.tap(find.text('Delete'));
+    await tester.pump();
+
+    h.store.failNextSave = const FileSystemException('disk full');
+    await outlastUndo(tester);
+
+    expect(tile('b'), findsOneWidget);
+    expect(await h.storedIds(), ['a', 'b']);
+    expect(find.text('Could not save the change. disk full'), findsOneWidget);
+  });
+
+  testWidgets('deleting the last page shows the empty state', (tester) async {
+    await h.pump(tester, ['a']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+    await tester.tap(find.text('Delete'));
+    await outlastUndo(tester);
 
     expect(find.text('No pages yet'), findsOneWidget);
     expect(find.text('0 pages · saved a moment ago'), findsOneWidget);
     await tester.tap(find.text('Scan a page'));
-    await tester.tap(find.text('Review and export'));
-    await tester.tap(find.text('Finish'));
     expect(h.calls, ['add -1']);
+    await tester.tap(find.text('Review and export'));
+    expect(h.calls, ['add -1']);
+  });
+
+  testWidgets('long-press drag reorders the pages and saves the order', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b', 'c']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+
+    final drag = await tester.startGesture(tester.getCenter(tile('a')));
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+    await drag.moveTo(tester.getCenter(tile('c')));
+    await tester.pump();
+    await drag.up();
+    await tester.pumpAndSettle();
+
+    expect(await h.storedIds(), ['b', 'c', 'a']);
+    expect(find.text('3 selected'), findsOneWidget);
+
+    final page = await tester.startGesture(tester.getCenter(tile('a')));
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+    await page.moveTo(tester.getCenter(tile('b')));
+    await tester.pump();
+    await page.up();
+    await tester.pumpAndSettle();
+
+    expect(await h.storedIds(), ['a', 'b', 'c']);
+    expect(find.text('1 selected'), findsOneWidget);
+  });
+
+  testWidgets('screen readers move a page with its custom actions', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b', 'c']);
+    Map<CustomSemanticsAction, VoidCallback> actions(String id) => tester
+        .widget<Semantics>(
+          find.descendant(
+            of: tile(id),
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is Semantics && w.properties.customSemanticsActions != null,
+            ),
+          ),
+        )
+        .properties
+        .customSemanticsActions!;
+
+    expect(actions('a').keys.map((a) => a.label), ['Move later']);
+    actions('a').values.single();
+    await tester.pump();
+    expect(await h.storedIds(), ['b', 'a', 'c']);
+
+    actions('c').entries.single.value();
+    await tester.pump();
+    expect(await h.storedIds(), ['b', 'c', 'a']);
+  });
+
+  testWidgets('a failed save says so and shows what the store still holds', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+    h.store.failNextSave = const FileSystemException('No space left');
+
+    await tester.tap(find.text('Turn right'));
+    await tester.pump();
+
+    expect(
+      find.text('Could not save the change. No space left'),
+      findsOneWidget,
+    );
+    expect((await h.stored()).pages.single.quarterTurns, 0);
+    await tester.tap(find.text('Turn right'));
+    await tester.pump();
+    expect((await h.stored()).pages.single.quarterTurns, 1);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
   testWidgets('renaming with the keyboard up fits 320 wide at text scale 2', (
@@ -366,20 +728,29 @@ void main() {
     expect(find.text('Rename document'), findsOneWidget);
   });
 
-  for (final width in [320.0, 360.0, 393.0, 412.0]) {
-    for (final scale in [1.0, 1.15, 1.3, 1.5]) {
-      testWidgets(
-        'name and bottom bar show in full at $width px, scale $scale',
-        (tester) async {
-          await loadAppFont();
-          await h.pump(tester, ['a', 'b']);
-          phone(tester, width: width, textScale: scale);
-          await tester.pumpAndSettle();
+  for (final status in DocumentStatus.values) {
+    for (final width in [320.0, 360.0, 393.0, 412.0]) {
+      for (final scale in [1.0, 1.15, 1.3, 1.5, 2.0]) {
+        testWidgets(
+          'header and bottom bar of a ${status.name} document show in full '
+          'at $width px, scale $scale',
+          (tester) async {
+            await loadAppFont();
+            await h.pump(tester, ['a', 'b'], status: status);
+            phone(tester, width: width, textScale: scale);
+            await tester.pumpAndSettle();
 
-          expect(tester.takeException(), isNull);
-          expectWhole(tester, ['Rent contract', 'Finish', 'Review and export']);
-        },
-      );
+            expect(tester.takeException(), isNull);
+            expectWhole(tester, [
+              'Rent contract',
+              '2 pages · saved a moment ago',
+              status == DocumentStatus.draft ? 'Draft' : 'Finished',
+              if (status == DocumentStatus.draft) 'Finish',
+              'Review and export',
+            ]);
+          },
+        );
+      }
     }
   }
 
@@ -610,4 +981,12 @@ void main() {
     expect(find.textContaining('Could not'), findsNothing);
     expect(h.calls, isEmpty);
   });
+}
+
+/// Counts the routes popped.
+class _PopLog extends NavigatorObserver {
+  var count = 0;
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => count++;
 }

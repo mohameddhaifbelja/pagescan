@@ -20,6 +20,9 @@ class Harness {
   final store = CheckingStore();
   final flattener = WritingFlattener();
   final calls = <String>[];
+
+  /// The page ids stored when each of [calls] was made.
+  final idsAtCall = <List<String>>[];
   late ScanDocument doc;
 
   /// Seeds a document holding pages [ids] and shows its workspace.
@@ -46,23 +49,26 @@ class Harness {
         ],
       ),
     );
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light,
-        home: WorkspaceScreen(
-          store: store,
-          flattener: flattener,
-          previewDirectory: Directory('${dir.path}/previews'),
-          documentId: doc.id,
-          onBack: () => calls.add('back'),
-          onAddPage: (after) => calls.add('add $after'),
-          onRetake: (id) => calls.add('retake $id'),
-          onRedoCorners: (id) => calls.add('corners $id'),
-          onReviewExport: () => calls.add('export'),
-        ),
-      ),
-    );
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.light, home: screen()));
     await tester.pump();
+  }
+
+  /// The workspace of [doc], recording its callbacks; [onBack] replaces the recorded back.
+  WorkspaceScreen screen({VoidCallback? onBack}) => WorkspaceScreen(
+    store: store,
+    flattener: flattener,
+    previewDirectory: Directory('${dir.path}/previews'),
+    documentId: doc.id,
+    onBack: onBack ?? () => _call('back'),
+    onAddPage: (after) => _call('add $after'),
+    onRetake: (id) => _call('retake $id'),
+    onRedoCorners: (id) => _call('corners $id'),
+    onReviewExport: () => _call('export'),
+  );
+
+  void _call(String call) {
+    calls.add(call);
+    idsAtCall.add(store.savedIds[doc.id]!);
   }
 
   /// What the store holds now.
@@ -72,4 +78,11 @@ class Harness {
   Future<List<String>> storedIds() async => [
     for (final p in (await stored()).pages) p.id,
   ];
+}
+
+/// Lets a shown snack bar slide in, time out and slide away.
+Future<void> outlastUndo(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
 }

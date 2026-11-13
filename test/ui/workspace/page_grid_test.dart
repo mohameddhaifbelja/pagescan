@@ -50,6 +50,7 @@ void main() {
             previews: previews(),
             onTap: (id) => taps.add(id),
             onAdd: () => taps.add('add'),
+            onMove: (id, before) => taps.add('move $id before $before'),
           ),
         ),
       ),

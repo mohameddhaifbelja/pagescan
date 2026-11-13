@@ -23,6 +23,7 @@ class PageTools extends StatelessWidget {
     required this.onRetake,
     required this.onTurnLeft,
     required this.onTurnRight,
+    required this.onDelete,
   });
 
   final DocPage page;
@@ -31,6 +32,7 @@ class PageTools extends StatelessWidget {
   final VoidCallback onRetake;
   final VoidCallback onTurnLeft;
   final VoidCallback onTurnRight;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -43,29 +45,27 @@ class PageTools extends StatelessWidget {
   Widget _build({required bool wrap}) {
     final tools = [
       _Tool(
-        wrap: wrap,
         icon: Icons.crop_free,
         label: 'Corners',
         onPressed: page.canRedoCorners ? onCorners : null,
         unavailable: cornersUnavailable,
       ),
       _Tool(
-        wrap: wrap,
         icon: Icons.photo_camera_outlined,
         label: 'Retake',
         onPressed: onRetake,
       ),
+      _Tool(icon: Icons.rotate_left, label: 'Turn left', onPressed: onTurnLeft),
       _Tool(
-        wrap: wrap,
-        icon: Icons.rotate_left,
-        label: 'Turn left',
-        onPressed: onTurnLeft,
-      ),
-      _Tool(
-        wrap: wrap,
         icon: Icons.rotate_right,
         label: 'Turn right',
         onPressed: onTurnRight,
+      ),
+      _Tool(
+        icon: Icons.delete_outline,
+        label: 'Delete',
+        onPressed: onDelete,
+        color: AppColors.danger,
       ),
     ];
     final split = (tools.length + 1) ~/ 2;
@@ -101,19 +101,17 @@ class _Tool extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.color = AppColors.ink,
     this.unavailable,
-    required this.wrap,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
+  final Color color;
 
   /// Shown on tap while [onPressed] is null.
   final String? unavailable;
-
-  /// Whether the label may take two lines.
-  final bool wrap;
 
   @override
   Widget build(BuildContext context) {
@@ -128,13 +126,13 @@ class _Tool extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: AppSpace.s4,
             children: [
-              Icon(icon, size: 24, color: AppColors.ink),
+              Icon(icon, size: 24, color: color),
               Text(
                 label,
-                maxLines: wrap ? 2 : 1,
+                maxLines: 2,
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
-                style: AppType.caption.copyWith(color: AppColors.ink),
+                style: AppType.caption.copyWith(color: color),
               ),
             ],
           ),
