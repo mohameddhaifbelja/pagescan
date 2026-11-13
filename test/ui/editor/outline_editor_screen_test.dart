@@ -1,0 +1,190 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pagescan/core/model/corners.dart';
+import 'package:pagescan/core/model/page_outline.dart';
+import 'package:pagescan/core/model/page_size.dart';
+import 'package:pagescan/core/model/page_size_choice.dart';
+import 'package:pagescan/ui/editor/outline_editor_screen.dart';
+import 'package:pagescan/ui/editor/outline_geometry.dart';
+import 'package:pagescan/ui/widgets/buttons.dart';
+
+class Harness {
+  final confirmed = <(PageOutline, PageSizeChoice)>[];
+  int retakes = 0;
+  int backs = 0;
+  Completer<PageOutline?>? detection;
+}
+
+Future<String> writePng(int width, int height) async {
+  final image = await createTestImage(width: width, height: height);
+  final png = await image.toByteData(format: ui.ImageByteFormat.png);
+  final dir = await Directory.systemTemp.createTemp('editor_test');
+  final file = File('${dir.path}/page.png');
+  await file.writeAsBytes(png!.buffer.asUint8List());
+  return file.path;
+}
+
+/// Decodes the photo into the image cache, so the screen gets it synchronously.
+Future<void> precache(String path) async {
+  final done = Completer<void>();
+  final stream = FileImage(File(path)).resolve(ImageConfiguration.empty);
+  final listener = ImageStreamListener(
+    (info, _) => done.complete(),
+    onError: (e, _) => done.completeError(e),
+  );
+  stream.addListener(listener);
+  await done.future;
+  stream.removeListener(listener);
+}
+
+Future<Harness> pumpEditor(
+  WidgetTester tester, {
+  PageOutline? outline,
+  bool autoDetected = true,
+}) async {
+  await tester.binding.setSurfaceSize(const Size(390, 844));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  final path = (await tester.runAsync(() async {
+    final p = await writePng(300, 400);
+    await precache(p);
+    return p;
+  }))!;
+  final h = Harness();
+  await tester.pumpWidget(
+    MaterialApp(
+      home: OutlineEditorScreen(
+        photoPath: path,
+        initialOutline: outline,
+        initialPageSize: const AutoPageSize(),
+        pageLabel: 'Adjust page 4',
+        autoDetected: autoDetected,
+        onConfirm: (o, s) => h.confirmed.add((o, s)),
+        onRetake: () => h.retakes++,
+        onBack: () => h.backs++,
+        onDetectAgain: () => (h.detection = Completer()).future,
+      ),
+    ),
+  );
+  await tester.pump();
+  return h;
+}
+
+Finder handle(EditorHandle h) => find.byKey(ValueKey(h));
+
+PrimaryButton flatten(WidgetTester tester) =>
+    tester.widget<PrimaryButton>(find.byType(PrimaryButton));
+
+Future<(PageOutline, PageSizeChoice)> confirm(
+  WidgetTester tester,
+  Harness h,
+) async {
+  await tester.tap(find.text('Flatten page'));
+  await tester.pump(kDoubleTapTimeout);
+  return h.confirmed.single;
+}
+
+Future<void> drag(WidgetTester tester, EditorHandle from, Offset by) async {
+  await tester.dragFrom(tester.getCenter(handle(from)), by);
+  await tester.pump(kDoubleTapTimeout);
+}
+
+void main() {
+  testWidgets('starts from an inset rectangle with a manual hint', (
+    tester,
+  ) async {
+    final h = await pumpEditor(tester, autoDetected: false);
+    expect(find.text('Adjust page 4'), findsOneWidget);
+    expect(find.text('Drag the corners to the page edges'), findsOneWidget);
+    final (outline, size) = await confirm(tester, h);
+    expect(outline, PageOutline(Corners.inset()));
+    expect(size, const AutoPageSize());
+  });
+
+  testWidgets('confirms the outline shaped by real gestures', (tester) async {
+    final h = await pumpEditor(
+      tester,
+      outline: PageOutline(Corners.inset(0.2)),
+    );
+    expect(find.text('Edges found for you'), findsOneWidget);
+    await drag(tester, const CornerHandle(1), const Offset(30, -30));
+    await drag(tester, const GhostHandle(Side.top), const Offset(0, -40));
+    final bottomLeft = tester.getCenter(handle(const CornerHandle(3)));
+    final bottomRight = tester.getCenter(handle(const CornerHandle(2)));
+    await tester.tapAt(Offset.lerp(bottomRight, bottomLeft, 0.25)!);
+    await tester.pump(kDoubleTapTimeout);
+    await tester.tap(find.text('A4'));
+    await tester.pump();
+
+    final (outline, size) = await confirm(tester, h);
+    expect(size, const FixedPageSize(A4()));
+    expect(outline.corners.topRight.x, greaterThan(0.8));
+    expect(outline.corners.topRight.y, lessThan(0.2));
+    expect(outline.pointsOn(Side.top).single.y, lessThan(0.2));
+    expect(outline.pointsOn(Side.bottom).single.x, closeTo(0.65, 0.01));
+  });
+
+  testWidgets('crossed corners turn Flatten off until they are dragged apart', (
+    tester,
+  ) async {
+    final h = await pumpEditor(
+      tester,
+      outline: PageOutline(Corners.inset(0.2)),
+    );
+    final topLeft = tester.getCenter(handle(const CornerHandle(0)));
+    final bottomRight = tester.getCenter(handle(const CornerHandle(2)));
+    await drag(
+      tester,
+      const CornerHandle(0),
+      bottomRight - topLeft + const Offset(20, 20),
+    );
+    expect(flatten(tester).onPressed, isNull);
+    expect(
+      find.text('The outline crosses itself. Drag the corners apart.'),
+      findsOneWidget,
+    );
+    await drag(
+      tester,
+      const CornerHandle(0),
+      topLeft - tester.getCenter(handle(const CornerHandle(0))),
+    );
+    expect(flatten(tester).onPressed, isNotNull);
+    await confirm(tester, h);
+    expect(h.confirmed, hasLength(1));
+  });
+
+  testWidgets('Find edges again replaces the outline, or keeps it on a miss', (
+    tester,
+  ) async {
+    final h = await pumpEditor(tester, autoDetected: false);
+    Future<void> detect(PageOutline? result) async {
+      await tester.tap(find.bySemanticsLabel('Find edges again'));
+      await tester.pump();
+      h.detection!.complete(result);
+      await tester.pump();
+    }
+
+    final found = PageOutline(Corners.inset(0.3));
+    await detect(found);
+    expect(find.text('Edges found for you'), findsOneWidget);
+    await detect(null);
+    expect(
+      find.text('No page found. Drag the corners yourself.'),
+      findsOneWidget,
+    );
+    final (outline, _) = await confirm(tester, h);
+    expect(outline, found);
+  });
+
+  testWidgets('Retake and Back report through their callbacks', (tester) async {
+    final h = await pumpEditor(tester);
+    await tester.tap(find.text('Retake'));
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await tester.pump(kDoubleTapTimeout);
+    expect((h.retakes, h.backs), (1, 1));
+  });
+}

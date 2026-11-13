@@ -172,6 +172,23 @@ void main() {
     ]);
   });
 
+  testWidgets('shows a magnifier only while a handle is dragged', (
+    tester,
+  ) async {
+    await pumpCanvas(tester, width: 400, height: 400);
+    final loupe = find.byKey(const Key('loupe'));
+    final from = tester.getCenter(handle(const CornerHandle(0)));
+    final gesture = await tester.startGesture(from);
+    await gesture.moveBy(const Offset(20, 20));
+    await tester.pump();
+    expect(loupe, findsOneWidget);
+    final finger = from + const Offset(20, 20);
+    expect(tester.getRect(loupe).contains(finger), isFalse);
+    await gesture.up();
+    await tester.pump(kDoubleTapTimeout);
+    expect(loupe, findsNothing);
+  });
+
   testWidgets('screen readers can nudge a corner and remove a side handle', (
     tester,
   ) async {

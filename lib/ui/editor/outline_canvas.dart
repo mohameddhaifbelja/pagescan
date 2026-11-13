@@ -10,6 +10,8 @@ import '../../core/model/page_outline.dart';
 import '../theme/tokens.dart';
 import 'outline_geometry.dart';
 
+const double _loupeSize = 112;
+const double _loupeScale = 2;
 const double _nudge = 0.01;
 
 const _moves = [
@@ -111,6 +113,23 @@ class _OutlineCanvasState extends State<OutlineCanvas> {
                   key: ValueKey(h),
                   rect: Rect.fromCircle(center: at, radius: handleReach),
                   child: _handleSemantics(h),
+                ),
+              if (drag != null)
+                Positioned.fromRect(
+                  key: const Key('loupe'),
+                  rect: Rect.fromCircle(
+                    center: loupeCenter(area, drag.finger, _loupeSize),
+                    radius: _loupeSize / 2,
+                  ),
+                  child: CustomPaint(
+                    painter: _LoupePainter(
+                      photo: photo,
+                      photoRect: fit.rect,
+                      curves: curves,
+                      target: drag.finger + drag.grab,
+                      color: color,
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -306,4 +325,64 @@ class _OutlinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_OutlinePainter old) => true;
+}
+
+/// The photo around [target], enlarged, with the outline and a crosshair.
+class _LoupePainter extends CustomPainter {
+  _LoupePainter({
+    required this.photo,
+    required this.photoRect,
+    required this.curves,
+    required this.target,
+    required this.color,
+  });
+
+  final ui.Image photo;
+  final Rect photoRect;
+  final Map<Side, List<Offset>> curves;
+  final Offset target;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.shortestSide / 2;
+    canvas
+      ..save()
+      ..clipPath(
+        Path()..addOval(Rect.fromCircle(center: center, radius: radius)),
+      )
+      ..drawColor(AppColors.darkGround, BlendMode.src)
+      ..translate(center.dx, center.dy)
+      ..scale(_loupeScale)
+      ..translate(-target.dx, -target.dy);
+    _drawPhoto(canvas, photo, photoRect);
+    canvas
+      ..drawPath(
+        _outlinePath(curves),
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..strokeJoin = StrokeJoin.round,
+      )
+      ..restore();
+    final white = Paint()
+      ..color = AppColors.onDark
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    canvas
+      ..drawLine(center.translate(0, -16), center.translate(0, 16), white)
+      ..drawLine(center.translate(-16, 0), center.translate(16, 0), white)
+      ..drawCircle(
+        center,
+        radius - 2,
+        white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4,
+      );
+  }
+
+  @override
+  bool shouldRepaint(_LoupePainter old) => true;
 }
