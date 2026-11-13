@@ -1,0 +1,214 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+
+import '../../core/document_store.dart';
+import '../../core/model/doc_page.dart';
+import '../../core/model/scan_document.dart';
+import '../../core/page_flattener.dart';
+import '../theme/tokens.dart';
+import 'arrow_button.dart';
+import 'document_edits.dart';
+import 'page_grid.dart';
+import 'page_tools.dart';
+import 'preview_cache.dart';
+import 'workspace_header.dart';
+
+/// One document's pages to select, filter, turn, retake, reorder and delete, saved after every change.
+class WorkspaceScreen extends StatefulWidget {
+  const WorkspaceScreen({
+    super.key,
+    required this.store,
+    required this.flattener,
+    required this.previewDirectory,
+    required this.documentId,
+    required this.onBack,
+    required this.onAddPage,
+    required this.onRetake,
+    required this.onRedoCorners,
+    required this.onReviewExport,
+  });
+
+  final DocumentStore store;
+  final PageFlattener flattener;
+
+  /// Where rendered previews are cached; the app's temporary directory is a good home.
+  final Directory previewDirectory;
+  final String documentId;
+  final VoidCallback onBack;
+
+  /// Scan a new page into the document after page [afterIndex]; -1 means first.
+  final ValueChanged<int> onAddPage;
+  final ValueChanged<String> onRetake;
+  final ValueChanged<String> onRedoCorners;
+  final VoidCallback onReviewExport;
+
+  @override
+  State<WorkspaceScreen> createState() => _WorkspaceScreenState();
+}
+
+/// Shown when the document was deleted elsewhere.
+const documentGone = 'This document was deleted.';
+
+class _WorkspaceScreenState extends State<WorkspaceScreen> {
+  late final _previews = PreviewCache(
+    flattener: widget.flattener,
+    directory: widget.previewDirectory,
+  );
+  late final StreamSubscription<void> _changes;
+
+  ScanDocument? _document;
+  String? _selectedId;
+  Future<void> _saves = Future.value();
+  var _pendingSaves = 0;
+  var _left = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _changes = widget.store.changes.listen((_) => _reload());
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    _changes.cancel();
+    super.dispose();
+  }
+
+  Future<void> _reload() async {
+    final document = await widget.store.get(widget.documentId);
+    if (!mounted || _pendingSaves > 0) return;
+    _show(document);
+  }
+
+  void _show(ScanDocument? document) {
+    if (document != null) return setState(() => _document = document);
+    if (_left) return;
+    _left = true;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text(documentGone)));
+    widget.onBack();
+  }
+
+  /// Shows [edit] at once and saves it on top of whatever the store holds, one save at a time.
+  Future<void> _apply(DocumentEdit edit) async {
+    setState(() => _document = edit(_document!));
+    _pendingSaves++;
+    final save = _saves.then(
+      (_) => saveEdit(widget.store, widget.documentId, edit),
+    );
+    _saves = save.then<void>((_) {}, onError: (Object _) {});
+    final ScanDocument? saved;
+    try {
+      saved = await save;
+    } finally {
+      _pendingSaves--;
+    }
+    if (mounted && _pendingSaves == 0) _show(saved);
+  }
+
+  void _select(String pageId) =>
+      setState(() => _selectedId = _selectedId == pageId ? null : pageId);
+
+  void _addPage(ScanDocument document) {
+    final selected = document.pages.indexWhere((p) => p.id == _selectedId);
+    widget.onAddPage(selected == -1 ? document.pages.length - 1 : selected);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final document = _document;
+    return Scaffold(
+      backgroundColor: AppColors.ground,
+      body: SafeArea(
+        child: document == null
+            ? const Center(child: CircularProgressIndicator())
+            : _workspace(document),
+      ),
+    );
+  }
+
+  Widget _workspace(ScanDocument document) {
+    final pages = document.pages;
+    final selected = pageOf(document, _selectedId);
+    return Column(
+      children: [
+        WorkspaceHeader(
+          document: document,
+          pageCount: pages.length,
+          onBack: widget.onBack,
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+            children: [
+              PageGrid(
+                pages: pages,
+                selectedId: selected?.id,
+                previews: _previews,
+                onTap: _select,
+                onAdd: () => _addPage(document),
+              ),
+              _hint(
+                'Hold and drag to reorder. '
+                'A new page lands after the selected one.',
+              ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+          child: selected == null
+              ? _hint('Tap a page to filter, turn, retake or delete it.')
+              : _tools(selected),
+        ),
+        _bottomBar(document),
+      ],
+    );
+  }
+
+  Widget _tools(DocPage page) => PageTools(
+    page: page,
+    onFilter: (f) => _apply(onPage(page.id, (d) => d.setFilter(page.id, f))),
+    onCorners: () => widget.onRedoCorners(page.id),
+    onRetake: () => widget.onRetake(page.id),
+    onTurnLeft: () => _apply(onPage(page.id, (d) => d.rotatePageLeft(page.id))),
+    onTurnRight: () =>
+        _apply(onPage(page.id, (d) => d.rotatePageRight(page.id))),
+  );
+
+  Widget _bottomBar(ScanDocument document) {
+    final hasPages = document.pages.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.all(AppSpace.s16),
+      child: Row(
+        spacing: AppSpace.s12,
+        children: [
+          Expanded(
+            child: ArrowButton(
+              label: 'Review and export',
+              onPressed: hasPages ? widget.onReviewExport : null,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _hint(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppSpace.s8,
+      AppSpace.s16,
+      AppSpace.s8,
+      AppSpace.s16,
+    ),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: AppType.caption.copyWith(color: AppColors.inkMuted),
+    ),
+  );
+}
