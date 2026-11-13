@@ -41,7 +41,7 @@ class ChipSelector<T> extends StatelessWidget {
         selected: on,
         onPressed: () => onSelected(option),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
           child: Center(
             child: Text(
               labelOf(option),
