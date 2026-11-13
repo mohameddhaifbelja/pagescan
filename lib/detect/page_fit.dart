@@ -29,8 +29,8 @@ const _onLinePx = 2.0;
 /// How far past the hull corner, as a share of the side, the straight run may extend.
 const _cornerSearchShare = 0.1;
 
-/// A nested page covers at most this share of the outer one, so the inner and outer trace of one edge do not count.
-const _maxNestedShare = 0.8;
+/// A nested page must cover this share of the frame, so a note, table or sunlit patch on the page never wins.
+const _minNestedFrameShare = 0.25;
 
 /// How much brighter, in grey levels, a nested page must be than the ring around it to count as a page on a desk.
 const _brighterBy = 30;
@@ -99,7 +99,7 @@ class PageFit {
 
 /// The best-scoring page among traced [boundaries], or null when none looks like a page.
 ///
-/// A page lying inside it and clearly brighter than the ring around it wins instead: a page on a desk.
+/// A large page lying well inside it and clearly brighter along every side wins instead: a page on a desk.
 PageFit? bestPageFit(
   Iterable<List<Pt>> boundaries,
   EdgeMap edges,
@@ -110,28 +110,28 @@ PageFit? bestPageFit(
   if (fits.isEmpty) return null;
   var best = fits.first;
   for (final inner in fits.skip(1)) {
-    if (_liesOn(inner, best, gray, edges.width)) best = inner;
+    if (_liesOn(inner, best, gray, edges)) best = inner;
   }
   return best;
 }
 
-/// True when [inner] sits well inside [outer], covers at most [_maxNestedShare] of it, and every side of it is [_brighterBy] brighter within than without.
-bool _liesOn(PageFit inner, PageFit outer, Uint8List gray, int width) {
+/// True when [inner] covers [_minNestedFrameShare] of the frame, sits well inside [outer], and every side of it is [_brighterBy] brighter within than without.
+bool _liesOn(PageFit inner, PageFit outer, Uint8List gray, EdgeMap frame) {
   final (a, b) = (inner.corners, outer.corners);
-  if (polygonArea(a) > _maxNestedShare * polygonArea(b)) return false;
+  final width = frame.width;
+  if (polygonArea(a) < _minNestedFrameShare * width * frame.height) {
+    return false;
+  }
   final margin = _nestedMarginShare * sqrt(polygonArea(b));
   final rim = [...b, b.first];
   if (!a.every((p) => _inside(p, b) && distanceToPolyline(p, rim) > margin)) {
     return false;
   }
-  final centre = a.reduce((p, q) => p + q) * (1 / a.length);
   for (var i = 0; i < a.length; i++) {
     final (from, to) = (a[i], a[(i + 1) % a.length]);
     final d = to - from;
-    var normal = Pt(-d.y, d.x) * (_sideProbePx / d.magnitude);
-    if ((centre - from).x * normal.x + (centre - from).y * normal.y < 0) {
-      normal = normal * -1.0;
-    }
+    // Corners run clockwise on screen, so this normal points into the page.
+    final normal = Pt(-d.y, d.x) * (_sideProbePx / d.magnitude);
     var contrast = 0;
     for (var k = 0; k < _sideSamples; k++) {
       final p = from + d * (0.2 + 0.6 * k / (_sideSamples - 1));

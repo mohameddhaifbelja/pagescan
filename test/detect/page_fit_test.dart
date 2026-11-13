@@ -130,7 +130,7 @@ void main() {
   });
 
   group('bestPageFit', () {
-    const inner = [Pt(120, 110), Pt(290, 125), Pt(275, 370), Pt(105, 350)];
+    const inner = [Pt(110, 95), Pt(305, 110), Pt(290, 385), Pt(95, 365)];
     final edges = _edges([..._trace(_skewed), ..._trace(inner)]);
     final boundaries = [_trace(inner), _trace(_skewed)];
 
@@ -150,6 +150,32 @@ void main() {
       final gray = _gray(40, {_skewed: 220, inner: 245});
       final fit = bestPageFit(boundaries, edges, gray)!;
       expect(_worstCornerError(fit, _skewed), lessThan(1));
+    });
+
+    test(
+      'keeps the larger outline when the brighter one is small in the frame',
+      () {
+        const note = [Pt(130, 150), Pt(280, 160), Pt(270, 330), Pt(125, 320)];
+        final gray = _gray(40, {_skewed: 190, note: 245});
+        final fit = bestPageFit(
+          [_trace(note), _trace(_skewed)],
+          _edges([..._trace(_skewed), ..._trace(note)]),
+          gray,
+        )!;
+        expect(_worstCornerError(fit, _skewed), lessThan(1));
+      },
+    );
+
+    test('keeps the larger outline when the brighter one lies beside it', () {
+      const left = [Pt(20, 60), Pt(230, 60), Pt(230, 450), Pt(20, 450)];
+      const right = [Pt(250, 60), Pt(390, 60), Pt(390, 450), Pt(250, 450)];
+      final gray = _gray(40, {left: 190, right: 245});
+      final fit = bestPageFit(
+        [_trace(right), _trace(left)],
+        _edges([..._trace(left), ..._trace(right)]),
+        gray,
+      )!;
+      expect(_worstCornerError(fit, left), lessThan(1));
     });
   });
 
