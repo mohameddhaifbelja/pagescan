@@ -10,6 +10,7 @@ const _maxDpi = 300.0;
 const _mmPerInch = 25.4;
 
 /// A Pixel 7 main camera is 24 mm equivalent: its focal length is 24 / 43.27 of the image diagonal.
+// Assumed even for gallery photos: estimating the focal from 4 noisy corners was off by up to 80%.
 const _typicalFocalPerDiagonal = 0.555;
 
 /// The flattened size of [outline] in an [imageWidth] x [imageHeight] photo.
@@ -70,8 +71,7 @@ typedef _V3 = (double, double, double);
 
 /// Width over height of the rectangle whose photo is [c] (Zhang and He, "Whiteboard scanning", 2007).
 ///
-/// The focal length comes from the quad when both vanishing points are finite and give a
-/// plausible lens, else from [_typicalFocalPerDiagonal]; the principal point is the image centre.
+/// Assumes a [_typicalFocalPerDiagonal] lens centred on the image.
 double _trueAspect(Corners c, int w, int h) {
   _V3 m(NormPoint p) => (p.x * w - w / 2, p.y * h - h / 2, 1);
   final m1 = m(c.topLeft);
@@ -83,14 +83,7 @@ double _trueAspect(Corners c, int w, int h) {
   final n2 = _minus(_scale(m2, k2), m1);
   final n3 = _minus(_scale(m3, k3), m1);
   final diagonal = math.sqrt(w * w + h * h.toDouble());
-  final estimated = -(n2.$1 * n3.$1 + n2.$2 * n3.$2) / (n2.$3 * n3.$3);
-  final plausible =
-      estimated.isFinite &&
-      estimated > math.pow(0.2 * diagonal, 2) &&
-      estimated < math.pow(5 * diagonal, 2);
-  final f2 = plausible
-      ? estimated
-      : math.pow(_typicalFocalPerDiagonal * diagonal, 2);
+  final f2 = math.pow(_typicalFocalPerDiagonal * diagonal, 2);
   double norm(_V3 n) => (n.$1 * n.$1 + n.$2 * n.$2) / f2 + n.$3 * n.$3;
   return math.sqrt(norm(n2) / norm(n3));
 }

@@ -15,15 +15,34 @@ void checkOutline(PageOutline outline) {
       'is not a valid page outline',
     );
   }
-  for (final (a, b) in [(Side.top, Side.bottom), (Side.right, Side.left)]) {
-    if (_polylinesCross(outline.sideCurve(a), outline.sideCurve(b))) {
-      throw ArgumentError.value(
-        outline,
-        'outline',
-        'its ${a.name} side crosses its ${b.name} side',
-      );
+  if (_folds(PageMapping(outline, 1, 1))) {
+    throw ArgumentError.value(outline, 'outline', 'folds over itself');
+  }
+}
+
+const _foldGrid = 32;
+
+/// True when some cell of a [_foldGrid]² grid over the page maps with zero or reversed area.
+bool _folds(PageMapping map) {
+  final p = [
+    for (var j = 0; j <= _foldGrid; j++)
+      [
+        for (var i = 0; i <= _foldGrid; i++)
+          map.apply(i / _foldGrid, j / _foldGrid),
+      ],
+  ];
+  for (var j = 0; j < _foldGrid; j++) {
+    for (var i = 0; i < _foldGrid; i++) {
+      final (ax, ay) = p[j][i];
+      final (bx, by) = p[j][i + 1];
+      final (cx, cy) = p[j + 1][i + 1];
+      final (dx, dy) = p[j + 1][i];
+      // Twice the signed area via the diagonals; positive for a clockwise page with y down.
+      final area = (cx - ax) * (dy - by) - (cy - ay) * (dx - bx);
+      if (!(area > 0)) return true;
     }
   }
+  return false;
 }
 
 /// Maps the output page's (u, v) in [0, 1]² to source pixels, sending each rectangle edge onto its side curve.
@@ -113,20 +132,4 @@ final class _ArcCurve {
     final (bx, by) = _points[hi];
     return (ax + (bx - ax) * f, ay + (by - ay) * f);
   }
-}
-
-bool _polylinesCross(List<NormPoint> a, List<NormPoint> b) {
-  for (var i = 0; i + 1 < a.length; i++) {
-    for (var j = 0; j + 1 < b.length; j++) {
-      if (_segmentsCross(a[i], a[i + 1], b[j], b[j + 1])) return true;
-    }
-  }
-  return false;
-}
-
-bool _segmentsCross(NormPoint p, NormPoint q, NormPoint r, NormPoint s) {
-  double side(NormPoint a, NormPoint b, NormPoint c) =>
-      (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-  return side(p, q, r) * side(p, q, s) <= 0 &&
-      side(r, s, p) * side(r, s, q) <= 0;
 }

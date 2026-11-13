@@ -29,6 +29,30 @@ void main() {
     expect(() => readRgb(path), failsWith(FlattenFailure.sourceUndecodable));
   });
 
+  test('an empty file fails as sourceUndecodable', () {
+    final path = '${dir.path}/empty.jpg';
+    File(path).writeAsBytesSync(const []);
+    expect(() => readRgb(path), failsWith(FlattenFailure.sourceUndecodable));
+  });
+
+  test('writing leaves only the final file', () {
+    final path = '${dir.path}/out.jpg';
+    writeJpeg(Raster(4, 4, 3, Uint8List(48)), path);
+    expect(File(path).existsSync(), isTrue);
+    expect(dir.listSync().map((e) => e.path), isNot(contains('$path.tmp')));
+  });
+
+  test('a failed write leaves no file at the final path', () {
+    final path = '${dir.path}/out.jpg';
+    final tmp = Directory('$path.tmp')..createSync();
+    expect(
+      () => writeJpeg(Raster(4, 4, 3, Uint8List(48)), path),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(File(path).existsSync(), isFalse);
+    tmp.deleteSync();
+  });
+
   test('a JPEG with an EXIF quarter turn is read upright', () {
     final image = img.Image(width: 16, height: 8);
     for (var y = 0; y < 8; y++) {

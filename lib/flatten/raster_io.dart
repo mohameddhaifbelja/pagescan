@@ -25,7 +25,14 @@ Raster readRgb(String path) {
   if (!file.existsSync()) {
     throw FlattenException(FlattenFailure.sourceMissing, path);
   }
-  final decoded = img.decodeImage(file.readAsBytesSync());
+  final img.Image? decoded;
+  try {
+    decoded = img.decodeImage(file.readAsBytesSync());
+  } on RangeError catch (e) {
+    throw FlattenException(FlattenFailure.sourceUndecodable, '$path: $e');
+  } on FormatException catch (e) {
+    throw FlattenException(FlattenFailure.sourceUndecodable, '$path: $e');
+  }
   if (decoded == null) {
     throw FlattenException(FlattenFailure.sourceUndecodable, path);
   }
@@ -41,7 +48,7 @@ Raster readRgb(String path) {
   );
 }
 
-/// Encodes [raster] as a JPEG at [path].
+/// Encodes [raster] as a JPEG at [path], replacing it only once fully written.
 void writeJpeg(Raster raster, String path) {
   final image = img.Image.fromBytes(
     width: raster.width,
@@ -51,7 +58,8 @@ void writeJpeg(Raster raster, String path) {
   );
   // The JPEG encoder reads one-channel pixels as red only, so widen gray to RGB.
   final rgb = raster.channels == 1 ? image.convert(numChannels: 3) : image;
-  File(
-    path,
-  ).writeAsBytesSync(img.encodeJpg(rgb, quality: _jpegQuality), flush: true);
+  // A truncated JPEG still decodes, so a half-written file must never sit at [path].
+  File('$path.tmp')
+    ..writeAsBytesSync(img.encodeJpg(rgb, quality: _jpegQuality), flush: true)
+    ..renameSync(path);
 }
