@@ -182,6 +182,54 @@ void main() {
     ]);
   });
 
+  testWidgets('shows a magnifier only while a handle is dragged', (
+    tester,
+  ) async {
+    await pumpCanvas(tester, width: 400, height: 400);
+    final loupe = find.byKey(const Key('loupe'));
+    final from = tester.getCenter(handle(const CornerHandle(0)));
+    final gesture = await tester.startGesture(from);
+    await gesture.moveBy(const Offset(20, 20));
+    await tester.pump();
+    expect(loupe, findsOneWidget);
+    final finger = from + const Offset(20, 20);
+    expect(tester.getRect(loupe).contains(finger), isFalse);
+    await gesture.up();
+    await tester.pump(kDoubleTapTimeout);
+    expect(loupe, findsNothing);
+  });
+
+  testWidgets(
+    'the magnifier centres on the handle, not a finger past the photo',
+    (tester) async {
+      await pumpCanvas(tester, width: 400, height: 400);
+      final fit = fitOf(tester, 400, 400);
+      final from = tester.getCenter(handle(const CornerHandle(0)));
+      final past = Offset(fit.rect.left - 30, from.dy) - from;
+      final gesture = await tester.startGesture(from);
+      await gesture.moveBy(past);
+      await tester.pump();
+      final target =
+          tester
+                  .widget<CustomPaint>(
+                    find.descendant(
+                      of: find.byKey(const Key('loupe')),
+                      matching: find.byType(CustomPaint),
+                    ),
+                  )
+                  .painter
+              as LoupePainter;
+      final local = ImageFit(
+        const Size(400, 400),
+        (Offset.zero & canvasSize).deflate(16),
+      );
+      expect(target.target, local.toDisplay(outlineOf(tester).corners.topLeft));
+      expect(target.target.dx, local.rect.left);
+      await gesture.up();
+      await tester.pump();
+    },
+  );
+
   testWidgets('a tapped side handle can be dragged straight away', (
     tester,
   ) async {
@@ -318,7 +366,10 @@ void main() {
   ) async {
     await pumpCanvas(tester, width: 400, height: 400, accepts: false);
     final from = tester.getCenter(handle(const GhostHandle(Side.top)));
-    await tester.dragFrom(from, const Offset(0, -40));
+    final gesture = await tester.startGesture(from);
+    await gesture.moveBy(const Offset(0, -40));
+    await tester.pump();
+    await gesture.up();
     await tester.pump();
     expect(outlineOf(tester), PageOutline(Corners.inset(0.2)));
   });

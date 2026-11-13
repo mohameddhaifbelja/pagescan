@@ -11,6 +11,8 @@ import '../../core/model/page_outline.dart';
 import '../theme/tokens.dart';
 import 'outline_geometry.dart';
 
+const double _loupeSize = 112;
+const double _loupeScale = 2;
 const double _nudge = 0.01;
 
 const _moves = [
@@ -125,6 +127,34 @@ class _OutlineCanvasState extends State<OutlineCanvas> {
                     radius: handleReach,
                   ),
                   child: _handleSemantics(outline, h, p),
+                ),
+              if (_drag case final drag?)
+                Positioned.fromRect(
+                  key: const Key('loupe'),
+                  rect: Rect.fromCircle(
+                    center: loupeCenter(
+                      constraints.biggest,
+                      drag.at,
+                      _loupeSize,
+                    ),
+                    radius: _loupeSize / 2,
+                  ),
+                  child: CustomPaint(
+                    painter: LoupePainter(
+                      photo: photo,
+                      photoRect: fit.rect,
+                      curves: curves,
+                      target: fit.toDisplay(
+                        handles
+                            .firstWhere(
+                              (h) => h.$1 == drag.handle,
+                              orElse: () => (drag.handle, fit.toNorm(drag.at)),
+                            )
+                            .$2,
+                      ),
+                      color: color,
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -327,4 +357,64 @@ class _OutlinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_OutlinePainter old) => true;
+}
+
+/// The photo around [target], enlarged, with the outline and a crosshair.
+class LoupePainter extends CustomPainter {
+  LoupePainter({
+    required this.photo,
+    required this.photoRect,
+    required this.curves,
+    required this.target,
+    required this.color,
+  });
+
+  final ui.Image photo;
+  final Rect photoRect;
+  final Map<Side, List<Offset>> curves;
+  final Offset target;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.shortestSide / 2;
+    canvas
+      ..save()
+      ..clipPath(
+        Path()..addOval(Rect.fromCircle(center: center, radius: radius)),
+      )
+      ..drawColor(AppColors.darkGround, BlendMode.src)
+      ..translate(center.dx, center.dy)
+      ..scale(_loupeScale)
+      ..translate(-target.dx, -target.dy);
+    _drawPhoto(canvas, photo, photoRect);
+    canvas
+      ..drawPath(
+        _outlinePath(curves),
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..strokeJoin = StrokeJoin.round,
+      )
+      ..restore();
+    final white = Paint()
+      ..color = AppColors.onDark
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    canvas
+      ..drawLine(center.translate(0, -16), center.translate(0, 16), white)
+      ..drawLine(center.translate(-16, 0), center.translate(16, 0), white)
+      ..drawCircle(
+        center,
+        radius - 2,
+        white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4,
+      );
+  }
+
+  @override
+  bool shouldRepaint(LoupePainter old) => true;
 }
