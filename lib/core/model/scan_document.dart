@@ -17,7 +17,20 @@ class ScanDocument {
     List<DocPage> pages = const [],
   }) : pages = List.unmodifiable(pages);
 
-  factory ScanDocument.fromJson(Map<String, Object?> json) => ScanDocument(
+  /// Parses what [toJson] wrote; any malformed input throws [FormatException].
+  factory ScanDocument.fromJson(Map<String, Object?> json) {
+    try {
+      return ScanDocument._fromJson(json);
+    } on TypeError catch (e) {
+      throw FormatException('malformed document: $e');
+    } on StateError catch (e) {
+      throw FormatException('malformed document: $e');
+    } on ArgumentError catch (e) {
+      throw FormatException('malformed document: $e');
+    }
+  }
+
+  factory ScanDocument._fromJson(Map<String, Object?> json) => ScanDocument(
     id: json['id'] as String,
     name: json['name'] as String,
     createdAt: DateTime.parse(json['createdAt'] as String),

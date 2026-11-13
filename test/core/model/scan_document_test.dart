@@ -129,5 +129,44 @@ void main() {
       );
       expect(jsonEncode(decoded.toJson()), json);
     });
+
+    test('fromJson throws only FormatException on malformed input', () {
+      Map<String, Object?> json() =>
+          jsonDecode(jsonEncode(doc('ab').toJson())) as Map<String, Object?>;
+      Map<String, Object?> firstPage(Map<String, Object?> d) =>
+          (d['pages']! as List<Object?>).first! as Map<String, Object?>;
+      Map<String, Object?> outline(Map<String, Object?> d) =>
+          firstPage(d)['outline']! as Map<String, Object?>;
+      final rows = <String, void Function(Map<String, Object?>)>{
+        'truncated manifest': (d) =>
+            d.removeWhere((k, _) => k != 'id' && k != 'name'),
+        'missing id': (d) => d.remove('id'),
+        'name not a string': (d) => d['name'] = 3,
+        'bad date': (d) => d['createdAt'] = 'yesterday',
+        'unknown status': (d) => d['status'] = 'lost',
+        'unknown page size': (d) => d['pageSize'] = {'kind': 'a9'},
+        'pages not a list': (d) => d['pages'] = 'ab',
+        'page not a map': (d) => d['pages'] = [1],
+        'unknown filter': (d) => firstPage(d)['filter'] = 'sepia',
+        'quarter turns out of range': (d) => firstPage(d)['quarterTurns'] = 7,
+        'three corners': (d) =>
+            (outline(d)['corners']! as List<Object?>).removeLast(),
+        'four points on a side': (d) => outline(d)['top'] = [
+          for (var i = 1; i <= 4; i++) [i / 5, 0.1],
+        ],
+        'point not a pair': (d) => outline(d)['top'] = [
+          [0.5],
+        ],
+      };
+      for (final MapEntry(:key, :value) in rows.entries) {
+        final bad = json();
+        value(bad);
+        expect(
+          () => ScanDocument.fromJson(bad),
+          throwsFormatException,
+          reason: key,
+        );
+      }
+    });
   });
 }

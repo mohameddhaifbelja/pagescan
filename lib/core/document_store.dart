@@ -2,7 +2,7 @@ import 'model/scan_document.dart';
 
 /// Persists documents and owns the image files their pages reference.
 abstract interface class DocumentStore {
-  /// Every document, most recently updated first.
+  /// Every readable document, most recently updated first; one it cannot read is skipped and reported, never rewritten or deleted.
   Future<List<ScanDocument>> list();
 
   Future<ScanDocument?> get(String id);
