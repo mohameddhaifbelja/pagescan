@@ -132,8 +132,11 @@ void main() {
           'at $width px, text scale $scale, the buttons read in full',
           (tester) async {
             await phone(tester, width, textScale: scale);
-            expectNothingCut(tester, within: find.byType(PrimaryButton));
-            expectNothingCut(tester, within: find.text('Back to your scans'));
+            await expectNothingCut(tester, within: find.byType(PrimaryButton));
+            await expectNothingCut(
+              tester,
+              within: find.text('Back to your scans'),
+            );
           },
         );
       }
@@ -154,8 +157,8 @@ void main() {
           tester.getSize(name).width,
           greaterThanOrEqualTo(tester.getSize(card.first).width / 2),
         );
-        expectNothingCut(tester, within: find.text('Back to your scans'));
-        expectNothingCut(tester, within: find.text('Share again'));
+        await expectNothingCut(tester, within: find.text('Back to your scans'));
+        await expectNothingCut(tester, within: find.text('Share again'));
         expect(tester.takeException(), isNull);
       });
     }

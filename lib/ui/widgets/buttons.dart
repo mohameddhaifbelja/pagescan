@@ -79,6 +79,7 @@ class TintButton extends StatelessWidget {
       onPressed: onPressed,
       decoration: _fill,
       foreground: AppColors.accent,
+      side: AppSpace.s24,
     );
   }
 }
@@ -92,6 +93,7 @@ class _LabelButton extends StatelessWidget {
     required this.foreground,
     this.trailingIcon,
     this.overlay,
+    this.side = AppSpace.s16,
   });
 
   final String label;
@@ -101,16 +103,14 @@ class _LabelButton extends StatelessWidget {
   final BoxDecoration decoration;
   final Color foreground;
   final BoxDecoration? overlay;
+  final double side;
 
   @override
   Widget build(BuildContext context) {
     final content = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: _height),
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.s16,
-          vertical: AppSpace.s8,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: side, vertical: AppSpace.s8),
         child: Align(
           widthFactor: 1,
           heightFactor: 1,

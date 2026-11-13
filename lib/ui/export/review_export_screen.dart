@@ -18,8 +18,8 @@ import 'page_preview_pager.dart';
 import 'page_size_field.dart';
 import 'segmented_track.dart';
 
-/// Bar width, in unscaled text pixels, below which Save stacks over Share; with the app font 144 cuts "Share PDF" and 164 fits.
-const _barOneRowWidth = 160;
+/// Bar width, in unscaled text pixels, below which Save stacks over Share; with the app font 180 breaks "Share PDF" mid-word.
+const _barOneRowWidth = 186;
 
 /// "Looks good?": swipe the pages, name the file, pick PDF or images and the page size, then save or share.
 class ReviewExportScreen extends StatefulWidget {
@@ -338,9 +338,14 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
                   onChanged: (_) => _flow.dismissFailure(),
                   style: AppType.title.copyWith(color: AppColors.ink),
                   // An empty-only hint, so its second line at large text never holds a typed name's height.
-                  decoration: InputDecoration.collapsed(
+                  decoration: InputDecoration(
                     hintText: name.text.isEmpty ? 'File name' : null,
                     hintMaxLines: 2,
+                    isCollapsed: true,
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                      vertical: AppSpace.s12,
+                    ),
                   ),
                 ),
               ),

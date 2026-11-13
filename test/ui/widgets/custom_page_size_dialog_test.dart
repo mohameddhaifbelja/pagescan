@@ -56,6 +56,21 @@ void main() {
     expect(results, [CustomPageSize(100.5, 150)]);
   });
 
+  testWidgets('accepts 1000 mm and refuses 1001', (tester) async {
+    final results = await open(tester);
+
+    await tester.enterText(find.byKey(const Key('custom-width')), '1001');
+    await tester.tap(find.text('OK'));
+    await tester.pump();
+    expect(find.text('Enter 1 to 1000 mm'), findsOneWidget);
+    expect(results, isEmpty);
+
+    await tester.enterText(find.byKey(const Key('custom-width')), '1000');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(results, [CustomPageSize(1000, 297)]);
+  });
+
   testWidgets('cancel returns nothing', (tester) async {
     final results = await open(tester);
 
@@ -81,7 +96,7 @@ void main() {
           await tester.tap(find.text('OK'));
           await tester.pump();
 
-          expectNothingCut(tester);
+          await expectNothingCut(tester);
           for (final button in ['Cancel', 'OK']) {
             final tap = find.ancestor(
               of: find.text(button),

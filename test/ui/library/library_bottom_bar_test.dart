@@ -81,7 +81,7 @@ void main() {
               ),
             );
 
-            expectNothingCut(tester);
+            await expectNothingCut(tester);
             for (final label in ['Scan a page', 'Import']) {
               final button = find.ancestor(
                 of: find.text(label),

@@ -43,7 +43,7 @@ void main() {
               ),
             );
 
-            expectNothingCut(tester);
+            await expectNothingCut(tester);
           },
         );
       }

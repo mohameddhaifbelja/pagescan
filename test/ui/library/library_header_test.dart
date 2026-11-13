@@ -71,7 +71,7 @@ void main() {
             ),
           );
 
-          expectNothingCut(tester, within: find.byType(TextField));
+          await expectNothingCut(tester, within: find.byType(TextField));
         });
       }
     }

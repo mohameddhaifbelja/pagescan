@@ -65,6 +65,17 @@ void main() {
     expect(sizes.every((s) => s.height >= 48), isTrue);
   });
 
+  testWidgets('chips sit 8 px apart on a 393 px phone', (tester) async {
+    phone(tester, width: 393);
+    await tester.pumpWidget(_selector(selected: _Size.auto));
+
+    Rect chip(String label) => tester.getRect(
+      find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
+    );
+    expect(chip('A4').left - chip('Auto').right, 8);
+    expect(chip('Letter').left - chip('A4').right, 8);
+  });
+
   testWidgets('the selected chip is announced as selected', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(_selector(selected: _Size.letter));
@@ -142,14 +153,14 @@ void main() {
     expect(y('Enhance'), y('Original'));
     expect(y('Gray'), greaterThan(y('Original')));
     expect(y('B&W'), y('Gray'));
-    expectNothingCut(tester);
+    await expectNothingCut(tester);
   });
 
   group('with the real font', () {
     setUpAll(loadAppFont);
 
     for (final width in phoneWidths) {
-      for (final scale in textScales) {
+      for (final scale in fineTextScales) {
         testWidgets(
           'at $width px, text scale $scale, every chip reads in full',
           (tester) async {
@@ -170,7 +181,7 @@ void main() {
                   ),
                 );
 
-                expectNothingCut(tester);
+                await expectNothingCut(tester);
                 for (final label in labels) {
                   final chip = find.ancestor(
                     of: find.text(label),
