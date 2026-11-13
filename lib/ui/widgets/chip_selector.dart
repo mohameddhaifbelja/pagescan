@@ -40,13 +40,16 @@ class ChipSelector<T> extends StatelessWidget {
         ),
         selected: on,
         onPressed: () => onSelected(option),
-        child: Center(
-          child: Text(
-            labelOf(option),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: style.copyWith(
-              color: on ? tone.selectedText : tone.idleText,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8),
+          child: Center(
+            child: Text(
+              labelOf(option),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style.copyWith(
+                color: on ? tone.selectedText : tone.idleText,
+              ),
             ),
           ),
         ),

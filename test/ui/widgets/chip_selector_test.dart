@@ -86,6 +86,10 @@ void main() {
 
     expect(_fill(tester, 'Auto'), AppColors.ink);
     expect(_fill(tester, 'A4'), AppColors.inkTint);
+    expect(
+      tester.widget<Text>(find.text('Auto')).style?.color,
+      AppColors.surface,
+    );
   });
 
   testWidgets('dark chips are white when selected, on-dark otherwise', (
@@ -96,10 +100,46 @@ void main() {
     );
 
     expect(_fill(tester, 'Auto'), AppColors.onDark);
+    expect(tester.widget<Text>(find.text('Auto')).style?.color, AppColors.ink);
     expect(_fill(tester, 'A4'), AppColors.onDarkSurface);
     expect(
       tester.widget<Text>(find.text('A4')).style?.color,
       AppColors.onDarkBody,
     );
+  });
+
+  testWidgets('long labels at double text size fit inside 8px padding', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    const labels = ['Original', 'Enhance', 'Gray', 'B&W'];
+    await tester.pumpWidget(
+      host(
+        SizedBox(
+          width: 320,
+          child: ChipSelector<String>(
+            options: labels,
+            selected: 'Original',
+            labelOf: (label) => label,
+            onSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    for (final label in labels) {
+      final chip = tester.getSize(
+        find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
+      );
+      expect(
+        tester.getSize(find.text(label)).width,
+        lessThanOrEqualTo(chip.width - 16),
+      );
+      expect(find.bySemanticsLabel(label), findsOneWidget);
+    }
+    semantics.dispose();
   });
 }
