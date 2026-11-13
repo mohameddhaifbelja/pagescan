@@ -27,6 +27,24 @@ String _save(img.Image image, String name) => (File(
 
 late Directory _dir;
 
+/// Resident memory of this process in kB, from /proc.
+int _rssKb() => int.parse(
+  File('/proc/self/status')
+      .readAsLinesSync()
+      .firstWhere((l) => l.startsWith('VmRSS'))
+      .split(RegExp(r'\s+'))[1],
+);
+
+/// A 360 x 480 blocky texture that traces into a few hundred small contours.
+Uint8List _clutter() {
+  final random = Random(1);
+  return Uint8List.fromList([
+    for (var y = 0; y < 480; y++)
+      for (var x = 0; x < 360; x++)
+        (x ~/ 6 + y ~/ 6) % 3 == 0 || random.nextInt(9) == 0 ? 200 : 60,
+  ]);
+}
+
 void main() {
   setUpAll(() => _dir = Directory.systemTemp.createTempSync('cv_trace'));
   tearDownAll(() => _dir.deleteSync(recursive: true));
@@ -59,6 +77,25 @@ void main() {
       gray.dispose();
     });
 
+    test(
+      'gives null for a JPEG cut short, which the decoder would half-read',
+      () {
+        final bytes = img.encodeJpg(_scene());
+        final cut = File('${_dir.path}/cut.jpg')
+          ..writeAsBytesSync(bytes.sublist(0, (bytes.length * 0.4).round()));
+        expect(readGray(cut.path), isNull);
+      },
+    );
+
+    test('reads a JPEG padded with zero bytes after its end marker', () {
+      final padded = File(
+        '${_dir.path}/padded.jpg',
+      )..writeAsBytesSync([...img.encodeJpg(_scene()), ...List.filled(512, 0)]);
+      final gray = readGray(padded.path)!;
+      expect((gray.cols, gray.rows), (_w, _h));
+      gray.dispose();
+    });
+
     test('gives null for a file that is not an image', () {
       final file = File('${_dir.path}/notes.jpg')..writeAsStringSync('text');
       expect(readGray(file.path), isNull);
@@ -86,4 +123,18 @@ void main() {
         .reduce(max);
     expect(widest, closeTo((0.82 - 0.14) * 600, 6));
   });
+
+  test('traceGray does not grow native memory on every call', () {
+    final gray = grayFromLuma(_clutter(), 360, 480, 360);
+    addTearDown(gray.dispose);
+    for (var i = 0; i < 50; i++) {
+      traceGray(gray);
+    }
+    final before = _rssKb();
+    for (var i = 0; i < 400; i++) {
+      traceGray(gray);
+    }
+    // Leaking each contour wrapper grew about 125 kB per call; allow 30.
+    expect(_rssKb() - before, lessThan(400 * 30));
+  }, skip: !Platform.isLinux);
 }

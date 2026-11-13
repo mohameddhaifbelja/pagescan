@@ -24,6 +24,9 @@ void main() {
     expect(lines.first, startsWith('PASS page.jpg: worst corner'));
     expect(lines[1], 'PASS blank.jpg: no page, as expected');
     expect(lines[2], startsWith('FAIL off_by_50px.jpg: worst corner'));
-    expect(lines.last, 'hit rate 2/3 = 66.7% (bar 90%: not met)');
+    expect(
+      lines.last,
+      'hit rate 2/3 = 66.7% (bar 90%: not met); wrong page found 1/3',
+    );
   });
 }

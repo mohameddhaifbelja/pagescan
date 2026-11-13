@@ -8,6 +8,7 @@ environment:
 
 dependencies:
   camera: ^0.12.0+2
+  ffi: ^2.2.0
   flutter:
     sdk: flutter
   image: ">=4.10.2 <4.11.0"
@@ -27,6 +28,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/fonts/OFL.txt
   fonts:
     - family: PlusJakartaSans
       fonts:

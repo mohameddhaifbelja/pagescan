@@ -152,7 +152,7 @@ Put the photos in one folder with a `truth.json` beside them:
 
 ```json
 {
-  "tolerance_px": 30,
+  "tolerance": 0.00587,
   "photos": [
     {"file": "IMG_001.jpg", "width": 3072, "height": 4080,
      "corners": [[412, 380], [2650, 455], [2700, 3720], [350, 3650]]},
@@ -163,14 +163,17 @@ Put the photos in one folder with a `truth.json` beside them:
 
 `width`, `height` and `corners` are pixels of the photo as it is viewed
 (EXIF rotation applied), corners in any order; `null` means the photo shows
-no page and passes only when nothing is found. Then run:
+no page and passes only when nothing is found. `tolerance` is the largest
+corner miss that still passes, as a share of the photo diagonal; left out, it
+is 30 px on a 3072 x 4080 photo (0.00587). Then run:
 
 ```sh
 tool/flutter.sh test tool/eval_photos_test.dart --dart-define=truth=/abs/path/truth.json
 ```
 
 It prints PASS or FAIL per photo with the worst corner miss in pixels, then
-the hit rate, and fails below the 90% bar. `test/detect/fixtures/eval/` is a
+the hit rate and how many photos got a wrong page (a page off by more than the
+tolerance, or one found where there is none), and fails below the 90% bar. `test/detect/fixtures/eval/` is a
 three-photo example.
 
 ## Known limits
