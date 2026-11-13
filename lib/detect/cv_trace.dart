@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:ffi/ffi.dart';
 import 'package:opencv_dart/opencv_dart.dart' as cv;
 
 import 'page_fit.dart';
@@ -18,8 +20,9 @@ const _minWorkingSide = 640;
 /// The edges and boundaries one OpenCV pass finds in a grayscale image.
 typedef Trace = ({List<List<Pt>> boundaries, EdgeMap edges});
 
-/// Reads the photo at [path] as grayscale, upright per its EXIF tag, shrunk by the JPEG decoder; null when unreadable.
+/// Reads the photo at [path] as grayscale, upright per its EXIF tag, shrunk by the JPEG decoder; null when unreadable or a cut-short JPEG.
 cv.Mat? readGray(String path) {
+  if (_isTruncatedJpeg(path)) return null;
   for (final flags in [
     cv.IMREAD_REDUCED_GRAYSCALE_4,
     cv.IMREAD_REDUCED_GRAYSCALE_2,
@@ -37,6 +40,33 @@ cv.Mat? readGray(String path) {
     gray.dispose();
   }
   throw StateError('unreachable');
+}
+
+/// Bytes read from the end of a JPEG to find its end marker past any zero padding.
+const _jpegTailBytes = 64 * 1024;
+
+/// True for a JPEG whose last non-zero bytes are not the end marker FF D9: the decoder would return a half-grey image.
+bool _isTruncatedJpeg(String path) {
+  final file = File(path);
+  if (!file.existsSync()) return false;
+  final raf = file.openSync();
+  try {
+    final length = raf.lengthSync();
+    if (length < 4) return false;
+    if (raf.readSync(2) case [0xFF, 0xD8]) {
+      final start = max(2, length - _jpegTailBytes);
+      raf.setPositionSync(start);
+      final tail = raf.readSync(length - start);
+      var end = tail.length;
+      while (end > 0 && tail[end - 1] == 0) {
+        end--;
+      }
+      return end < 2 || tail[end - 2] != 0xFF || tail[end - 1] != 0xD9;
+    }
+    return false;
+  } finally {
+    raf.closeSync();
+  }
 }
 
 /// Copies [height] rows of [width] luma bytes, [rowStride] apart, into a grayscale Mat.
@@ -59,22 +89,27 @@ Trace traceGray(cv.Mat gray) {
   try {
     for (final (low, high) in _cannyThresholds) {
       final edges = cv.canny(smooth, low, high);
-      final closed = _dilate(edges, kernel);
-      final (contours, hierarchy) = cv.findContours(
-        closed,
-        cv.RETR_LIST,
-        cv.CHAIN_APPROX_NONE,
-      );
-      final data = edges.data;
-      for (var i = 0; i < union.length; i++) {
-        union[i] |= data[i];
+      cv.Mat? closed;
+      cv.Contours? contours;
+      cv.VecVec4i? hierarchy;
+      try {
+        closed = _dilate(edges, kernel);
+        (contours, hierarchy) = cv.findContours(
+          closed,
+          cv.RETR_LIST,
+          cv.CHAIN_APPROX_NONE,
+        );
+        final data = edges.data;
+        for (var i = 0; i < union.length; i++) {
+          union[i] |= data[i];
+        }
+        boundaries.addAll(_points(contours, sqrt(width * height)));
+      } finally {
+        edges.dispose();
+        closed?.dispose();
+        contours?.dispose();
+        hierarchy?.dispose();
       }
-      boundaries.addAll(_points(contours, sqrt(width * height)));
-      for (final m in [edges, closed]) {
-        m.dispose();
-      }
-      contours.dispose();
-      hierarchy.dispose();
     }
   } finally {
     smooth.dispose();
@@ -94,17 +129,24 @@ cv.Mat _dilate(cv.Mat src, cv.Mat kernel) {
 }
 
 /// Copies every contour long enough to surround a page out of native memory.
-Iterable<List<Pt>> _points(cv.Contours contours, double scale) sync* {
+List<List<Pt>> _points(cv.Contours contours, double scale) {
+  final out = <List<Pt>>[];
   for (var i = 0; i < contours.length; i++) {
     final contour = contours[i];
-    final n = contour.length;
-    if (n < _minBoundaryShare * scale) continue;
-    final mat = cv.Mat.fromVec(contour);
-    final bytes = mat.data;
-    final xy = bytes.buffer.asInt32List(bytes.offsetInBytes, 2 * n);
-    yield [
-      for (var k = 0; k < n; k++) Pt(xy[2 * k] * 1.0, xy[2 * k + 1] * 1.0),
-    ];
-    mat.dispose();
+    try {
+      final n = contour.length;
+      if (n < _minBoundaryShare * scale) continue;
+      final mat = cv.Mat.fromVec(contour);
+      final bytes = mat.data;
+      final xy = bytes.buffer.asInt32List(bytes.offsetInBytes, 2 * n);
+      out.add([
+        for (var k = 0; k < n; k++) Pt(xy[2 * k] * 1.0, xy[2 * k + 1] * 1.0),
+      ]);
+      mat.dispose();
+    } finally {
+      // dartcv4 2.2.2 `new`s this wrapper and never frees it; it holds one pointer, so free() releases it. Drop once upstream frees it.
+      malloc.free(contour.ptr);
+    }
   }
+  return out;
 }

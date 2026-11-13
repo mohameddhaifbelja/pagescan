@@ -5,9 +5,13 @@ import 'dart:math';
 import 'package:pagescan/core/model/corners.dart';
 import 'package:pagescan/core/model/norm_point.dart';
 import 'package:pagescan/core/page_detector.dart';
+import 'package:pagescan/detect/polygon.dart';
 
 /// The share of photos the detector must get right; the bar agreed for real photos.
 const hitRateBar = 0.9;
+
+/// Default corner tolerance as a share of the photo diagonal: 30 px on a 3072 x 4080 photo.
+final defaultTolerance = 30 / sqrt(3072 * 3072 + 4080 * 4080);
 
 /// One photo's ground truth: its upright size and page corners in pixels, or no corners when it shows no page.
 class PhotoTruth {
@@ -37,8 +41,14 @@ class PhotoTruth {
   final List<Point<num>>? corners;
 }
 
-/// One photo's outcome: [worstPx] is the largest corner miss, null when there was nothing to measure.
-typedef PhotoResult = ({String file, bool pass, double? worstPx, String note});
+/// One photo's outcome: [found] says the detector gave a page; [worstPx] is the largest corner miss, null when there was nothing to measure.
+typedef PhotoResult = ({
+  String file,
+  bool pass,
+  bool found,
+  double? worstPx,
+  String note,
+});
 
 /// Runs [detector] on every photo the [truthFile] lists, in the folder holding it.
 Future<List<PhotoResult>> evaluate(
@@ -46,7 +56,7 @@ Future<List<PhotoResult>> evaluate(
   PageDetector detector,
 ) async {
   final json = jsonDecode(truthFile.readAsStringSync()) as Map<String, Object?>;
-  final tolerance = (json['tolerance_px'] as num? ?? 30).toDouble();
+  final tolerance = (json['tolerance'] as num?)?.toDouble() ?? defaultTolerance;
   final truths = [
     for (final p in json['photos']! as List<Object?>)
       PhotoTruth.fromJson(p! as Map<String, Object?>),
@@ -63,12 +73,14 @@ Future<List<PhotoResult>> evaluate(
   ];
 }
 
+/// Judges [found] against [truth], allowing a corner miss of [tolerance] times the photo diagonal.
 PhotoResult _judge(PhotoTruth truth, Corners? found, double tolerance) {
   final expected = truth.corners;
   if (expected == null) {
     return (
       file: truth.file,
       pass: found == null,
+      found: found != null,
       worstPx: null,
       note: found == null
           ? 'no page, as expected'
@@ -79,13 +91,23 @@ PhotoResult _judge(PhotoTruth truth, Corners? found, double tolerance) {
     return (
       file: truth.file,
       pass: false,
+      found: false,
       worstPx: null,
       note: 'no page found',
     );
   }
-  final ordered = Corners.fromUnordered([
-    for (final p in expected) NormPoint(p.x / truth.width, p.y / truth.height),
-  ]).asList;
+  // Same top-left rule as the detector: in pixels, not in image fractions.
+  final ordered = [
+    for (final p in startAtTopLeft(
+      convexHull([
+        for (final p in expected) Pt(p.x.toDouble(), p.y.toDouble()),
+      ]),
+    ))
+      NormPoint(p.x / truth.width, p.y / truth.height),
+  ];
+  if (ordered.length != 4) {
+    throw FormatException('${truth.file}: corners must form a convex quad');
+  }
   final worst = [
     for (var i = 0; i < 4; i++)
       Point(
@@ -95,19 +117,22 @@ PhotoResult _judge(PhotoTruth truth, Corners? found, double tolerance) {
   ].reduce(max);
   return (
     file: truth.file,
-    pass: worst <= tolerance,
+    pass: worst <= tolerance * sqrt(pow(truth.width, 2) + pow(truth.height, 2)),
+    found: true,
     worstPx: worst,
     note: 'worst corner ${worst.toStringAsFixed(1)} px',
   );
 }
 
-/// One line per photo, then the hit rate against [hitRateBar].
+/// One line per photo, then the hit rate against [hitRateBar] and the count of wrong pages found.
 String report(List<PhotoResult> results) {
   final hits = results.where((r) => r.pass).length;
+  final wrong = results.where((r) => r.found && !r.pass).length;
   final rate = results.isEmpty ? 0.0 : hits / results.length;
   return [
     for (final r in results) '${r.pass ? 'PASS' : 'FAIL'} ${r.file}: ${r.note}',
     'hit rate $hits/${results.length} = ${(rate * 100).toStringAsFixed(1)}% '
-        '(bar ${(hitRateBar * 100).round()}%: ${rate >= hitRateBar ? 'met' : 'not met'})',
+        '(bar ${(hitRateBar * 100).round()}%: ${rate >= hitRateBar ? 'met' : 'not met'}); '
+        'wrong page found $wrong/${results.length}',
   ].join('\n');
 }

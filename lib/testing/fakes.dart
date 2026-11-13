@@ -49,10 +49,20 @@ class InMemoryDocumentStore implements DocumentStore {
 
   @override
   Future<ScanDocument> save(ScanDocument document) async {
-    final stamped = document.stampedAt(_clock());
-    final before = _files(_documents[document.id]);
-    deletedPaths.addAll(before.difference(_files(stamped)));
-    return _put(stamped);
+    final stored = _documents[document.id];
+    if (stored == null) throw StateError('no document ${document.id}');
+    if (!document.updatedAt.isAtSameMomentAs(stored.updatedAt)) {
+      throw StateError('${document.id} is stale; get it and edit again');
+    }
+    final now = _clock();
+    final stamped = document.stampedAt(
+      now.isAfter(stored.updatedAt)
+          ? now
+          : stored.updatedAt.add(const Duration(microseconds: 1)),
+    );
+    _put(stamped);
+    deletedPaths.addAll(_files(stored).difference(_files(stamped)));
+    return stamped;
   }
 
   @override
@@ -108,7 +118,12 @@ class FakePageFlattener implements PageFlattener {
     required PageOutline outline,
     required PageSizeChoice pageSize,
     required String outputPath,
-  }) async => size;
+  }) async {
+    if (!outline.isValid) {
+      throw ArgumentError.value(outline, 'outline', 'is not valid');
+    }
+    return size;
+  }
 
   @override
   Future<void> render({

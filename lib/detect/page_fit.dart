@@ -92,7 +92,7 @@ PageFit? bestPageFit(Iterable<List<Pt>> boundaries, EdgeMap edges) {
   return best;
 }
 
-/// Fits a page to one traced [boundary]: a large, convex, page-shaped quad whose sides the [edges] support.
+/// Fits a page to one traced [boundary]: a large, convex, page-shaped quad whose sides the [edges] support, held inside the image.
 PageFit? fitPage(List<Pt> boundary, EdgeMap edges) {
   final imageArea = (edges.width * edges.height).toDouble();
   final hull = convexHull(boundary);
@@ -132,11 +132,14 @@ PageFit? fitPage(List<Pt> boundary, EdgeMap edges) {
   }
   if (evidence.reduce(min) < _minEvidence) return null;
   final meanEvidence = evidence.reduce((a, b) => a + b) / evidence.length;
-  return PageFit(
-    corners,
-    sides,
-    polygonArea(corners) / imageArea * meanEvidence,
+  Pt clamp(Pt p) => Pt(
+    p.x.clamp(0, edges.width - 1).toDouble(),
+    p.y.clamp(0, edges.height - 1).toDouble(),
   );
+  final fit = PageFit(corners.map(clamp).toList(), [
+    for (final side in sides) side.map(clamp).toList(),
+  ], polygonArea(corners) / imageArea * meanEvidence);
+  return fit.toOutline(edges.width, edges.height).isValid ? fit : null;
 }
 
 /// Moves a hull corner onto the straight sides meeting there: their crossing, or where the boundary leaves the one straight side.

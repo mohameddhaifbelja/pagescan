@@ -70,6 +70,65 @@ void main() {
     expect(fitPage(_trace(small), _edges(_trace(small))), isNull);
   });
 
+  group('at the limits that stop wrong pages', () {
+    bool fits(List<Pt> quad) =>
+        fitPage(_trace(quad), _edges(_trace(quad))) != null;
+
+    test('a page just over a tenth of the image fits, just under does not', () {
+      expect(
+        fits(const [Pt(100, 100), Pt(240, 100), Pt(240, 250), Pt(100, 250)]),
+        isTrue,
+      );
+      expect(
+        fits(const [Pt(100, 100), Pt(230, 100), Pt(230, 246), Pt(100, 246)]),
+        isFalse,
+      );
+    });
+
+    test('a 42 degree corner fits, a 38 degree one does not', () {
+      // Kites with the tip at the top; the other corners stay under 116 degrees.
+      List<Pt> kite(double halfTipDeg) {
+        final drop = 130 / tan(halfTipDeg * pi / 180);
+        return [
+          Pt(200, 20),
+          Pt(330, 20 + drop),
+          Pt(200, 480),
+          Pt(70, 20 + drop),
+        ];
+      }
+
+      expect(cornerAnglesDeg(kite(21)).reduce(max), lessThan(116));
+      expect(fits(kite(21)), isTrue);
+      expect(fits(kite(19)), isFalse);
+    });
+
+    test('a 138 degree corner fits, a 142 degree one does not', () {
+      List<Pt> notched(double x) => [
+        Pt(60, 60),
+        Pt(340, 60),
+        Pt(340, 440),
+        Pt(x, 300),
+      ];
+      expect(cornerAnglesDeg(notched(124)).reduce(min), greaterThan(55));
+      expect(fits(notched(124)), isTrue);
+      expect(fits(notched(136)), isFalse);
+    });
+
+    test('a side with edges along 62% of it fits, 44% does not', () {
+      const page = [Pt(80, 80), Pt(320, 80), Pt(320, 420), Pt(80, 420)];
+      PageFit? withTopLit(double share) => fitPage(
+        _trace(page),
+        _edges([
+          ..._trace(page.sublist(1), closed: false),
+          ..._trace([page.last, page.first], closed: false),
+          for (var x = 80.0; x <= 80 + 240 * share; x += 1) Pt(x, 80),
+        ]),
+      );
+      expect(withTopLit(0.6), isNotNull);
+      expect(withTopLit(0.45), isNull);
+    });
+  });
+
   test('rejects a round outline', () {
     final circle = [
       for (var i = 0; i < 360; i++)
@@ -125,4 +184,53 @@ void main() {
     expect(outline.isValid, isTrue);
     expect(outline.corners.asList, everyElement(isA<NormPoint>()));
   });
+
+  test('keeps a corner the frame cut off inside the outline', () {
+    // The top-right corner lies past the right edge, the bottom ones past the bottom.
+    const page = [
+      Pt(124.9, 115.9),
+      Pt(404.1, 195.3),
+      Pt(307.8, 658.8),
+      Pt(28.1, 581.8),
+    ];
+    final visible = _trace(
+      page,
+    ).where((p) => p.x >= 0 && p.x < _w && p.y >= 0 && p.y < _h).toList();
+    final fit = fitPage(visible, _edges(visible))!;
+    expect(fit.toOutline(_w, _h).isValid, isTrue);
+    expect(fit.corners[1].x, lessThanOrEqualTo(_w - 1));
+  });
+
+  test('never returns an outline the model rejects for random cut pages', () {
+    final random = Random(99);
+    var fits = 0;
+    for (var trial = 0; trial < 300; trial++) {
+      final page = _cutPage(random);
+      final visible = _trace(
+        page,
+      ).where((p) => p.x >= 0 && p.x < _w && p.y >= 0 && p.y < _h).toList();
+      final fit = fitPage(visible, _edges(visible));
+      if (fit == null) continue;
+      fits++;
+      expect(fit.toOutline(_w, _h).isValid, isTrue, reason: '$page');
+    }
+    expect(fits, greaterThan(100));
+  });
+}
+
+/// A random tilted page whose bottom side lies past the bottom of the frame.
+List<Pt> _cutPage(Random random) {
+  double jitter(double span) => (random.nextDouble() - 0.5) * span;
+  final angle = jitter(0.6);
+  final (hw, hh) = (120 + jitter(60), 180 + jitter(60));
+  final centre = Pt(_w / 2 + jitter(40), _h / 2 + 60 + jitter(40));
+  return [
+    for (final (x, y) in [(-1, -1), (1, -1), (1, 1), (-1, 1)])
+      centre +
+          Pt(
+            hw * x * cos(angle) - hh * y * sin(angle),
+            hw * x * sin(angle) + hh * y * cos(angle),
+          ) +
+          Pt(jitter(12), y > 0 ? 120 : jitter(12)),
+  ];
 }

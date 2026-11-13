@@ -1,0 +1,160 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pagescan/core/model/doc_page.dart';
+import 'package:pagescan/core/model/scan_filter.dart';
+import 'package:pagescan/ui/workspace/page_grid.dart';
+import 'package:pagescan/ui/workspace/preview_cache.dart';
+
+import '../widgets/host.dart';
+import 'fakes.dart';
+import 'finders.dart';
+
+void main() {
+  late Directory dir;
+  late WritingFlattener flattener;
+  PreviewCache? cache;
+  late List<String> taps;
+
+  setUp(() {
+    dir = Directory.systemTemp.createTempSync('page_grid_test');
+    flattener = WritingFlattener();
+    cache = null;
+    taps = [];
+  });
+
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  /// Made inside each test, so its futures run on the test's fake clock.
+  PreviewCache previews() => cache ??= PreviewCache(
+    flattener: flattener,
+    directory: Directory('${dir.path}/previews'),
+  );
+
+  Future<void> pumpGrid(
+    WidgetTester tester,
+    List<DocPage> pages, {
+    String? selectedId,
+  }) async {
+    await tester.pumpWidget(
+      host(
+        SizedBox(
+          width: 358,
+          child: PageGrid(
+            pages: pages,
+            selectedId: selectedId,
+            previews: previews(),
+            onTap: (id) => taps.add(id),
+            onAdd: () => taps.add('add'),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  testWidgets('numbers the pages, labels the selected one and taps through', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final pages = [realPage(dir, 'a'), realPage(dir, 'b')];
+    await pumpGrid(tester, pages, selectedId: 'b');
+
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('2 selected'), findsOneWidget);
+    expect(find.text('Add page'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Add a page after the selected one'),
+      findsOneWidget,
+    );
+
+    await tester.tap(tile('a'));
+    await tester.tap(addTile);
+    expect(taps, ['a', 'add']);
+    semantics.dispose();
+  });
+
+  testWidgets(
+    'shows the flat page turned until the filtered preview is ready',
+    (tester) async {
+      flattener.gate = Completer<void>();
+      final page = realPage(
+        dir,
+        'a',
+        filter: ScanFilter.grayscale,
+        quarterTurns: 1,
+      );
+      await pumpGrid(tester, [page]);
+
+      expect(shownPath(tester, 'a'), page.flatPath);
+      final turned = find.descendant(
+        of: tile('a'),
+        matching: find.byType(RotatedBox),
+      );
+      expect(tester.widget<RotatedBox>(turned).quarterTurns, 1);
+
+      flattener.gate!.complete();
+      await tester.pump();
+      await tester.pump();
+
+      expect(turned, findsNothing);
+      expect(shownPath(tester, 'a'), previews().cached(page)!.path);
+      expect(flattener.renders.single.filter, ScanFilter.grayscale);
+    },
+  );
+
+  testWidgets('a filter change never shows the previous preview', (
+    tester,
+  ) async {
+    final page = realPage(dir, 'a');
+    await pumpGrid(tester, [page]);
+    final before = previews().cached(page)!.path;
+    flattener.gate = Completer<void>();
+
+    final enhanced = page.copyWith(filter: ScanFilter.enhance);
+    await pumpGrid(tester, [enhanced]);
+
+    expect(shownPath(tester, 'a'), page.flatPath);
+    flattener.gate!.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(shownPath(tester, 'a'), previews().cached(enhanced)!.path);
+    expect(shownPath(tester, 'a'), isNot(before));
+  });
+
+  testWidgets(
+    'a page whose flat file is gone shows that its preview is unavailable',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      final page = realPage(dir, 'a');
+      File(page.flatPath).deleteSync();
+
+      await pumpGrid(tester, [page]);
+
+      expect(find.byIcon(Icons.broken_image_outlined), findsOneWidget);
+      expect(tester.takeException(), isA<FileSystemException>());
+      semantics.dispose();
+    },
+  );
+
+  testWidgets(
+    'a selected page is one semantics node with its label and state',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpGrid(tester, [realPage(dir, 'a')], selectedId: 'a');
+
+      expect(
+        tester.getSemantics(tile('a')),
+        isSemantics(
+          label: 'Page 1',
+          isButton: true,
+          isSelected: true,
+          children: <Matcher>[],
+        ),
+      );
+      semantics.dispose();
+    },
+  );
+}

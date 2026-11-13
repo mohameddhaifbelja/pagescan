@@ -5,7 +5,7 @@ import 'model/scan_filter.dart';
 
 /// Turns a photo into a flat page image, and a flat page into what the user sees and exports.
 abstract interface class PageFlattener {
-  /// Writes the colour page inside [outline] of [sourcePath], flattened to [pageSize]'s proportions, to [outputPath].
+  /// Writes the colour page inside [outline] of [sourcePath], flattened to [pageSize]'s proportions, to [outputPath]; throws [ArgumentError] when ![PageOutline.isValid].
   Future<PixelSize> flatten({
     required String sourcePath,
     required PageOutline outline,
