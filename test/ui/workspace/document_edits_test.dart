@@ -54,6 +54,32 @@ void main() {
     },
   );
 
+  test('saveEdit gives up with StateError after three stale tries', () async {
+    store.staleEveryTime = true;
+
+    await expectLater(
+      saveEdit(store, doc.id, (d) => d.rename('x')),
+      throwsStateError,
+    );
+    expect(store.staleSaves, 3);
+  });
+
+  test(
+    'an edit that throws StateError itself runs once, not three times',
+    () async {
+      var runs = 0;
+
+      await expectLater(
+        saveEdit(store, doc.id, (d) {
+          runs++;
+          throw StateError('bad edit');
+        }),
+        throwsStateError,
+      );
+      expect(runs, 1);
+    },
+  );
+
   test('saveEdit returns null for a document deleted elsewhere', () async {
     await store.delete(doc.id);
 
@@ -71,5 +97,6 @@ void main() {
     expect(ids(moveBefore('a', 'c')(doc)), ['b', 'a', 'c']);
     expect(ids(moveBefore('a', null)(doc)), ['b', 'c', 'a']);
     expect(ids(moveBefore('a', 'zz')(doc)), ['a', 'b', 'c']);
+    expect(ids(moveBefore('zz', 'a')(doc)), ['a', 'b', 'c']);
   });
 }

@@ -31,6 +31,9 @@ class TapSurface extends StatelessWidget {
           type: MaterialType.transparency,
           child: InkWell(
             onTap: onPressed,
+            customBorder: decoration.shape == BoxShape.circle
+                ? const CircleBorder()
+                : null,
             borderRadius: decoration.borderRadius?.resolve(
               Directionality.of(context),
             ),

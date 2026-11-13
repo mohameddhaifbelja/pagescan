@@ -54,6 +54,9 @@ class WorkspaceScreen extends StatefulWidget {
 /// Shown when the document was deleted elsewhere.
 const documentGone = 'This document was deleted.';
 
+/// Shown when an edit could not be saved because the document kept changing elsewhere.
+const saveFailed = 'Could not save the change: the document changed elsewhere.';
+
 class _WorkspaceScreenState extends State<WorkspaceScreen> {
   late final _previews = PreviewCache(
     flattener: widget.flattener,
@@ -66,6 +69,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   Future<void> _saves = Future.value();
   var _pendingSaves = 0;
   var _left = false;
+  var _reloadTicket = 0;
 
   @override
   void initState() {
@@ -80,23 +84,36 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     super.dispose();
   }
 
+  /// Shows the stored document, unless a newer reload or an unsaved edit has overtaken this one.
   Future<void> _reload() async {
-    final document = await widget.store.get(widget.documentId);
-    if (!mounted || _pendingSaves > 0) return;
-    _show(document);
+    final ticket = ++_reloadTicket;
+    final ScanDocument? document;
+    try {
+      document = await widget.store.get(widget.documentId);
+    } on FileSystemException catch (error) {
+      if (!mounted || ticket != _reloadTicket) return;
+      if (_document == null) {
+        return _leave('Could not open this document. ${error.message}');
+      }
+      return _tell('Could not reload this document. ${error.message}');
+    }
+    if (!mounted || ticket != _reloadTicket || _pendingSaves > 0) return;
+    if (document == null) return _leave(documentGone);
+    setState(() => _document = document);
   }
 
-  void _show(ScanDocument? document) {
-    if (document != null) return setState(() => _document = document);
+  void _leave(String message) {
     if (_left) return;
     _left = true;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text(documentGone)));
+    _tell(message);
     widget.onBack();
   }
 
-  /// Shows [edit] at once and saves it on top of whatever the store holds, one save at a time.
+  void _tell(String message) => ScaffoldMessenger.of(
+    context,
+  ).showSnackBar(SnackBar(content: Text(message)));
+
+  /// Shows [edit] at once and saves it on top of whatever the store holds, one save at a time; once all saves are done, shows what is stored.
   Future<void> _apply(DocumentEdit edit) async {
     setState(() => _document = edit(_document!));
     _pendingSaves++;
@@ -104,13 +121,16 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       (_) => saveEdit(widget.store, widget.documentId, edit),
     );
     _saves = save.then<void>((_) {}, onError: (Object _) {});
-    final ScanDocument? saved;
     try {
-      saved = await save;
+      await save;
+    } on StateError {
+      if (mounted) _tell(saveFailed);
+    } on FileSystemException catch (error) {
+      if (mounted) _tell('Could not save the change. ${error.message}');
     } finally {
       _pendingSaves--;
     }
-    if (mounted && _pendingSaves == 0) _show(saved);
+    if (mounted && _pendingSaves == 0) await _reload();
   }
 
   void _select(String pageId) =>
