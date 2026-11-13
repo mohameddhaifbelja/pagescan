@@ -284,6 +284,38 @@ void main() {
     },
   );
 
+  test(
+    'finds the page turned 13 degrees with a thin shadow on a desk, on both paths',
+    () async {
+      // The shadowed rim's outline beats the page unless every page side must be brighter than just outside it.
+      List<NormPoint> turned(double shift) {
+        final a = 13 * pi / 180;
+        NormPoint at(double x, double y) => NormPoint(
+          (300 + x * cos(a) - y * sin(a) + shift) / sceneWidth,
+          (400 + x * sin(a) + y * cos(a) + shift) / sceneHeight,
+        );
+        return [at(-150, -195), at(150, -195), at(150, 195), at(-150, 195)];
+      }
+
+      const desk = [
+        NormPoint(0.05, 0.05),
+        NormPoint(0.95, 0.05),
+        NormPoint(0.95, 0.95),
+        NormPoint(0.05, 0.95),
+      ];
+      for (final (deskGrey, pageGrey) in [(163, 250), (151, 240), (173, 235)]) {
+        final shadow = paint(
+          scene(desk, pageGrey: deskGrey),
+          turned(8),
+          grey: (deskGrey * 0.6).round(),
+        );
+        final image = paint(shadow, turned(0), grey: pageGrey);
+        expect(await _miss(image, turned(0)), lessThan(0.015));
+        expect(await _liveMiss(image, turned(0)), lessThan(0.015));
+      }
+    },
+  );
+
   group('known limits, asserted as they stand:', () {
     for (final sides in [3, 4]) {
       test(
