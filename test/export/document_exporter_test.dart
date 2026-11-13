@@ -207,6 +207,8 @@ void main() {
     ('${'a' * 59}.bbb', 'a' * 59),
     (' /.. ', 'Scan'),
     ('Report.pdf.', 'Report'),
+    ('.pdf', 'Scan'),
+    ('\u{1F600}.pdf', 'Scan'),
     ('\u2764\uFE0F', 'Scan'),
   ]) {
     test('exportBaseName("$raw") is "$expected"', () {

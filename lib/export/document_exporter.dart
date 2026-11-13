@@ -117,7 +117,7 @@ String exportBaseName(String raw) {
   final edges = RegExp(r'^[ ._]+|[ ._]+$');
   var name = raw
       .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N} ._-]+', unicode: true), '_')
-      .replaceAll(edges, '')
+      .replaceFirst(RegExp(r'[ ._]+$'), '')
       .replaceFirst(RegExp(r'\.(pdf|jpe?g|png)$', caseSensitive: false), '');
   // 60 runes of at most 4 UTF-8 bytes each, plus "-NNN.jpg", stays under the 255-byte limit.
   if (name.runes.length > 60) name = String.fromCharCodes(name.runes.take(60));
