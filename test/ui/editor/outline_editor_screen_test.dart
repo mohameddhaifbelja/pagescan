@@ -9,6 +9,7 @@ import 'package:pagescan/core/model/corners.dart';
 import 'package:pagescan/core/model/page_outline.dart';
 import 'package:pagescan/core/model/page_size.dart';
 import 'package:pagescan/core/model/page_size_choice.dart';
+import 'package:pagescan/ui/editor/outline_canvas.dart';
 import 'package:pagescan/ui/editor/outline_editor_screen.dart';
 import 'package:pagescan/ui/editor/outline_geometry.dart';
 import 'package:pagescan/ui/widgets/buttons.dart';
@@ -74,7 +75,7 @@ Future<Harness> pumpEditor(
   return h;
 }
 
-Finder handle(EditorHandle h) => find.byKey(ValueKey(h));
+Finder handle(EditorHandle h) => find.byKey(handleKey(h));
 
 PrimaryButton flatten(WidgetTester tester) =>
     tester.widget<PrimaryButton>(find.byType(PrimaryButton));

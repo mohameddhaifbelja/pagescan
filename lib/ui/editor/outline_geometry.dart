@@ -12,21 +12,26 @@ const double handleReach = 24;
 /// Maps normalised image points to display offsets for a photo contained and centred in a box.
 class ImageFit {
   ImageFit(Size image, Rect box)
-    : rect = Alignment.center.inscribe(
-        image * math.min(box.width / image.width, box.height / image.height),
-        box,
-      );
+    : rect = box.isEmpty
+          ? Rect.fromCenter(center: box.center, width: 0, height: 0)
+          : Alignment.center.inscribe(
+              image *
+                  math.min(box.width / image.width, box.height / image.height),
+              box,
+            );
 
   final Rect rect;
 
   Offset toDisplay(NormPoint p) =>
       Offset(rect.left + p.x * rect.width, rect.top + p.y * rect.height);
 
-  /// The normalised point under [o], clamped to the photo.
-  NormPoint toNorm(Offset o) => NormPoint(
-    ((o.dx - rect.left) / rect.width).clamp(0.0, 1.0),
-    ((o.dy - rect.top) / rect.height).clamp(0.0, 1.0),
-  );
+  /// The normalised point under [o], clamped to the photo; the origin when the photo has no area.
+  NormPoint toNorm(Offset o) => rect.isEmpty
+      ? const NormPoint(0, 0)
+      : NormPoint(
+          ((o.dx - rect.left) / rect.width).clamp(0.0, 1.0),
+          ((o.dy - rect.top) / rect.height).clamp(0.0, 1.0),
+        );
 }
 
 /// Something the user can grab on the outline.
@@ -99,32 +104,45 @@ List<(EditorHandle, NormPoint)> handlesOf(PageOutline outline) => [
     outline: _keepOrder(outline, outline.moveSidePoint(side, index, p), side),
     handle: handle,
   ),
-  GhostHandle(:final side) => (
-    outline: outline.addSidePoint(side, p),
-    handle: SidePointHandle(side, 0),
-  ),
+  GhostHandle(:final side) => _promoteGhost(outline, side, p),
 };
 
-/// True when the outline is valid and every side's points run in order along it, so it can be flattened.
+({PageOutline outline, EditorHandle handle}) _promoteGhost(
+  PageOutline outline,
+  Side side,
+  NormPoint p,
+) {
+  final added = outline.addSidePoint(side, p);
+  return _inOrder(added, side)
+      ? (outline: added, handle: SidePointHandle(side, 0))
+      : (outline: outline, handle: GhostHandle(side));
+}
+
+/// True when the outline is valid and every side's points run in order along it, inside the page, so it can be flattened.
 // shortcut: the order check duplicates PageOutline.isValid once fix/v2-model-r1 lands; delete it then.
 bool isFlattenable(PageOutline outline) =>
     outline.isValid && Side.values.every((s) => _inOrder(outline, s));
 
+/// Refuses only a move that breaks an order that held before, so a side a corner drag stranded stays editable.
 PageOutline _keepOrder(PageOutline before, PageOutline after, Side side) =>
-    _inOrder(after, side) ? after : before;
+    _inOrder(after, side) || !_inOrder(before, side) ? after : before;
 
 bool _inOrder(PageOutline outline, Side side) {
   final c = outline.corners.asList;
-  final a = c[side.index];
-  final b = c[(side.index + 1) % 4];
-  final along = [
-    for (final p in [a, ...outline.pointsOn(side), b])
-      (p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y),
-  ];
-  for (var i = 0; i + 1 < along.length; i++) {
-    if (along[i] >= along[i + 1]) return false;
+  NormPoint corner(int i) => c[(side.index + i) % 4];
+  final (a, b) = (corner(0), corner(1));
+  final (oppositeStart, oppositeEnd) = (corner(2), corner(3));
+  double along(NormPoint p) =>
+      (p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y);
+  double inward(NormPoint p) =>
+      (oppositeEnd.x - oppositeStart.x) * (p.y - oppositeStart.y) -
+      (oppositeEnd.y - oppositeStart.y) * (p.x - oppositeStart.x);
+  var last = 0.0;
+  for (final p in outline.pointsOn(side)) {
+    if (along(p) <= last || inward(p) <= 0) return false;
+    last = along(p);
   }
-  return true;
+  return last < along(b);
 }
 
 /// The handle closest to [touch] within [handleReach], or null.
