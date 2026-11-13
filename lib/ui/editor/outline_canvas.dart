@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -89,9 +90,7 @@ class _OutlineCanvasState extends State<OutlineCanvas> {
           for (final side in Side.values)
             side: [for (final p in outline.sideCurve(side)) fit.toDisplay(p)],
         };
-        final color = isFlattenable(outline)
-            ? AppColors.outline
-            : AppColors.danger;
+        final color = outline.isValid ? AppColors.outline : AppColors.danger;
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           excludeFromSemantics: true,
@@ -195,7 +194,7 @@ class _OutlineCanvasState extends State<OutlineCanvas> {
               last!.since.elapsed < kDoubleTapTimeout) {
         _report(_outline.removeSidePoint(side, index));
       } else {
-        _lastTap = (handle: handle, since: Stopwatch()..start());
+        _lastTap = (handle: handle, since: clock.stopwatch()..start());
       }
       return;
     }

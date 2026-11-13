@@ -252,6 +252,72 @@ void main() {
     expect(points.single.x, greaterThan(0.85));
   });
 
+  testWidgets('two taps further apart than the double-tap window keep it', (
+    tester,
+  ) async {
+    await pumpCanvas(
+      tester,
+      width: 400,
+      height: 400,
+      outline: PageOutline(
+        Corners.inset(0.2),
+        right: const [NormPoint(0.85, 0.5)],
+      ),
+    );
+    final at = tester.getCenter(handle(const SidePointHandle(Side.right, 0)));
+    await tester.tapAt(at);
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tapAt(at);
+    await tester.pump();
+    expect(outlineOf(tester).pointsOn(Side.right), hasLength(1));
+  });
+
+  testWidgets('a quick tap after dragging a tapped handle keeps it', (
+    tester,
+  ) async {
+    await pumpCanvas(
+      tester,
+      width: 400,
+      height: 400,
+      outline: PageOutline(
+        Corners.inset(0.2),
+        right: const [NormPoint(0.85, 0.5)],
+      ),
+    );
+    final at = tester.getCenter(handle(const SidePointHandle(Side.right, 0)));
+    await tester.tapAt(at);
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.dragFrom(at, const Offset(0, 40));
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.tapAt(
+      tester.getCenter(handle(const SidePointHandle(Side.right, 0))),
+    );
+    await tester.pump();
+    expect(outlineOf(tester).pointsOn(Side.right), hasLength(1));
+  });
+
+  testWidgets(
+    'a drag started before the parent rebuilds grabs the moved handle',
+    (tester) async {
+      await pumpCanvas(tester, width: 400, height: 400);
+      final from = tester.getCenter(handle(const GhostHandle(Side.top)));
+      final first = await tester.startGesture(from);
+      await first.moveBy(const Offset(0, 40));
+      await first.up();
+      final second = await tester.startGesture(from + const Offset(0, 40));
+      await second.moveBy(const Offset(0, 40));
+      await second.up();
+      await tester.pump();
+      final points = outlineOf(tester).pointsOn(Side.top);
+      expect(points, hasLength(1));
+      final fit = fitOf(tester, 400, 400);
+      expect(
+        points.single.y,
+        greaterThan(fit.toNorm(from + const Offset(0, 60)).y),
+      );
+    },
+  );
+
   testWidgets('a second finger moves the held handle by its own motion only', (
     tester,
   ) async {

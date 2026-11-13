@@ -25,11 +25,7 @@ class PageSizeRow extends StatelessWidget {
     _Kind.auto => 'Auto',
     _Kind.a4 => 'A4',
     _Kind.letter => 'Letter',
-    _Kind.custom => switch (value) {
-      FixedPageSize(size: CustomPageSize(:final widthMm, :final heightMm)) =>
-        '${_mm(widthMm)} × ${_mm(heightMm)}',
-      _ => 'Custom',
-    },
+    _Kind.custom => 'Custom',
   };
 
   Future<void> _pickCustom(BuildContext context) async {
@@ -46,7 +42,7 @@ class PageSizeRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ChipSelector<_Kind>(
+    final chips = ChipSelector<_Kind>(
       options: _Kind.values,
       selected: _kind,
       labelOf: _label,
@@ -58,6 +54,22 @@ class PageSizeRow extends StatelessWidget {
         _Kind.custom => _pickCustom(context),
       },
     );
+    return switch (value) {
+      FixedPageSize(size: CustomPageSize(:final widthMm, :final heightMm)) =>
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpace.s8,
+          children: [
+            chips,
+            Text(
+              'Custom size ${_mm(widthMm)} × ${_mm(heightMm)} mm',
+              textAlign: TextAlign.center,
+              style: AppType.caption.copyWith(color: AppColors.onDarkMuted),
+            ),
+          ],
+        ),
+      _ => chips,
+    };
   }
 }
 
@@ -112,6 +124,7 @@ class _CustomSizeDialogState extends State<_CustomSizeDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: const Text('Custom page size'),
       content: Form(
         key: _form,

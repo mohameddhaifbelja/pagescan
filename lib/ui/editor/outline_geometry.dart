@@ -118,11 +118,6 @@ List<(EditorHandle, NormPoint)> handlesOf(PageOutline outline) => [
       : (outline: outline, handle: GhostHandle(side));
 }
 
-/// True when the outline is valid and every side's points run in order along it, inside the page, so it can be flattened.
-// shortcut: the order check duplicates PageOutline.isValid once fix/v2-model-r1 lands; delete it then.
-bool isFlattenable(PageOutline outline) =>
-    outline.isValid && Side.values.every((s) => _inOrder(outline, s));
-
 /// Refuses only a move that breaks an order that held before, so a side a corner drag stranded stays editable.
 PageOutline _keepOrder(PageOutline before, PageOutline after, Side side) =>
     _inOrder(after, side) || !_inOrder(before, side) ? after : before;

@@ -12,7 +12,6 @@ import '../widgets/buttons.dart';
 import '../widgets/square_icon_button.dart';
 import '../widgets/tap_surface.dart';
 import 'outline_canvas.dart';
-import 'outline_geometry.dart';
 import 'page_size_row.dart';
 
 typedef OutlineConfirm =
@@ -118,7 +117,7 @@ class _OutlineEditorScreenState extends State<OutlineEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final photo = _photo;
-    final flattenable = isFlattenable(_outline);
+    final flattenable = _outline.isValid;
     return Theme(
       data: AppTheme.dark,
       child: Scaffold(
