@@ -172,10 +172,12 @@ void main() {
       await tester.scrollUntilVisible(
         find.text(long),
         200,
-        scrollable: find.descendant(
-          of: find.byType(CustomScrollView),
-          matching: find.byType(Scrollable),
-        ),
+        scrollable: find
+            .descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
       expect(tester.takeException(), isNull);
       expect(name(long).maxLines, 2);
@@ -216,9 +218,6 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await shelf.seed('Doc $i', daysAgo: i);
     }
-    tester.view.viewInsets = FakeViewPadding(
-      bottom: 260 * tester.view.devicePixelRatio,
-    );
     await pumpLibrary(
       tester,
       shelf.store,
@@ -226,6 +225,12 @@ void main() {
       height: 640,
       textScale: 2,
     );
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 260 * tester.view.devicePixelRatio,
+    );
+    await tester.pump();
     expect(tester.takeException(), isNull);
     expect(find.text('Scan a page'), findsNothing);
   });
@@ -285,16 +290,15 @@ void main() {
     for (var i = 0; i < 6; i++) {
       await shelf.seed('Doc $i', daysAgo: i);
     }
+    await pumpLibrary(tester, shelf.store, width: 320, textScale: 2);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    tester.view.physicalSize =
+        const Size(320, 568) * tester.view.devicePixelRatio;
     tester.view.viewInsets = FakeViewPadding(
       bottom: 320 * tester.view.devicePixelRatio,
     );
-    await pumpLibrary(
-      tester,
-      shelf.store,
-      width: 320,
-      height: 568,
-      textScale: 2,
-    );
+    await tester.pump();
     expect(tester.takeException(), isNull);
     expect(find.text('Your scans'), findsNothing);
     expect(
@@ -334,5 +338,40 @@ void main() {
     expect(find.text("Couldn't load your scans"), findsOneWidget);
     await tester.binding.handlePopRoute();
     expect(platform, contains('SystemNavigator.pop'));
+  });
+
+  testWidgets('the rename keyboard keeps the title and bottom bar', (
+    tester,
+  ) async {
+    final shelf = Shelf();
+    await shelf.seed('Taxes', daysAgo: 1);
+    await pumpLibrary(tester, shelf.store);
+    await tester.longPress(find.text('Taxes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 300 * tester.view.devicePixelRatio,
+    );
+    await tester.pump();
+    expect(find.text('Your scans'), findsOneWidget);
+    expect(find.text('Scan a page'), findsOneWidget);
+  });
+
+  testWidgets('320 x 568 at scale 2.0 fits without the keyboard', (
+    tester,
+  ) async {
+    final shelf = Shelf();
+    for (var i = 0; i < 6; i++) {
+      await shelf.seed('Doc $i', daysAgo: i);
+    }
+    await pumpLibrary(
+      tester,
+      shelf.store,
+      width: 320,
+      height: 568,
+      textScale: 2,
+    );
+    expect(tester.takeException(), isNull);
   });
 }
