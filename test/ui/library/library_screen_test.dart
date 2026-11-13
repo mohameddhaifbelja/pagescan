@@ -33,6 +33,20 @@ class GatedStore extends InMemoryDocumentStore {
   }
 }
 
+/// Records the platform calls the app makes, such as `SystemNavigator.pop`.
+List<String> recordPlatform(WidgetTester tester) {
+  final calls = <String>[];
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    calls.add(call.method);
+    return null;
+  });
+  addTearDown(
+    () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+  );
+  return calls;
+}
+
 Finder card() => find.text('Continue your draft');
 
 void main() {
@@ -250,20 +264,7 @@ void main() {
     final shelf = Shelf();
     await shelf.seed('Taxes', daysAgo: 1);
     await pumpLibrary(tester, shelf.store);
-    final platform = <String>[];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        platform.add(call.method);
-        return null;
-      },
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        null,
-      ),
-    );
+    final platform = recordPlatform(tester);
     await tester.enterText(find.byType(TextField), 'tax');
     await tester.pump();
     await tester.longPress(find.text('Taxes'));
@@ -300,5 +301,38 @@ void main() {
       tester.getSize(find.byType(CustomScrollView)).height,
       greaterThanOrEqualTo(140),
     );
+  });
+
+  testWidgets('a new scan shows after the searched-for last one is deleted', (
+    tester,
+  ) async {
+    final shelf = Shelf();
+    final taxes = await shelf.seed('Taxes', daysAgo: 1);
+    await pumpLibrary(tester, shelf.store);
+    await tester.enterText(find.byType(TextField), 'tax');
+    await tester.pump();
+    await shelf.store.delete(taxes.id);
+    await tester.pump();
+    await shelf.store.create(name: 'Lease');
+    await tester.pump();
+    expect(find.textContaining('No documents match'), findsNothing);
+    expect(find.text('Lease'), findsWidgets);
+  });
+
+  testWidgets('back leaves from the load error even with a search typed', (
+    tester,
+  ) async {
+    final store = FailingStore()..failing = false;
+    await store.create(name: 'Taxes');
+    await pumpLibrary(tester, store);
+    final platform = recordPlatform(tester);
+    await tester.enterText(find.byType(TextField), 'tax');
+    await tester.pump();
+    store.failing = true;
+    await store.create(name: 'Lease');
+    await tester.pump();
+    expect(find.text("Couldn't load your scans"), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    expect(platform, contains('SystemNavigator.pop'));
   });
 }

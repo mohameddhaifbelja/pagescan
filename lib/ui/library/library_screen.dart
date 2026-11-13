@@ -93,7 +93,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
       );
       next = _Failed();
     }
-    if (mounted && generation == _generation) setState(() => _shelf = next);
+    if (!mounted || generation != _generation) return;
+    if (next case _Loaded(documents: [])) _search.clear();
+    setState(() => _shelf = next);
   }
 
   void _retry() {
@@ -110,9 +112,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
   Widget build(BuildContext context) {
     final shelf = _shelf;
     final empty = shelf is _Loaded && shelf.documents.isEmpty;
+    final searchShown = shelf is _Loaded && !empty;
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     return PopScope(
-      canPop: empty || (_search.text.isEmpty && !_searchFocus.hasFocus),
+      canPop: !searchShown || (_search.text.isEmpty && !_searchFocus.hasFocus),
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         _search.clear();
@@ -127,7 +130,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               LibraryHeader(
                 typing: typing,
                 onSettings: empty ? null : widget.onSettings,
-                search: shelf is _Loaded && !empty
+                search: searchShown
                     ? LibrarySearchField(
                         controller: _search,
                         focusNode: _searchFocus,
