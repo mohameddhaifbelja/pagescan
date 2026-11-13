@@ -66,16 +66,18 @@ class ExportDoneScreen extends StatelessWidget {
                     label: 'Scan something else',
                     onPressed: onScanAnother,
                   ),
-                  SizedBox(
-                    height: 48,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
                     child: TapSurface(
                       decoration: const BoxDecoration(
                         borderRadius: AppRadius.r16,
                       ),
                       onPressed: onBackToScans,
-                      child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpace.s12),
                         child: Text(
                           'Back to your scans',
+                          textAlign: TextAlign.center,
                           style: AppType.title.copyWith(color: AppColors.ink),
                         ),
                       ),
@@ -100,10 +102,13 @@ class ExportDoneScreen extends StatelessWidget {
         Column(
           spacing: AppSpace.s8,
           children: [
-            Text(
-              shared ? 'Shared, crisp and flat' : 'Saved to Downloads',
-              textAlign: TextAlign.center,
-              style: AppType.display.copyWith(color: AppColors.ink),
+            Semantics(
+              header: true,
+              child: Text(
+                shared ? 'Shared, crisp and flat' : 'Saved to Downloads',
+                textAlign: TextAlign.center,
+                style: AppType.display.copyWith(color: AppColors.ink),
+              ),
             ),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 296),
@@ -130,6 +135,42 @@ class ExportDoneScreen extends StatelessWidget {
       ),
       ExportFormat.images => (fileName, _count(files.paths.length, 'image')),
     };
+    final about = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpace.s4,
+      children: [
+        Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppType.title.copyWith(color: AppColors.ink),
+        ),
+        Text(
+          detail,
+          style: AppType.bodySmall.copyWith(color: AppColors.inkMuted),
+        ),
+      ],
+    );
+    final shareAgain = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: TapSurface(
+        decoration: const BoxDecoration(
+          color: AppColors.accentTint,
+          borderRadius: AppRadius.r12,
+        ),
+        onPressed: onShareAgain,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpace.s16,
+            vertical: AppSpace.s12,
+          ),
+          child: Text(
+            'Share again',
+            style: AppType.label.copyWith(color: AppColors.accent),
+          ),
+        ),
+      ),
+    );
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: AppColors.surface,
@@ -141,50 +182,22 @@ class ExportDoneScreen extends StatelessWidget {
           horizontal: AppSpace.s24,
           vertical: AppSpace.s16,
         ),
-        child: Row(
-          spacing: AppSpace.s12,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpace.s4,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.title.copyWith(color: AppColors.ink),
-                  ),
-                  Text(
-                    detail,
-                    style: AppType.bodySmall.copyWith(
-                      color: AppColors.inkMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(
-              height: 48,
-              child: TapSurface(
-                decoration: const BoxDecoration(
-                  color: AppColors.accentTint,
-                  borderRadius: AppRadius.r12,
+        child: LayoutBuilder(
+          builder: (context, box) =>
+              MediaQuery.textScalerOf(context).scale(16) > 24 ||
+                  box.maxWidth < 260
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpace.s12,
+                  children: [about, shareAgain],
+                )
+              : Row(
+                  spacing: AppSpace.s12,
+                  children: [
+                    Expanded(child: about),
+                    shareAgain,
+                  ],
                 ),
-                onPressed: onShareAgain,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
-                  child: Center(
-                    widthFactor: 1,
-                    child: Text(
-                      'Share again',
-                      style: AppType.label.copyWith(color: AppColors.accent),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );
@@ -219,7 +232,7 @@ class _DoneIllustration extends StatelessWidget {
               right: AppSpace.s24,
               bottom: AppSpace.s24,
               child: ImageFiltered(
-                imageFilter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                imageFilter: ImageFilter.blur(sigmaX: 32, sigmaY: 32),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
@@ -267,12 +280,37 @@ class _DoneIllustration extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: const SizedBox.square(
+                child: SizedBox.square(
                   dimension: 64,
-                  child: Icon(
-                    Icons.check_rounded,
-                    size: 32,
-                    color: AppColors.onDark,
+                  child: ClipOval(
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: ColoredBox(
+                            color: AppColors.onDark.withValues(alpha: 0.32),
+                          ),
+                        ),
+                        const Positioned(
+                          top: 1,
+                          left: 0,
+                          width: 64,
+                          height: 64,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: AppColors.accent,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        ),
+                        const Center(
+                          child: Icon(
+                            Icons.check_rounded,
+                            size: 32,
+                            color: AppColors.onDark,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

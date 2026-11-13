@@ -1,8 +1,13 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/export/document_exporter.dart';
 import 'package:pagescan/ui/export/export_done_screen.dart';
 import 'package:pagescan/ui/theme/app_theme.dart';
+
+import 'app_font.dart';
 
 const pdf = (format: ExportFormat.pdf, paths: ['/x/Rent.pdf'], pageCount: 5);
 const images = (
@@ -15,10 +20,17 @@ Future<List<String>> pump(
   WidgetTester tester, {
   ExportedFiles files = pdf,
   ExportDestination destination = ExportDestination.shared,
+  double textScale = 1,
 }) async {
   final taps = <String>[];
   await tester.pumpWidget(
     MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
       theme: AppTheme.light,
       home: ExportDoneScreen(
         files: files,
@@ -87,5 +99,70 @@ void main() {
     await pump(tester);
 
     expect(tester.takeException(), isNull);
+  });
+
+  group('on a 320 px phone with the real font', () {
+    setUpAll(loadAppFont);
+
+    Future<void> narrow(WidgetTester tester, {double textScale = 1}) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pump(tester, textScale: textScale);
+    }
+
+    void expectWhole(WidgetTester tester, String text) {
+      final p = tester.renderObject<RenderParagraph>(find.text(text));
+      expect(
+        p.getMaxIntrinsicHeight(p.size.width),
+        lessThanOrEqualTo(p.size.height + 0.5),
+        reason: '"$text" is clipped',
+      );
+    }
+
+    testWidgets('at text scale 2 the file name keeps half the card', (
+      tester,
+    ) async {
+      await narrow(tester, textScale: 2);
+
+      final name = find.text('Rent contract.pdf');
+      final card = find.ancestor(of: name, matching: find.byType(DecoratedBox));
+      expect(
+        tester.getSize(name).width,
+        greaterThanOrEqualTo(tester.getSize(card.first).width / 2),
+      );
+      expectWhole(tester, 'Back to your scans');
+      expectWhole(tester, 'Share again');
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('at text scale 1 the detail stays on one line', (tester) async {
+      await narrow(tester);
+
+      final p = tester.renderObject<RenderParagraph>(
+        find.text('5 pages · one PDF'),
+      );
+      expect(
+        p.getMaxIntrinsicWidth(double.infinity),
+        lessThanOrEqualTo(p.size.width + 0.5),
+      );
+    });
+  });
+
+  testWidgets('the headline is a heading and the glow matches the mockup', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester);
+
+    expect(
+      tester.getSemantics(find.text('Shared, crisp and flat')),
+      isSemantics(isHeader: true),
+    );
+    expect(
+      tester.widget<ImageFiltered>(find.byType(ImageFiltered)).imageFilter,
+      ImageFilter.blur(sigmaX: 32, sigmaY: 32),
+    );
+    semantics.dispose();
   });
 }
