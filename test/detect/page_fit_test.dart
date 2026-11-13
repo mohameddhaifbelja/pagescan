@@ -125,4 +125,53 @@ void main() {
     expect(outline.isValid, isTrue);
     expect(outline.corners.asList, everyElement(isA<NormPoint>()));
   });
+
+  test('keeps a corner the frame cut off inside the outline', () {
+    // The top-right corner lies past the right edge, the bottom ones past the bottom.
+    const page = [
+      Pt(124.9, 115.9),
+      Pt(404.1, 195.3),
+      Pt(307.8, 658.8),
+      Pt(28.1, 581.8),
+    ];
+    final visible = _trace(
+      page,
+    ).where((p) => p.x >= 0 && p.x < _w && p.y >= 0 && p.y < _h).toList();
+    final fit = fitPage(visible, _edges(visible))!;
+    expect(fit.toOutline(_w, _h).isValid, isTrue);
+    expect(fit.corners[1].x, lessThanOrEqualTo(_w - 1));
+  });
+
+  test('never returns an outline the model rejects for random cut pages', () {
+    final random = Random(99);
+    var fits = 0;
+    for (var trial = 0; trial < 300; trial++) {
+      final page = _cutPage(random);
+      final visible = _trace(
+        page,
+      ).where((p) => p.x >= 0 && p.x < _w && p.y >= 0 && p.y < _h).toList();
+      final fit = fitPage(visible, _edges(visible));
+      if (fit == null) continue;
+      fits++;
+      expect(fit.toOutline(_w, _h).isValid, isTrue, reason: '$page');
+    }
+    expect(fits, greaterThan(100));
+  });
+}
+
+/// A random tilted page whose bottom side lies past the bottom of the frame.
+List<Pt> _cutPage(Random random) {
+  double jitter(double span) => (random.nextDouble() - 0.5) * span;
+  final angle = jitter(0.6);
+  final (hw, hh) = (120 + jitter(60), 180 + jitter(60));
+  final centre = Pt(_w / 2 + jitter(40), _h / 2 + 60 + jitter(40));
+  return [
+    for (final (x, y) in [(-1, -1), (1, -1), (1, 1), (-1, 1)])
+      centre +
+          Pt(
+            hw * x * cos(angle) - hh * y * sin(angle),
+            hw * x * sin(angle) + hh * y * cos(angle),
+          ) +
+          Pt(jitter(12), y > 0 ? 120 : jitter(12)),
+  ];
 }
