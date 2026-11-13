@@ -121,10 +121,13 @@ void main() {
   }
 
   /// Flattens a page bowed by [lift] and returns the worst text-line offset from its target row and its worst spread.
-  Future<(double, double)> curlResidual(double Function(double) lift) async {
+  Future<(double, double)> curlResidual(
+    double Function(double) lift, {
+    int edge = 1,
+  }) async {
     final (size, out) = await flatten(write(_bowedPage(lift)), _bowedOutline());
     expect((out.width, out.height), (size.width, size.height));
-    for (final y in [1, out.height - 2]) {
+    for (final y in [edge, out.height - 1 - edge]) {
       for (var x = 0; x < out.width; x += 4) {
         expect(
           out.getPixel(x, y).luminance,
@@ -159,8 +162,8 @@ void main() {
   });
 
   test('text lines along a true parabola stay within the curve fit', () async {
-    // Three Catmull-Rom points follow a 50 px parabola to within 1.85 px, which bounds this.
-    final (offset, _) = await curlResidual(_parabola);
+    // Three Catmull-Rom points follow a 50 px parabola to within 1.85 px, which bounds this and the edges.
+    final (offset, _) = await curlResidual(_parabola, edge: 3);
     expect(offset, lessThan(2.5));
   });
 

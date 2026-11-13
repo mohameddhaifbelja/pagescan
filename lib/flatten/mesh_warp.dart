@@ -7,14 +7,15 @@ const _cell = 8;
 
 /// Renders a [width] x [height] RGB page by sampling [src] bilinearly where [map] sends each pixel centre.
 ///
-/// [map] is evaluated exactly on a node grid every [_cell] px and interpolated linearly in between.
+/// [map] is evaluated exactly on nodes every [_cell] px and at the far edges, and interpolated linearly in between.
 Raster warpMesh(Raster src, PageMapping map, int width, int height) {
-  final cols = (width + _cell - 1) ~/ _cell + 1;
-  final rows = (height + _cell - 1) ~/ _cell + 1;
-  final nodes = Float64List(cols * rows * 2);
-  for (var j = 0; j < rows; j++) {
+  final xs = _edges(width);
+  final ys = _edges(height);
+  final cols = xs.length;
+  final nodes = Float64List(cols * ys.length * 2);
+  for (var j = 0; j < ys.length; j++) {
     for (var i = 0; i < cols; i++) {
-      final (x, y) = map.apply(i * _cell / width, j * _cell / height);
+      final (x, y) = map.apply(xs[i] / width, ys[j] / height);
       nodes[(j * cols + i) * 2] = x;
       nodes[(j * cols + i) * 2 + 1] = y;
     }
@@ -25,13 +26,11 @@ Raster warpMesh(Raster src, PageMapping map, int width, int height) {
   final maxY = (src.height - 1).toDouble();
   var o = 0;
   for (var py = 0; py < height; py++) {
-    final gy = (py + 0.5) / _cell;
-    final j = gy.floor();
-    final fy = gy - j;
+    final j = (py + 0.5) ~/ _cell;
+    final fy = (py + 0.5 - ys[j]) / (ys[j + 1] - ys[j]);
     for (var px = 0; px < width; px++) {
-      final gx = (px + 0.5) / _cell;
-      final i = gx.floor();
-      final fx = gx - i;
+      final i = (px + 0.5) ~/ _cell;
+      final fx = (px + 0.5 - xs[i]) / (xs[i + 1] - xs[i]);
       final a = (j * cols + i) * 2;
       final b = a + cols * 2;
       double lerp2(int k) {
@@ -60,3 +59,6 @@ Raster warpMesh(Raster src, PageMapping map, int width, int height) {
   }
   return Raster(width, height, 3, out);
 }
+
+/// Node positions every [_cell] px from 0, the last one at [size] itself.
+List<int> _edges(int size) => [for (var e = 0; e < size; e += _cell) e, size];
