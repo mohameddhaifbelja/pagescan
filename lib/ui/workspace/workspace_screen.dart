@@ -243,10 +243,13 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       child: Scaffold(
         backgroundColor: AppColors.ground,
         resizeToAvoidBottomInset: false,
-        body: SafeArea(
-          child: document == null
-              ? const Center(child: CircularProgressIndicator())
-              : _workspace(document),
+        body: IgnorePointer(
+          ignoring: _leaving,
+          child: SafeArea(
+            child: document == null
+                ? const Center(child: CircularProgressIndicator())
+                : _workspace(document),
+          ),
         ),
       ),
     );

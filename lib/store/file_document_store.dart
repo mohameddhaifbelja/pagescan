@@ -1,14 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:developer';
 import 'dart:io';
-import 'dart:math';
+import 'dart:math' show Random;
 
 import '../core/document_store.dart';
 import '../core/model/page_size_choice.dart';
 import '../core/model/scan_document.dart';
-
-/// The readable documents, newest first, and how many folders hold a manifest that failed to parse.
-typedef LibrarySnapshot = ({List<ScanDocument> documents, int unreadable});
+import '../core/page_flattener.dart';
 
 /// A [DocumentStore] keeping one folder per document under [root]: `manifest.json` plus the page images.
 class FileDocumentStore implements DocumentStore {
@@ -21,6 +20,9 @@ class FileDocumentStore implements DocumentStore {
   final _changes = StreamController<void>.broadcast();
   final _queues = <String, Future<void>>{};
 
+  /// Paths handed out by [newOriginalPath] and [newFlatPath] that no save has committed or dropped yet; the sweep spares them.
+  final _pending = <String>{};
+
   static const _manifest = 'manifest.json';
   static const _tempManifest = 'manifest.json.tmp';
   static final _idFormat = RegExp(r'^\d+-[0-9a-f]{8}$');
@@ -32,6 +34,7 @@ class FileDocumentStore implements DocumentStore {
   Future<List<ScanDocument>> list() async => (await load()).documents;
 
   /// Reads every manifest; one that fails to parse is counted, never thrown, and its files are left alone.
+  @override
   Future<LibrarySnapshot> load() async {
     if (!await root.exists()) {
       return (documents: <ScanDocument>[], unreadable: 0);
@@ -90,6 +93,7 @@ class FileDocumentStore implements DocumentStore {
       final stamped = document.stampedAt(_after(stored.updatedAt));
       await _writeManifest(stamped);
       final dropped = _ownNames(stored).difference(_ownNames(stamped));
+      _pending.removeAll(_files(stamped));
       await Future.wait([
         for (final name in dropped) _deleteFile('$folder/$name'),
       ]);
@@ -105,18 +109,24 @@ class FileDocumentStore implements DocumentStore {
     await _serially(id, () async {
       if (await folder.exists()) await folder.delete(recursive: true);
     });
+    _pending.removeWhere((path) => path.startsWith('${folder.path}/'));
     _changes.add(null);
   }
 
   @override
   String newOriginalPath(String documentId) =>
-      '${_folder(documentId)}/original-${_token()}.jpg';
+      _handOut('${_folder(documentId)}/original-${_token()}.jpg');
 
   @override
   String newFlatPath(String documentId) =>
-      '${_folder(documentId)}/flat-${_token()}.jpg';
+      _handOut('${_folder(documentId)}/flat-${_token()}.jpg');
 
-  /// Deletes files no manifest references and folders without a manifest; call at start, before any scan writes files. Returns the number of entries removed.
+  String _handOut(String path) {
+    _pending.add(path);
+    return path;
+  }
+
+  /// Deletes files no manifest references and folders without a manifest, sparing paths handed out but not yet saved; await it at start, before the library or camera can open. Returns the number of entries removed.
   Future<int> sweepOrphans() async {
     if (!await root.exists()) return 0;
     var removed = 0;
@@ -128,7 +138,7 @@ class FileDocumentStore implements DocumentStore {
 
   /// The folders under [root] named like a document id; anything else in [root] is not the store's.
   Stream<Directory> _documentFolders() => root
-      .list()
+      .list(followLinks: false)
       .where((e) => e is Directory && _idFormat.hasMatch(_name(e.path)))
       .cast<Directory>();
 
@@ -140,11 +150,27 @@ class FileDocumentStore implements DocumentStore {
         await folder.delete(recursive: true);
         return 1;
       case _Parsed(:final document):
-        final keep = {..._files(document).map(_name), _manifest};
+        final keep = {
+          for (final name in _files(document).map(_name)) ...[
+            name,
+            '$name$flatPreviewSuffix',
+          ],
+          _manifest,
+        };
+        final writing = {
+          for (final path in _pending)
+            if (_name(File(path).parent.path) == document.id) _name(path),
+        };
         var removed = 0;
-        for (final entry in await folder.list().toList()) {
-          if (keep.contains(_name(entry.path))) continue;
-          await entry.delete(recursive: true);
+        for (final entry in await folder.list(followLinks: false).toList()) {
+          final name = _name(entry.path);
+          if (keep.contains(name) ||
+              writing.any((w) => name == w || name.startsWith('$w.'))) {
+            continue;
+          }
+          await (entry is Link
+              ? entry.delete()
+              : entry.delete(recursive: true));
           removed++;
         }
         return removed;
@@ -178,6 +204,9 @@ class FileDocumentStore implements DocumentStore {
       bytes = await File('$folder/$_manifest').readAsBytes();
     } on PathNotFoundException {
       return const _Missing();
+    } on FileSystemException catch (e) {
+      log('manifest of $folder unreadable: ${e.message}', name: 'store');
+      return const _Unreadable();
     }
     try {
       final json = jsonDecode(utf8.decode(bytes)) as Map<String, Object?>;
@@ -193,11 +222,14 @@ class FileDocumentStore implements DocumentStore {
     }
   }
 
+  /// Deletes a file the manifest already dropped; a failure is logged and left to [sweepOrphans], since the save has happened.
   static Future<void> _deleteFile(String path) async {
     try {
       await File(path).delete();
     } on PathNotFoundException {
       return;
+    } on FileSystemException catch (e) {
+      log('dropped file $path not deleted: ${e.message}', name: 'store');
     }
   }
 

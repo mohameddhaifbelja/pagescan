@@ -17,8 +17,8 @@ const _minBoundaryShare = 1.0;
 /// Below this longest side a photo is read at full size; above, at the largest reduction that keeps it.
 const _minWorkingSide = 640;
 
-/// The edges and boundaries one OpenCV pass finds in a grayscale image.
-typedef Trace = ({List<List<Pt>> boundaries, EdgeMap edges});
+/// The edges and boundaries one OpenCV pass finds in a grayscale image, and a copy of its pixels.
+typedef Trace = ({List<List<Pt>> boundaries, EdgeMap edges, Uint8List gray});
 
 /// Reads the photo at [path] as grayscale, upright per its EXIF tag, shrunk by the JPEG decoder; null when unreadable or a cut-short JPEG.
 cv.Mat? readGray(String path) {
@@ -62,7 +62,12 @@ bool _isTruncatedJpeg(String path) {
 int? _scanStart(Uint8List bytes) {
   var pos = 2;
   while (pos + 3 < bytes.length) {
-    if (bytes[pos] != 0xFF) return null;
+    if (bytes[pos] != 0xFF) {
+      // Stray bytes between segments: the decoder skips to the next marker, so do we.
+      pos = bytes.indexOf(0xFF, pos);
+      if (pos < 0) return null;
+      continue;
+    }
     final marker = bytes[pos + 1];
     if (marker == 0xFF) {
       pos++;
@@ -123,7 +128,11 @@ Trace traceGray(cv.Mat gray) {
     smooth.dispose();
     kernel.dispose();
   }
-  return (boundaries: boundaries, edges: EdgeMap(union, width, height));
+  return (
+    boundaries: boundaries,
+    edges: EdgeMap(union, width, height),
+    gray: Uint8List.fromList(gray.data),
+  );
 }
 
 /// Dilates by [kernel], holding the anchor and border value until the native call is done (opencv_dart issue #464).

@@ -76,4 +76,25 @@ void main() {
       ),
     ]);
   });
+
+  for (final height in [0.0, 40.0]) {
+    testWidgets('a $height px high box is not an error', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: Column(
+              children: [
+                SizedBox(
+                  height: height,
+                  child: EmptyLibrary(onScan: () {}, onImport: () {}),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 }
