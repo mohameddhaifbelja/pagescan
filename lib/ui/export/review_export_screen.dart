@@ -60,7 +60,10 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
   )..addListener(() => setState(() {}));
   var _format = ExportFormat.pdf;
 
-  bool get _busy => _flow.busy;
+  /// True while a page-size save is in flight, so no export can start on a size the store may refuse.
+  var _savingSize = false;
+
+  bool get _busy => _flow.busy || _savingSize;
 
   @override
   void dispose() {
@@ -78,7 +81,10 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
 
   Future<void> _setPageSize(PageSizeChoice choice) async {
     _flow.dismissFailure();
-    setState(() => _document = _document.setPageSize(choice));
+    setState(() {
+      _document = _document.setPageSize(choice);
+      _savingSize = true;
+    });
     try {
       final saved = await savePageSize(widget.store, _document, choice);
       if (mounted) setState(() => _document = saved);
@@ -92,6 +98,8 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
         'Could not save the page size. Check there is free space and try again.',
         () => _setPageSize(choice),
       );
+    } finally {
+      if (mounted) setState(() => _savingSize = false);
     }
   }
 
@@ -341,9 +349,12 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  label,
-                  style: AppType.label.copyWith(color: AppColors.ink),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    label,
+                    style: AppType.label.copyWith(color: AppColors.ink),
+                  ),
                 ),
               ),
               if (cancel != null)

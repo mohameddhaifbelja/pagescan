@@ -7,7 +7,7 @@ import 'package:pagescan/ui/library/library_bottom_bar.dart';
 import 'package:pagescan/ui/theme/tokens.dart';
 
 import '../widgets/host.dart';
-import 'seed.dart';
+import 'library_host.dart';
 
 void main() {
   setUpAll(
@@ -146,4 +146,48 @@ void main() {
       });
     }
   }
+
+  for (final (width, height) in [(320.0, 568.0), (360.0, 640.0)]) {
+    testWidgets('at $width x $height, scale 2.0, the header scrolls away '
+        'with the results', (tester) async {
+      final shelf = Shelf();
+      for (var i = 0; i < 9; i++) {
+        await shelf.seed('Doc $i', daysAgo: i);
+      }
+      await pumpLibrary(
+        tester,
+        shelf.store,
+        width: width,
+        height: height,
+        textScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('Scan a page').hitTestable(), findsOneWidget);
+      final results = find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.text('Doc 8'),
+        200,
+        scrollable: results,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('Your scans').hitTestable(), findsNothing);
+      expect(find.text('Scan a page').hitTestable(), findsOneWidget);
+    });
+  }
+
+  testWidgets('at 412 x 915, scale 1.0, the header sits where it did', (
+    tester,
+  ) async {
+    final shelf = Shelf();
+    await shelf.seed('Taxes', daysAgo: 1);
+    await pumpLibrary(tester, shelf.store, width: 412, height: 915);
+    expect(tester.takeException(), isNull);
+    expect(tester.getTopLeft(find.text('Your scans')).dy, 36);
+    expect(tester.getTopLeft(find.byType(TextField)).dy, lessThan(160));
+  });
 }

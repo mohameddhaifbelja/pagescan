@@ -99,20 +99,43 @@ void main() {
     }
   });
 
-  test('a header declaring over 50 MP is rejected without decoding', () {
-    final jpeg = img.encodeJpg(img.Image(width: 8, height: 8));
-    var sof = 2;
-    while (jpeg[sof] != 0xFF || jpeg[sof + 1] != 0xC0) {
-      sof++;
+  test('a decoder exception keeps the decoder stack trace', () {
+    final png = img.encodePng(img.Image(width: 8, height: 8));
+    png[32] ^= 0xFF; // Last byte of the IHDR checksum.
+    final path = '${dir.path}/bad_crc.png';
+    File(path).writeAsBytesSync(png);
+    try {
+      readRgb(path);
+      fail('read a PNG with a broken IHDR checksum');
+    } on FlattenException catch (e, stack) {
+      expect(e.message, contains('ImageException'));
+      expect(stack.toString(), contains('package:image/'));
     }
-    // Height then width, big-endian, after marker, length and precision.
-    jpeg.setAll(sof + 5, [6400 >> 8, 6400 & 0xFF, 8000 >> 8, 8000 & 0xFF]);
-    final path = '${dir.path}/huge.jpg';
-    File(path).writeAsBytesSync(jpeg);
-    final clock = Stopwatch()..start();
-    expect(() => readRgb(path), failsWith(FlattenFailure.sourceUndecodable));
-    expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
   });
+
+  test('the pixel cap admits a full 50 MP sensor frame', () {
+    expect(withinPixelCap(8160, 6120), isTrue);
+    expect(withinPixelCap(8160, 6144), isTrue);
+    expect(withinPixelCap(8192, 6145), isFalse);
+  });
+
+  test(
+    'a header declaring over the pixel cap is rejected without decoding',
+    () {
+      final jpeg = img.encodeJpg(img.Image(width: 8, height: 8));
+      var sof = 2;
+      while (jpeg[sof] != 0xFF || jpeg[sof + 1] != 0xC0) {
+        sof++;
+      }
+      // Height then width, big-endian, after marker, length and precision.
+      jpeg.setAll(sof + 5, [6400 >> 8, 6400 & 0xFF, 8000 >> 8, 8000 & 0xFF]);
+      final path = '${dir.path}/huge.jpg';
+      File(path).writeAsBytesSync(jpeg);
+      final clock = Stopwatch()..start();
+      expect(() => readRgb(path), failsWith(FlattenFailure.sourceUndecodable));
+      expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
+    },
+  );
 
   test('writing leaves only the final file', () {
     final path = '${dir.path}/out.jpg';

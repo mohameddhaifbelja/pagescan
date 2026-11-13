@@ -369,6 +369,24 @@ void main() {
       251,
       153,
     ),
+    (
+      'dark page under a 16 px strip, slightly noisy',
+      shot((x, y) => grey(y < 16 ? 240 : 63), sigma: 1),
+      (int x, int y) => y >= 16,
+      255,
+      163,
+    ),
+    (
+      'plain page shaded toward the gutter, slightly noisy',
+      shot(
+        (x, y) => grey(240 - 100 * math.exp(-y / 120)),
+        sigma: 1,
+        seed: 1201,
+      ),
+      (int x, int y) => false,
+      154,
+      -1,
+    ),
     () {
       bool photo(int x, int y) => y >= 60 && x >= 60;
       return (
