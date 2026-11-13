@@ -45,6 +45,13 @@ class ExportWorking extends ExportPhase {
   final ExportCancellation cancellation;
 }
 
+/// The files are written and are being shared or saved; this step cannot be cancelled.
+class ExportSending extends ExportPhase {
+  const ExportSending(this.destination);
+
+  final ExportDestination destination;
+}
+
 class ExportFailed extends ExportPhase {
   const ExportFailed(this.message, this.retry);
 
@@ -70,7 +77,7 @@ class ExportFlow extends ChangeNotifier {
 
   ExportPhase _phase = const ExportIdle();
   ExportPhase get phase => _phase;
-  bool get busy => _phase is ExportWorking;
+  bool get busy => _phase is ExportWorking || _phase is ExportSending;
 
   Future<void> run(
     ScanDocument document, {
@@ -96,6 +103,8 @@ class ExportFlow extends ChangeNotifier {
         cancellation: cancellation,
       );
       if (_disposed) return;
+      if (cancellation.isCancelled) throw const ExportCancelledException();
+      _set(ExportSending(destination));
       final finished = switch (destination) {
         ExportDestination.shared => await sharer.share(files),
         ExportDestination.downloads =>
@@ -112,20 +121,26 @@ class ExportFlow extends ChangeNotifier {
     } on ExportCancelledException {
       _set(const ExportIdle());
     } on ExportException catch (e) {
-      fail(e.message, retry);
+      _set(ExportFailed(e.message, retry));
     } on FileSystemException {
-      fail(
-        'Could not write the file. Check there is free space and try again.',
-        retry,
+      _set(
+        ExportFailed(
+          'Could not write the file. Check there is free space and try again.',
+          retry,
+        ),
       );
     } on Error catch (e, s) {
-      fail('Something went wrong while exporting. Try again.', retry);
+      _set(
+        ExportFailed('Something went wrong while exporting. Try again.', retry),
+      );
       Error.throwWithStackTrace(e, s);
     }
   }
 
-  void fail(String message, VoidCallback retry) =>
-      _set(ExportFailed(message, retry));
+  /// Shows a failure from outside the export, such as a page-size save; ignored while an export runs.
+  void fail(String message, VoidCallback retry) {
+    if (!busy) _set(ExportFailed(message, retry));
+  }
 
   void dismissFailure() {
     if (_phase is ExportFailed) _set(const ExportIdle());

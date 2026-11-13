@@ -43,7 +43,7 @@ class FailingFlattener extends RecordingFlattener {
     required ScanFilter filter,
     required int quarterTurns,
     required String outputPath,
-  }) async => throw FileSystemException('unreadable', flatPath);
+  }) async => throw FileSystemException('unreadable ${'x' * 300}', flatPath);
 }
 
 Future<RecordingFlattener> pump(
@@ -129,6 +129,7 @@ void main() {
     }
 
     expect(logged, hasLength(1));
-    expect(logged.single, contains('/flat/0.jpg'));
+    expect(logged.single, startsWith('Preview of /flat/0.jpg failed: '));
+    expect(logged.single!.length, lessThanOrEqualTo(100));
   });
 }

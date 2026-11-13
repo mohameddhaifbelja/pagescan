@@ -121,7 +121,21 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
               ),
               ...switch (_flow.phase) {
                 ExportIdle() => const <Widget>[],
-                final ExportWorking w => [_progress(w)],
+                final ExportWorking w => [
+                  _progress(
+                    w.page == 0
+                        ? 'Getting ready'
+                        : 'Preparing page ${w.page} of ${w.pageCount}',
+                    w.page / w.pageCount,
+                    w.cancellation.cancel,
+                  ),
+                ],
+                ExportSending(:final destination) => [
+                  _progress(switch (destination) {
+                    ExportDestination.shared => 'Opening the share sheet',
+                    ExportDestination.downloads => 'Saving to Downloads',
+                  }, 1),
+                ],
                 final ExportFailed f => [_failure(f)],
               },
               Padding(
@@ -308,7 +322,8 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
     );
   }
 
-  Widget _progress(ExportWorking w) {
+  /// Without [cancel] the step cannot be stopped and no Cancel is shown.
+  Widget _progress(String label, double value, [VoidCallback? cancel]) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpace.s16,
@@ -323,20 +338,16 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
             children: [
               Expanded(
                 child: Text(
-                  w.page == 0
-                      ? 'Getting ready'
-                      : 'Preparing page ${w.page} of ${w.pageCount}',
+                  label,
                   style: AppType.label.copyWith(color: AppColors.ink),
                 ),
               ),
-              TextButton(
-                onPressed: w.cancellation.cancel,
-                child: const Text('Cancel'),
-              ),
+              if (cancel != null)
+                TextButton(onPressed: cancel, child: const Text('Cancel')),
             ],
           ),
           LinearProgressIndicator(
-            value: w.page / w.pageCount,
+            value: value,
             color: AppColors.accent,
             backgroundColor: AppColors.accentTint,
             borderRadius: AppRadius.r12,

@@ -175,6 +175,51 @@ void main() {
     expect(sharer.shared, hasLength(1));
   });
 
+  test('a cancel that lands as the export finishes shares nothing', () async {
+    export.next = (_) async {
+      export.calls.single.cancellation!.cancel();
+      return exported;
+    };
+
+    await run();
+
+    expect(sharer.shared, isEmpty);
+    expect(done, isEmpty);
+    expect(flow.phase, isA<ExportIdle>());
+  });
+
+  test(
+    'while the share sheet is open the export cannot be cancelled',
+    () async {
+      sharer.open = Completer<bool>();
+      final running = run();
+      await pumpEventQueue();
+
+      expect(flow.phase, isA<ExportSending>());
+      expect(flow.busy, isTrue);
+
+      sharer.open!.complete(true);
+      await running;
+      expect(done, hasLength(1));
+    },
+  );
+
+  test(
+    'a failure reported from outside leaves a running export alone',
+    () async {
+      final finish = Completer<ExportedFiles>();
+      export.next = (_) => finish.future;
+      final running = run();
+
+      flow.fail('Could not save the page size.', () {});
+
+      expect(flow.phase, isA<ExportWorking>());
+      expect(flow.busy, isTrue);
+      finish.complete(exported);
+      await running;
+    },
+  );
+
   group('savePageSize', () {
     test('saves the new size', () async {
       final store = InMemoryDocumentStore();

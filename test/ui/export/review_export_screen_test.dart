@@ -318,4 +318,19 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  testWidgets('while the share sheet is open there is no Cancel', (
+    tester,
+  ) async {
+    sharer.open = Completer<bool>();
+    await pump(tester);
+
+    await tapText(tester, 'Share PDF');
+
+    expect(find.text('Opening the share sheet'), findsOneWidget);
+    expect(find.text('Cancel'), findsNothing);
+    expect(shareButton(tester), isNull);
+    sharer.open!.complete(true);
+    await tester.pumpAndSettle();
+  });
 }

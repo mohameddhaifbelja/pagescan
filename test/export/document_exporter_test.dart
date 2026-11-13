@@ -206,6 +206,8 @@ void main() {
     ('Report.JPEG ', 'Report'),
     ('${'a' * 59}.bbb', 'a' * 59),
     (' /.. ', 'Scan'),
+    ('Report.pdf.', 'Report'),
+    ('\u2764\uFE0F', 'Scan'),
   ]) {
     test('exportBaseName("$raw") is "$expected"', () {
       expect(exportBaseName(raw), expected);

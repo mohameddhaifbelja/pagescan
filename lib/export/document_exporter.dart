@@ -126,13 +126,16 @@ class DocumentExporter {
 
 /// [raw] made file-system safe, without a typed .pdf or .jpg; "Scan" when nothing usable is left.
 String exportBaseName(String raw) {
+  final edges = RegExp(r'^[ ._]+|[ ._]+$');
   var name = raw
       .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N} ._-]+', unicode: true), '_')
-      .replaceFirst(RegExp(r'\.(pdf|jpe?g|png)\s*$', caseSensitive: false), '');
+      .replaceAll(edges, '')
+      .replaceFirst(RegExp(r'\.(pdf|jpe?g|png)$', caseSensitive: false), '');
   // 60 runes of at most 4 UTF-8 bytes each, plus "-NNN.jpg", stays under the 255-byte limit.
   if (name.runes.length > 60) name = String.fromCharCodes(name.runes.take(60));
-  name = name.replaceAll(RegExp(r'^[ ._]+|[ ._]+$'), '');
-  return name.isEmpty ? 'Scan' : name;
+  name = name.replaceAll(edges, '');
+  final usable = RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(name);
+  return usable ? name : 'Scan';
 }
 
 void _stopIfCancelled(ExportCancellation? cancellation) {

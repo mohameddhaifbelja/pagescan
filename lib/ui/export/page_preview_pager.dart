@@ -58,7 +58,8 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
         );
       } on Exception catch (e) {
         // Boundary guard: each PageFlattener fails with its own exception types; the card keeps its placeholder.
-        debugPrint('Preview of ${page.flatPath} failed: $e');
+        final line = 'Preview of ${page.flatPath} failed: $e';
+        debugPrint(line.length > 100 ? line.substring(0, 100) : line);
         rethrow;
       }
       return path;
