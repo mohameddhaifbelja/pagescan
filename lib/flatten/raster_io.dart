@@ -21,7 +21,10 @@ final class FlattenException implements Exception {
 const _jpegQuality = 95;
 
 /// Larger photos are refused: a tiny file can declare a size that takes gigabytes to decode.
-const _maxPixels = 50000000;
+const _maxPixels = 8192 * 6144;
+
+/// Whether a photo of [width] x [height] is within the pixel cap; a 50 MP sensor frame is.
+bool withinPixelCap(int width, int height) => width * height <= _maxPixels;
 
 /// Decodes [path] upright to RGB; the decoder's own image is dropped before this returns.
 Raster readRgb(String path) {
@@ -68,7 +71,7 @@ img.Image? _decodeCapped(Uint8List bytes, String path) {
   final decoder = img.findDecoderForData(bytes);
   if (decoder == null) return null;
   final info = decoder.startDecode(bytes);
-  if (info != null && info.width * info.height > _maxPixels) {
+  if (info != null && !withinPixelCap(info.width, info.height)) {
     throw FlattenException(
       FlattenFailure.sourceUndecodable,
       '$path: ${info.width}x${info.height} is over $_maxPixels pixels',
