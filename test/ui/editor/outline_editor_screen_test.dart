@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:pagescan/core/model/corners.dart';
 import 'package:pagescan/core/model/page_outline.dart';
 import 'package:pagescan/core/model/page_size.dart';
@@ -30,10 +31,21 @@ Future<String> writePng(int width, int height) async {
   return file.path;
 }
 
+/// A landscape-stored JPEG that EXIF orientation 6 turns upright to [width] x [height].
+Future<String> writeRotatedJpeg(int width, int height) async {
+  final upright = img.Image(width: width, height: height);
+  final stored = img.copyRotate(upright, angle: -90)
+    ..exif.imageIfd.orientation = 6;
+  final dir = await Directory.systemTemp.createTemp('editor_test');
+  final file = File('${dir.path}/page.jpg');
+  await file.writeAsBytes(img.encodeJpg(stored));
+  return file.path;
+}
+
 /// Decodes the photo into the image cache, so the screen gets it synchronously.
 Future<void> precache(String path) async {
   final done = Completer<void>();
-  final stream = FileImage(File(path)).resolve(ImageConfiguration.empty);
+  final stream = editorPhoto(path).resolve(ImageConfiguration.empty);
   final listener = ImageStreamListener(
     (info, _) => done.complete(),
     onError: (e, _) => done.completeError(e),
@@ -47,17 +59,27 @@ Future<Harness> pumpEditor(
   WidgetTester tester, {
   PageOutline? outline,
   bool autoDetected = true,
+  Size surface = const Size(390, 844),
+  double textScale = 1,
+  EdgeInsets insets = EdgeInsets.zero,
+  Future<String> Function()? photo,
 }) async {
-  await tester.binding.setSurfaceSize(const Size(390, 844));
+  await tester.binding.setSurfaceSize(surface);
   addTearDown(() => tester.binding.setSurfaceSize(null));
   final path = (await tester.runAsync(() async {
-    final p = await writePng(300, 400);
+    final p = await (photo ?? () => writePng(300, 400))();
     await precache(p);
     return p;
   }))!;
   final h = Harness();
   await tester.pumpWidget(
     MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale), padding: insets),
+        child: child!,
+      ),
       home: OutlineEditorScreen(
         photoPath: path,
         initialOutline: outline,
@@ -145,7 +167,9 @@ void main() {
     );
     expect(flatten(tester).onPressed, isNull);
     expect(
-      find.text('The outline crosses itself. Drag the corners apart.'),
+      find.text(
+        "This shape can't be flattened. Drag the corners out to the page corners.",
+      ),
       findsOneWidget,
     );
     await drag(
@@ -187,5 +211,51 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Back'));
     await tester.pump(kDoubleTapTimeout);
     expect((h.retakes, h.backs), (1, 1));
+  });
+
+  testWidgets('fits a small phone at double text size', (tester) async {
+    await pumpEditor(
+      tester,
+      surface: const Size(360, 640),
+      textScale: 2,
+      insets: const EdgeInsets.only(top: 24, bottom: 48),
+    );
+    expect(
+      tester.getSize(find.byType(OutlineCanvas)).height,
+      greaterThanOrEqualTo(200),
+    );
+    expect(find.text('Flatten page'), findsOneWidget);
+  });
+
+  testWidgets('a detection that ends after an edit leaves the edit alone', (
+    tester,
+  ) async {
+    final h = await pumpEditor(
+      tester,
+      outline: PageOutline(Corners.inset(0.2)),
+    );
+    await tester.tap(find.bySemanticsLabel('Find edges again'));
+    await tester.pump();
+    await drag(tester, const CornerHandle(1), const Offset(30, -30));
+    h.detection!.complete(PageOutline(Corners.inset(0.3)));
+    await tester.pump();
+    final (outline, _) = await confirm(tester, h);
+    expect(outline.corners.topRight.x, greaterThan(0.8));
+  });
+
+  testWidgets('decodes a large EXIF-rotated photo upright and scaled down', (
+    tester,
+  ) async {
+    await pumpEditor(tester, photo: () => writeRotatedJpeg(1600, 2400));
+    final canvas = tester.widget<OutlineCanvas>(find.byType(OutlineCanvas));
+    expect((canvas.photo.width, canvas.photo.height), (1365, 2048));
+    final fit = ImageFit(
+      const Size(1365, 2048),
+      tester.getRect(find.byType(OutlineCanvas)).deflate(16),
+    );
+    expect(
+      tester.getCenter(handle(const CornerHandle(2))),
+      fit.toDisplay(Corners.inset().bottomRight),
+    );
   });
 }
