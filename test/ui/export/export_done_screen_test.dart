@@ -6,8 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/export/document_exporter.dart';
 import 'package:pagescan/ui/export/export_done_screen.dart';
 import 'package:pagescan/ui/theme/app_theme.dart';
+import 'package:pagescan/ui/widgets/buttons.dart';
 
-import 'app_font.dart';
+import '../app_font.dart';
 
 const pdf = (format: ExportFormat.pdf, paths: ['/x/Rent.pdf'], pageCount: 5);
 const images = (
@@ -132,6 +133,19 @@ void main() {
         lessThanOrEqualTo(p.size.width + 0.5),
         reason: '"$text" wraps',
       );
+    }
+
+    for (final width in phoneWidths) {
+      for (final scale in textScales) {
+        testWidgets(
+          'at $width px, text scale $scale, the buttons read in full',
+          (tester) async {
+            await phone(tester, width, textScale: scale);
+            expectNothingCut(tester, within: find.byType(PrimaryButton));
+            expectWhole(tester, 'Back to your scans');
+          },
+        );
+      }
     }
 
     for (final width in [320.0, 360.0, 412.0]) {

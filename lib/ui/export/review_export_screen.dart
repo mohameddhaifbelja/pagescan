@@ -18,6 +18,9 @@ import 'page_preview_pager.dart';
 import 'page_size_field.dart';
 import 'segmented_track.dart';
 
+/// Bar width, in unscaled text pixels, below which Save stacks over Share; with the app font 144 cuts "Share PDF" and 164 fits.
+const _barOneRowWidth = 160;
+
 /// "Looks good?": swipe the pages, name the file, pick PDF or images and the page size, then save or share.
 class ReviewExportScreen extends StatefulWidget {
   const ReviewExportScreen({
@@ -154,32 +157,45 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
                   AppSpace.s16,
                   AppSpace.s32,
                 ),
-                child: Row(
-                  spacing: AppSpace.s12,
-                  children: [
-                    TintButton(
-                      label: 'Save',
-                      icon: Icons.download_rounded,
-                      onPressed: _busy
-                          ? null
-                          : () => _run(ExportDestination.downloads),
-                    ),
-                    Expanded(
-                      child: PrimaryButton(
-                        label: pdf ? 'Share PDF' : 'Share images',
-                        icon: Icons.share_outlined,
-                        onPressed: _busy
-                            ? null
-                            : () => _run(ExportDestination.shared),
-                      ),
-                    ),
-                  ],
-                ),
+                child: _actions(pdf),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  /// Save beside Share, stacked when the bar is too narrow for the text size.
+  Widget _actions(bool pdf) {
+    final save = TintButton(
+      label: 'Save',
+      icon: Icons.download_rounded,
+      onPressed: _busy ? null : () => _run(ExportDestination.downloads),
+    );
+    final share = PrimaryButton(
+      label: pdf ? 'Share PDF' : 'Share images',
+      icon: Icons.share_outlined,
+      onPressed: _busy ? null : () => _run(ExportDestination.shared),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        if (box.maxWidth / scale >= _barOneRowWidth) {
+          return Row(
+            spacing: AppSpace.s12,
+            children: [
+              save,
+              Expanded(child: share),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpace.s12,
+          children: [save, share],
+        );
+      },
     );
   }
 

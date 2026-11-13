@@ -18,7 +18,7 @@ import 'package:pagescan/ui/export/review_export_screen.dart';
 import 'package:pagescan/ui/theme/app_theme.dart';
 import 'package:pagescan/ui/widgets/buttons.dart';
 
-import 'app_font.dart';
+import '../app_font.dart';
 import 'export_fakes.dart';
 
 late Directory tmp;
@@ -326,6 +326,23 @@ void main() {
               }
               expect(tester.takeException(), isNull);
             }
+          },
+        );
+      }
+    }
+
+    for (final width in phoneWidths) {
+      for (final scale in textScales) {
+        testWidgets(
+          'at $width px, text scale $scale, Save and Share read in full',
+          (tester) async {
+            await pump(tester, screen: Size(width, 640), textScale: scale);
+            expectNothingCut(tester, within: find.byType(PrimaryButton));
+            expectNothingCut(tester, within: find.byType(TintButton));
+
+            await tester.tap(find.text('Images'));
+            await tester.pump();
+            expectNothingCut(tester, within: find.byType(PrimaryButton));
           },
         );
       }

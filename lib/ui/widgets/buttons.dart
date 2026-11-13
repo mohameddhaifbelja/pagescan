@@ -12,10 +12,14 @@ class PrimaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.trailingIcon,
   });
 
   final String label;
   final IconData? icon;
+
+  /// Shown after the label, such as an arrow to the next step.
+  final IconData? trailingIcon;
   final VoidCallback? onPressed;
 
   static const _fill = BoxDecoration(
@@ -39,6 +43,7 @@ class PrimaryButton extends StatelessWidget {
     return _LabelButton(
       label: label,
       icon: icon,
+      trailingIcon: trailingIcon,
       onPressed: onPressed,
       decoration: _fill,
       foreground: AppColors.onDark,
@@ -85,11 +90,13 @@ class _LabelButton extends StatelessWidget {
     required this.onPressed,
     required this.decoration,
     required this.foreground,
+    this.trailingIcon,
     this.overlay,
   });
 
   final String label;
   final IconData? icon;
+  final IconData? trailingIcon;
   final VoidCallback? onPressed;
   final BoxDecoration decoration;
   final Color foreground;
@@ -97,12 +104,16 @@ class _LabelButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = SizedBox(
-      height: _height,
+    final content = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: _height),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpace.s24),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.s16,
+          vertical: AppSpace.s8,
+        ),
         child: Align(
           widthFactor: 1,
+          heightFactor: 1,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             spacing: AppSpace.s8,
@@ -111,11 +122,14 @@ class _LabelButton extends StatelessWidget {
               Flexible(
                 child: Text(
                   label,
-                  maxLines: 1,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
                   overflow: TextOverflow.ellipsis,
                   style: AppType.title.copyWith(color: foreground),
                 ),
               ),
+              if (trailingIcon != null)
+                Icon(trailingIcon, size: 24, color: foreground),
             ],
           ),
         ),
