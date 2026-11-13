@@ -116,15 +116,6 @@ void main() {
       await pump(tester, textScale: textScale);
     }
 
-    void expectWhole(WidgetTester tester, String text) {
-      final p = tester.renderObject<RenderParagraph>(find.text(text));
-      expect(
-        p.getMaxIntrinsicHeight(p.size.width),
-        lessThanOrEqualTo(p.size.height + 0.5),
-        reason: '"$text" is clipped',
-      );
-    }
-
     void expectOneLine(WidgetTester tester, String text) {
       final p = tester.renderObject<RenderParagraph>(find.text(text));
       expect(p.didExceedMaxLines, isFalse, reason: '"$text" is cut');
@@ -142,7 +133,7 @@ void main() {
           (tester) async {
             await phone(tester, width, textScale: scale);
             expectNothingCut(tester, within: find.byType(PrimaryButton));
-            expectWhole(tester, 'Back to your scans');
+            expectNothingCut(tester, within: find.text('Back to your scans'));
           },
         );
       }
@@ -163,8 +154,8 @@ void main() {
           tester.getSize(name).width,
           greaterThanOrEqualTo(tester.getSize(card.first).width / 2),
         );
-        expectWhole(tester, 'Back to your scans');
-        expectWhole(tester, 'Share again');
+        expectNothingCut(tester, within: find.text('Back to your scans'));
+        expectNothingCut(tester, within: find.text('Share again'));
         expect(tester.takeException(), isNull);
       });
     }

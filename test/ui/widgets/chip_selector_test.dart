@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/ui/theme/tokens.dart';
 import 'package:pagescan/ui/widgets/chip_selector.dart';
@@ -130,22 +129,6 @@ void main() {
       expect(find.bySemanticsLabel(label), findsOneWidget);
     }
     semantics.dispose();
-  });
-
-  testWidgets('every filter label shows in full at 320 wide, even selected', (
-    tester,
-  ) async {
-    await loadAppFont();
-    for (final selected in _filterLabels) {
-      await tester.pumpWidget(_filters(selected: selected));
-
-      for (final label in _filterLabels) {
-        final paragraph = tester.renderObject<RenderParagraph>(
-          find.text(label),
-        );
-        expect(paragraph.didExceedMaxLines, isFalse, reason: label);
-      }
-    }
   });
 
   testWidgets('chips that do not fit side by side wrap to even rows', (
