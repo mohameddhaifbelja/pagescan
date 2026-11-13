@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/corners.dart';
 import 'package:pagescan/core/model/doc_page.dart';
+import 'package:pagescan/core/model/norm_point.dart';
 import 'package:pagescan/core/model/page_outline.dart';
 import 'package:pagescan/core/model/page_size_choice.dart';
 import 'package:pagescan/core/model/scan_document.dart';
@@ -72,5 +73,30 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(count, 3);
     });
+  });
+  test('FakePageFlattener rejects an invalid outline', () async {
+    final folded = PageOutline(
+      Corners.inset(),
+      top: const [NormPoint(0.7, 0.1), NormPoint(0.3, 0.1)],
+    );
+    final flatten = FakePageFlattener().flatten;
+    expect(
+      flatten(
+        sourcePath: '/o.jpg',
+        outline: folded,
+        pageSize: const AutoPageSize(),
+        outputPath: '/f.jpg',
+      ),
+      throwsArgumentError,
+    );
+    expect(
+      await flatten(
+        sourcePath: '/o.jpg',
+        outline: _outline,
+        pageSize: const AutoPageSize(),
+        outputPath: '/f.jpg',
+      ),
+      FakePageFlattener().size,
+    );
   });
 }

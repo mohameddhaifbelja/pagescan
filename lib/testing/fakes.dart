@@ -108,7 +108,12 @@ class FakePageFlattener implements PageFlattener {
     required PageOutline outline,
     required PageSizeChoice pageSize,
     required String outputPath,
-  }) async => size;
+  }) async {
+    if (!outline.isValid) {
+      throw ArgumentError.value(outline, 'outline', 'is not valid');
+    }
+    return size;
+  }
 
   @override
   Future<void> render({
