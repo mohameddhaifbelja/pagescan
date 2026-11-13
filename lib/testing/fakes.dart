@@ -100,15 +100,17 @@ class InMemoryDocumentStore implements DocumentStore {
   };
 }
 
-/// A [PageDetector] that returns [outline] for every photo and frame, or throws [failure] for a photo when set.
+/// A [PageDetector] that returns [outline] for every photo and frame, or throws [failure] for a photo when set; records each photo in [photos].
 class FakePageDetector implements PageDetector {
   FakePageDetector([this.outline]);
 
   PageOutline? outline;
   Exception? failure;
+  final photos = <String>[];
 
   @override
   Future<PageOutline?> detect(String imagePath) async {
+    photos.add(imagePath);
     if (failure case final failure?) throw failure;
     return outline;
   }
@@ -117,12 +119,31 @@ class FakePageDetector implements PageDetector {
   Future<PageOutline?> detectFrame(LumaFrame frame) async => outline;
 }
 
-/// A [PageFlattener] that writes no files and reports [size] for every flatten, or throws [failure] when set.
+/// One recorded [PageFlattener.flatten] call.
+typedef FlattenCall = ({
+  String sourcePath,
+  PageOutline outline,
+  PageSizeChoice pageSize,
+  String outputPath,
+});
+
+/// One recorded [PageFlattener.render] call.
+typedef RenderCall = ({
+  String flatPath,
+  ScanFilter filter,
+  int quarterTurns,
+  String outputPath,
+  int? maxDimension,
+});
+
+/// A [PageFlattener] that writes no files, records its calls, and reports [size] for every flatten, or throws [failure] when set.
 class FakePageFlattener implements PageFlattener {
   FakePageFlattener([this.size = const PixelSize(1240, 1754)]);
 
   final PixelSize size;
   Exception? failure;
+  final flattens = <FlattenCall>[];
+  final renders = <RenderCall>[];
 
   @override
   Future<PixelSize> flatten({
@@ -131,6 +152,12 @@ class FakePageFlattener implements PageFlattener {
     required PageSizeChoice pageSize,
     required String outputPath,
   }) async {
+    flattens.add((
+      sourcePath: sourcePath,
+      outline: outline,
+      pageSize: pageSize,
+      outputPath: outputPath,
+    ));
     if (!outline.isValid) {
       throw ArgumentError.value(outline, 'outline', 'is not valid');
     }
@@ -145,5 +172,11 @@ class FakePageFlattener implements PageFlattener {
     required int quarterTurns,
     required String outputPath,
     int? maxDimension,
-  }) async {}
+  }) async => renders.add((
+    flatPath: flatPath,
+    filter: filter,
+    quarterTurns: quarterTurns,
+    outputPath: outputPath,
+    maxDimension: maxDimension,
+  ));
 }

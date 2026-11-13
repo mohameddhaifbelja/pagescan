@@ -10,23 +10,6 @@ import 'package:pagescan/testing/fakes.dart';
 import 'package:pagescan/ui/export/page_preview_pager.dart';
 import 'package:pagescan/ui/theme/app_theme.dart';
 
-class RecordingFlattener extends FakePageFlattener {
-  final renders = <(String, ScanFilter, int)>[];
-  final maxDimensions = <int?>[];
-
-  @override
-  Future<void> render({
-    required String flatPath,
-    required ScanFilter filter,
-    required int quarterTurns,
-    required String outputPath,
-    int? maxDimension,
-  }) async {
-    renders.add((flatPath, filter, quarterTurns));
-    maxDimensions.add(maxDimension);
-  }
-}
-
 List<DocPage> pagesOf(int n) => [
   for (var i = 0; i < n; i++)
     DocPage(
@@ -41,7 +24,7 @@ List<DocPage> pagesOf(int n) => [
 
 late Directory tmp;
 
-class FailingFlattener extends RecordingFlattener {
+class FailingFlattener extends FakePageFlattener {
   @override
   Future<void> render({
     required String flatPath,
@@ -52,12 +35,12 @@ class FailingFlattener extends RecordingFlattener {
   }) async => throw FileSystemException('unreadable ${'x' * 300}', flatPath);
 }
 
-Future<RecordingFlattener> pump(
+Future<FakePageFlattener> pump(
   WidgetTester tester,
   int pageCount, {
-  RecordingFlattener? using,
+  FakePageFlattener? using,
 }) async {
-  final flattener = using ?? RecordingFlattener();
+  final flattener = using ?? FakePageFlattener();
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.light,
@@ -85,18 +68,25 @@ void main() {
   ) async {
     final flattener = await pump(tester, 5);
 
-    expect(flattener.renders.take(2), [
-      ('/flat/0.jpg', ScanFilter.blackWhite, 0),
-      ('/flat/1.jpg', ScanFilter.blackWhite, 1),
-    ]);
+    expect(
+      [
+        for (final r in flattener.renders.take(2))
+          (r.flatPath, r.filter, r.quarterTurns),
+      ],
+      [
+        ('/flat/0.jpg', ScanFilter.blackWhite, 0),
+        ('/flat/1.jpg', ScanFilter.blackWhite, 1),
+      ],
+    );
     expect(find.bySemanticsLabel('Page 1 of 5'), findsOneWidget);
   });
 
   testWidgets('renders previews no larger than 1600 px', (tester) async {
     final flattener = await pump(tester, 2);
 
-    expect(flattener.maxDimensions, everyElement(1600));
-    expect(flattener.maxDimensions, isNotEmpty);
+    final sizes = [for (final r in flattener.renders) r.maxDimension];
+    expect(sizes, everyElement(1600));
+    expect(sizes, isNotEmpty);
   });
 
   testWidgets('swiping moves the wide dot to the next page', (tester) async {

@@ -9,15 +9,7 @@ import 'package:pagescan/core/model/page_size_choice.dart';
 import 'package:pagescan/core/model/scan_filter.dart';
 import 'package:pagescan/core/page_flattener.dart';
 import 'package:pagescan/core/model/corners.dart';
-
-/// One recorded [PageFlattener.render] call.
-typedef RenderCall = ({
-  String flatPath,
-  ScanFilter filter,
-  int quarterTurns,
-  String outputPath,
-  int? maxDimension,
-});
+import 'package:pagescan/testing/fakes.dart' show RenderCall;
 
 /// A [PageFlattener] whose renders write a small real PNG, synchronously unless [gate] holds them.
 class WritingFlattener implements PageFlattener {

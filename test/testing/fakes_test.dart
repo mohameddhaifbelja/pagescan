@@ -224,4 +224,41 @@ void main() {
       expect(library.unreadable, 2);
     },
   );
+
+  test('FakePageFlattener records every flatten and render', () async {
+    final flattener = FakePageFlattener();
+    await flattener.flatten(
+      sourcePath: '/o.jpg',
+      outline: _outline,
+      pageSize: const AutoPageSize(),
+      outputPath: '/f.jpg',
+    );
+    await flattener.render(
+      flatPath: '/f.jpg',
+      filter: ScanFilter.grayscale,
+      quarterTurns: 3,
+      outputPath: '/p.jpg',
+      maxDimension: 900,
+    );
+    final flatten = flattener.flattens.single;
+    expect((flatten.sourcePath, flatten.outputPath), ('/o.jpg', '/f.jpg'));
+    expect(flatten.outline, _outline);
+    final render = flattener.renders.single;
+    expect(
+      (
+        render.flatPath,
+        render.filter,
+        render.quarterTurns,
+        render.maxDimension,
+      ),
+      ('/f.jpg', ScanFilter.grayscale, 3, 900),
+    );
+  });
+
+  test('FakePageDetector records the photos it was asked about', () async {
+    final detector = FakePageDetector();
+    await detector.detect('/a.jpg');
+    await detector.detect('/b.jpg');
+    expect(detector.photos, ['/a.jpg', '/b.jpg']);
+  });
 }
