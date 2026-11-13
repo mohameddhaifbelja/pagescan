@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/app/page_saver.dart';
 import 'package:pagescan/app/page_slot.dart';
@@ -150,6 +151,29 @@ void main() {
     expect(store.staleSaves, 0);
     expect((await only()).pages, hasLength(2));
   });
+
+  test(
+    'a photo that cannot be deleted after its page is saved still counts',
+    () async {
+      final next = await save(photoIn(dir, 'a'), const NewDocument());
+      final temp = Directory('${dir.path}/temp')..createSync();
+      final photo = photoIn(temp, 'b');
+      await Process.run('chmod', ['555', temp.path]);
+      addTearDown(() => Process.runSync('chmod', ['755', temp.path]));
+      final logged = <String?>[];
+      final print = debugPrint;
+      debugPrint = (m, {wrapWidth}) => logged.add(m);
+      try {
+        await save(photo, next);
+      } finally {
+        debugPrint = print;
+      }
+
+      expect((await only()).pages, hasLength(2));
+      expect(logged, hasLength(1));
+      expect(logged.single, isNot(contains(temp.path)));
+    },
+  );
 
   group('after a flatten that worked', () {
     late AfterPage next;

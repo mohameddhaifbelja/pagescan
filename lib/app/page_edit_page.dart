@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../core/model/page_outline.dart';
 import '../core/model/page_size_choice.dart';
 import '../core/page_detector.dart';
-import '../detect/opencv_page_detector.dart';
 import '../flatten/raster_io.dart';
 import '../ui/editor/outline_canvas.dart';
 import '../ui/editor/outline_editor_screen.dart';
@@ -105,7 +104,7 @@ class _PageEditPageState extends State<PageEditPage> {
       debugPrint('Flatten failed: $e');
       _tell(switch (e.reason) {
         FlattenFailure.sourceMissing => 'The photo is gone. Retake the page.',
-        FlattenFailure.sourceUndecodable =>
+        FlattenFailure.sourceUndecodable || FlattenFailure.sourceTooLarge =>
           'This photo is too large or cannot be read. Retake the page.',
       });
     } on FileSystemException catch (e) {
