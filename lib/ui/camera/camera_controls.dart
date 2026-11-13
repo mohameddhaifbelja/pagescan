@@ -121,11 +121,11 @@ class DoneButton extends StatelessWidget {
   });
 
   final int pageCount;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final enabled = pageCount > 0;
+    final enabled = pageCount > 0 && onPressed != null;
     return Opacity(
       opacity: enabled ? 1 : 0.48,
       child: SizedBox.square(
@@ -154,7 +154,7 @@ class DoneButton extends StatelessWidget {
                 ),
               ),
             ),
-            if (enabled)
+            if (pageCount > 0)
               Positioned(
                 top: -AppSpace.s8,
                 right: -AppSpace.s8,

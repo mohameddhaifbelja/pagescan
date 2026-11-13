@@ -241,7 +241,10 @@ class _CameraScreenState extends State<CameraScreen>
           dimension: 56,
         ),
         ShutterButton(onPressed: _ready && !_busy ? _shoot : null),
-        DoneButton(pageCount: _pageCount, onPressed: widget.onDone),
+        DoneButton(
+          pageCount: _pageCount,
+          onPressed: _busy ? null : widget.onDone,
+        ),
       ],
     );
   }

@@ -174,6 +174,47 @@ void main() {
     expect(h.done, 1);
   });
 
+  testWidgets('Done during a pending shot does not end the session twice', (
+    tester,
+  ) async {
+    final h = Harness();
+    await h.pump(tester, initialPageCount: 1);
+    h.camera.pictureGate = Completer();
+
+    await tester.tap(button('Take photo'));
+    await tester.pump();
+    await tester.tap(button('Done, 1 page scanned'));
+    await tester.pump();
+    h.camera.pictureGate!.complete();
+    await tester.pump();
+
+    expect(h.captured, hasLength(1));
+    expect(h.done, 1);
+  });
+
+  testWidgets('in many pages mode the pending page lands before Done', (
+    tester,
+  ) async {
+    final h = Harness();
+    await h.pump(tester, initialPageCount: 1);
+    await tester.tap(find.text('Many pages'));
+    await tester.pump();
+    h.camera.pictureGate = Completer();
+
+    await tester.tap(button('Take photo'));
+    await tester.pump();
+    await tester.tap(button('Done, 1 page scanned'));
+    await tester.pump();
+    expect(h.done, 0);
+
+    h.camera.pictureGate!.complete();
+    await tester.pump();
+    await tester.tap(button('Done, 2 pages scanned'));
+
+    expect(h.captured, hasLength(1));
+    expect(h.done, 1);
+  });
+
   testWidgets('a second gallery tap while picking opens no second picker', (
     tester,
   ) async {

@@ -157,6 +157,12 @@ void main() {
     expect(find.text('3'), findsOneWidget);
     expect(done, 1);
 
+    await tester.pumpWidget(
+      app(const DoneButton(pageCount: 3, onPressed: null)),
+    );
+    await tester.tap(find.bySemanticsLabel('Done, 3 pages scanned'));
+    expect(done, 1);
+
     await tester.pumpWidget(app(DoneButton(pageCount: 1, onPressed: () {})));
     expect(find.bySemanticsLabel('Done, 1 page scanned'), findsOneWidget);
   });
