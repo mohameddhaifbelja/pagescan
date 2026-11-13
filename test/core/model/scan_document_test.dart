@@ -61,6 +61,25 @@ void main() {
       expect(() => doc('a').insertPageAfter(1, page('x')), throwsRangeError);
     });
 
+    test('insertPageAfter rejects a page id already in the document', () {
+      expect(
+        () => doc('ab').insertPageAfter(1, page('a')),
+        throwsArgumentError,
+      );
+    });
+
+    test('insertPageAfter reopens a finished document for a new photo', () {
+      final finished = doc('a').finish();
+      final reopened = finished.insertPageAfter(0, page('x'));
+      expect(reopened.status, DocumentStatus.draft);
+      expect(reopened.pages.last.originalPath, '/o/x.jpg');
+      final flatOnly = page('y').copyWith(clearOriginal: true);
+      expect(
+        finished.insertPageAfter(0, flatOnly).status,
+        DocumentStatus.finished,
+      );
+    });
+
     test('replacePage swaps the page with the same id in place', () {
       final retaken = page('b').copyWith(flatPath: '/f/b2.jpg');
       final d = doc('abc').replacePage(retaken);
