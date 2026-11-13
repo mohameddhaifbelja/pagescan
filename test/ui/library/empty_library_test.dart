@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/ui/library/empty_library.dart';
+import 'package:pagescan/ui/library/page_thumbnail.dart';
+import 'package:pagescan/ui/theme/tokens.dart';
 import 'package:pagescan/ui/theme/app_theme.dart';
+
+import '../widgets/host.dart';
 
 Future<List<String>> pumpEmpty(
   WidgetTester tester, {
@@ -55,5 +59,21 @@ void main() {
     await pumpEmpty(tester, width: 320, height: 640, textScale: 2);
     expect(tester.takeException(), isNull);
     expect(find.text('Scan a page').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('the illustrated sheet is rounded and lifted, without an edge', (
+    tester,
+  ) async {
+    await pumpEmpty(tester);
+    final sheet = decorationOf(tester, find.byType(RuledPaper));
+    expect(sheet.border, isNull);
+    expect(sheet.borderRadius, BorderRadius.circular(4));
+    expect(sheet.boxShadow, [
+      BoxShadow(
+        color: AppColors.accent.withValues(alpha: 0.24),
+        offset: const Offset(0, 16),
+        blurRadius: 32,
+      ),
+    ]);
   });
 }

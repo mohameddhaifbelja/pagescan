@@ -17,7 +17,7 @@ class FailingStore extends InMemoryDocumentStore {
   }
 }
 
-Finder card() => find.text('Pick up where you left off');
+Finder card() => find.text('Continue your draft');
 
 void main() {
   testWidgets('shows a loading state until the documents arrive', (
@@ -135,6 +135,10 @@ void main() {
       await shelf.seed(long, pages: 3, daysAgo: 2);
       await shelf.seed('$long draft', finished: false);
       await pumpLibrary(tester, shelf.store, width: width, textScale: scale);
+      expect(tester.takeException(), isNull);
+      Text name(String text) => tester.widget<Text>(find.text(text));
+      expect(name('$long draft').maxLines, 1);
+      expect(name('$long draft').overflow, TextOverflow.ellipsis);
       await tester.scrollUntilVisible(
         find.text(long),
         200,
@@ -144,12 +148,8 @@ void main() {
         ),
       );
       expect(tester.takeException(), isNull);
-      final names = tester.widgetList<Text>(find.textContaining('Quarterly'));
-      expect(names, hasLength(2));
-      for (final name in names) {
-        expect(name.overflow, TextOverflow.ellipsis);
-        expect(name.maxLines, 1);
-      }
+      expect(name(long).maxLines, 2);
+      expect(name(long).overflow, TextOverflow.ellipsis);
     });
   }
 }

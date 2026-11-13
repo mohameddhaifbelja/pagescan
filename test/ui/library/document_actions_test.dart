@@ -12,6 +12,12 @@ class RefusingStore extends InMemoryDocumentStore {
       throw const FileSystemException('read-only', '/docs');
 }
 
+class StaleStore extends InMemoryDocumentStore {
+  @override
+  Future<ScanDocument> save(ScanDocument document) async =>
+      throw StateError('stale document');
+}
+
 Future<void> openActions(
   WidgetTester tester,
   InMemoryDocumentStore store,
@@ -106,5 +112,35 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(find.text('Could not delete. Try again.'), findsOneWidget);
+  });
+
+  testWidgets('a rename the store refuses is reported', (tester) async {
+    final stale = StaleStore();
+    final doc = await stale.create(name: 'Lease');
+    await openActions(tester, stale, doc);
+    await chooseRename(tester, 'Lease 2027');
+    expect(find.text('Could not rename. Try again.'), findsOneWidget);
+  });
+
+  testWidgets('renaming a document deleted meanwhile is reported', (
+    tester,
+  ) async {
+    await openActions(tester, store, lease);
+    await store.delete(lease.id);
+    await chooseRename(tester, 'Lease 2027');
+    expect(find.text('Could not rename. Try again.'), findsOneWidget);
+  });
+
+  testWidgets('the rename dialog opens with the whole name selected', (
+    tester,
+  ) async {
+    await openActions(tester, store, lease);
+    await tester.tap(find.text('Rename'));
+    await tester.pumpAndSettle();
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(
+      field.controller!.selection,
+      const TextSelection(baseOffset: 0, extentOffset: 5),
+    );
   });
 }

@@ -24,7 +24,7 @@ void main() {
     expect(find.text('Car insurance'), findsOneWidget);
     expect(find.text('Scarf receipt'), findsOneWidget);
     expect(find.text('Payslip'), findsNothing);
-    expect(find.text('Pick up where you left off'), findsNothing);
+    expect(find.text('Continue your draft'), findsNothing);
   });
 
   testWidgets('a focused empty search shows every document, latest first', (
@@ -33,7 +33,7 @@ void main() {
     await pumpLibrary(tester, (await seeded()).store);
     await tester.tap(searchField);
     await tester.pump();
-    expect(find.text('Pick up where you left off'), findsNothing);
+    expect(find.text('Continue your draft'), findsNothing);
     expect(find.text('Recent'), findsOneWidget);
     expect(find.text('4 documents'), findsOneWidget);
     final x = [
@@ -58,7 +58,7 @@ void main() {
     await tester.enterText(searchField, '');
     FocusManager.instance.primaryFocus!.unfocus();
     await tester.pump();
-    expect(find.text('Pick up where you left off'), findsOneWidget);
+    expect(find.text('Continue your draft'), findsOneWidget);
   });
 
   testWidgets('long-press rename updates the library through the store', (
@@ -89,7 +89,7 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(find.text('Rent contract'), findsNothing);
-    expect(find.text('Pick up where you left off'), findsNothing);
+    expect(find.text('Continue your draft'), findsNothing);
     expect(find.text('3 documents'), findsOneWidget);
   });
 }
