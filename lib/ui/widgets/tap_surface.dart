@@ -9,6 +9,8 @@ class TapSurface extends StatelessWidget {
     required this.child,
     this.semanticLabel,
     this.selected,
+    this.onLongPress,
+    this.excludeSemantics = false,
   });
 
   final BoxDecoration decoration;
@@ -16,6 +18,8 @@ class TapSurface extends StatelessWidget {
   final Widget child;
   final String? semanticLabel;
   final bool? selected;
+  final VoidCallback? onLongPress;
+  final bool excludeSemantics;
 
   @override
   Widget build(BuildContext context) {
@@ -25,12 +29,16 @@ class TapSurface extends StatelessWidget {
       enabled: onPressed != null,
       selected: selected,
       label: semanticLabel,
+      excludeSemantics: excludeSemantics,
+      onTap: excludeSemantics ? onPressed : null,
+      onLongPress: excludeSemantics ? onLongPress : null,
       child: DecoratedBox(
         decoration: decoration,
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
             onTap: onPressed,
+            onLongPress: onLongPress,
             customBorder: decoration.shape == BoxShape.circle
                 ? const CircleBorder()
                 : null,
