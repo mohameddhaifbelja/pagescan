@@ -67,7 +67,7 @@ void main() {
     setUpAll(loadAppFont);
 
     for (final width in phoneWidths) {
-      for (final scale in textScales) {
+      for (final scale in fineTextScales) {
         testWidgets(
           'at $width px, text scale $scale, both buttons read in full',
           (tester) async {
