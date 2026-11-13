@@ -7,6 +7,7 @@ import 'package:pagescan/core/model/doc_page.dart';
 import 'package:pagescan/core/model/page_outline.dart';
 import 'package:pagescan/core/model/page_size_choice.dart';
 import 'package:pagescan/core/model/scan_document.dart';
+import 'package:pagescan/core/page_flattener.dart';
 import 'package:pagescan/store/file_document_store.dart';
 
 final _outline = PageOutline(Corners.inset());
@@ -47,6 +48,8 @@ void main() {
   }
 
   bool exists(String? path) => File(path!).existsSync();
+
+  String previewPathOf(String flatPath) => '$flatPath$flatPreviewSuffix';
 
   Directory folderOf(String id) => Directory('${root.path}/$id');
 
@@ -371,7 +374,7 @@ void main() {
       expect(await store.list(), hasLength(1), reason: 'list deletes nothing');
       expect(exists(orphan), true);
 
-      expect(await store.sweepOrphans(), 3);
+      expect(await open().sweepOrphans(), 3, reason: 'after a restart');
       expect((exists(orphan), crashed.existsSync()), (false, false));
       final kept = d.pages.single;
       expect((exists(kept.originalPath), exists(kept.flatPath)), (true, true));
@@ -464,4 +467,46 @@ void main() {
       expect(exists(p.flatPath), true);
     }
   });
+
+  test('sweepOrphans keeps the preview of a kept flat page only', () async {
+    final d = await withPages(2);
+    final [kept, dropped] = d.pages;
+    final keptPreview = await touch(previewPathOf(kept.flatPath));
+    final droppedPreview = await touch(previewPathOf(dropped.flatPath));
+    await store.save(d.removePage(dropped.id));
+    await store.sweepOrphans();
+    expect((exists(keptPreview), exists(droppedPreview)), (true, false));
+  });
+
+  test('a sweep between writing a page and saving it loses nothing', () async {
+    final d = await store.create(name: 'Scan');
+    final original = await touch(store.newOriginalPath(d.id));
+    final flat = await touch(store.newFlatPath(d.id));
+    final preview = await touch(previewPathOf(flat));
+    final writing = await touch('$flat.tmp');
+    expect(await store.sweepOrphans(), 0);
+    final page = DocPage(
+      id: 'p',
+      originalPath: original,
+      flatPath: flat,
+      outline: _outline,
+    );
+    await store.save(d.insertPageAfter(-1, page));
+    expect(
+      [exists(original), exists(flat), exists(preview), exists(writing)],
+      [true, true, true, true],
+    );
+    expect((await open().get(d.id))?.pages.single.flatPath, flat);
+  });
+
+  test(
+    'a save of other edits does not expose a page still being written',
+    () async {
+      final d = await store.create(name: 'Scan');
+      final flat = await touch(store.newFlatPath(d.id));
+      await store.save(d.rename('Renamed'));
+      expect(await store.sweepOrphans(), 0);
+      expect(exists(flat), true);
+    },
+  );
 }
