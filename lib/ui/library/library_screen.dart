@@ -110,43 +110,52 @@ class _LibraryScreenState extends State<LibraryScreen> {
   Widget build(BuildContext context) {
     final shelf = _shelf;
     final empty = shelf is _Loaded && shelf.documents.isEmpty;
-    return Scaffold(
-      backgroundColor: AppColors.ground,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            LibraryHeader(
-              onSettings: empty ? null : widget.onSettings,
-              search: shelf is _Loaded && !empty
-                  ? LibrarySearchField(
-                      controller: _search,
-                      focusNode: _searchFocus,
-                    )
-                  : null,
-            ),
-            Expanded(
-              child: switch (shelf) {
-                _Loading() => const Center(
-                  child: CircularProgressIndicator(
-                    color: AppColors.accent,
-                    semanticsLabel: 'Loading your scans',
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return PopScope(
+      canPop: _search.text.isEmpty && !_searchFocus.hasFocus,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        _search.clear();
+        _searchFocus.unfocus();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.ground,
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              LibraryHeader(
+                onSettings: empty ? null : widget.onSettings,
+                search: shelf is _Loaded && !empty
+                    ? LibrarySearchField(
+                        controller: _search,
+                        focusNode: _searchFocus,
+                      )
+                    : null,
+              ),
+              Expanded(
+                child: switch (shelf) {
+                  _Loading() => const Center(
+                    child: CircularProgressIndicator(
+                      color: AppColors.accent,
+                      semanticsLabel: 'Loading your scans',
+                    ),
                   ),
-                ),
-                _Failed() => _LoadFailed(onRetry: _retry),
-                _Loaded(documents: []) => EmptyLibrary(
+                  _Failed() => _LoadFailed(onRetry: _retry),
+                  _Loaded(documents: []) => EmptyLibrary(
+                    onScan: widget.onScan,
+                    onImport: widget.onImport,
+                  ),
+                  _Loaded(:final documents) => _results(documents),
+                },
+              ),
+              if (shelf is _Loaded && !empty && !typing)
+                LibraryBottomBar(
                   onScan: widget.onScan,
                   onImport: widget.onImport,
                 ),
-                _Loaded(:final documents) => _results(documents),
-              },
-            ),
-            if (shelf is _Loaded && !empty)
-              LibraryBottomBar(
-                onScan: widget.onScan,
-                onImport: widget.onImport,
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -161,6 +170,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
     final now = widget.clock();
     return CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
         if (draft != null)
           SliverPadding(

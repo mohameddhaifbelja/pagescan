@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -14,6 +15,20 @@ class FailingStore extends InMemoryDocumentStore {
   Future<List<ScanDocument>> list() async {
     if (failing) throw const FileSystemException('unreadable', '/docs');
     return super.list();
+  }
+}
+
+/// Holds each `list()` result until its gate opens, so loads can finish out of order.
+class GatedStore extends InMemoryDocumentStore {
+  final gates = <Completer<void>>[];
+
+  @override
+  Future<List<ScanDocument>> list() async {
+    final documents = await super.list();
+    final gate = Completer<void>();
+    gates.add(gate);
+    await gate.future;
+    return documents;
   }
 }
 
@@ -152,4 +167,79 @@ void main() {
       expect(name(long).overflow, TextOverflow.ellipsis);
     });
   }
+
+  testWidgets('a slow older load never replaces a newer one', (tester) async {
+    final store = GatedStore();
+    await store.create(name: 'Old');
+    await pumpLibrary(tester, store);
+    await store.create(name: 'New');
+    await tester.pump();
+    expect(store.gates, hasLength(2));
+    store.gates[1].complete();
+    await tester.pump();
+    expect(find.text('New'), findsOneWidget);
+    store.gates[0].complete();
+    await tester.pump();
+    expect(find.text('New'), findsOneWidget);
+  });
+
+  testWidgets('a failed load recovers on the next store change', (
+    tester,
+  ) async {
+    final store = FailingStore();
+    await pumpLibrary(tester, store);
+    expect(find.text("Couldn't load your scans"), findsOneWidget);
+    store.failing = false;
+    await store.create(name: 'Fresh');
+    await tester.pump();
+    expect(find.text("Couldn't load your scans"), findsNothing);
+    expect(find.text('Fresh'), findsWidgets);
+  });
+
+  testWidgets('the open keyboard hides the bottom bar', (tester) async {
+    final shelf = Shelf();
+    for (var i = 0; i < 6; i++) {
+      await shelf.seed('Doc $i', daysAgo: i);
+    }
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 260 * tester.view.devicePixelRatio,
+    );
+    await pumpLibrary(
+      tester,
+      shelf.store,
+      width: 360,
+      height: 640,
+      textScale: 2,
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Scan a page'), findsNothing);
+  });
+
+  testWidgets('back clears a typed search instead of leaving', (tester) async {
+    final shelf = Shelf();
+    await shelf.seed('Taxes', daysAgo: 1);
+    await shelf.seed('Lease', daysAgo: 2);
+    await pumpLibrary(tester, shelf.store);
+    await tester.enterText(find.byType(TextField), 'tax');
+    await tester.pump();
+    expect(find.text('Lease'), findsNothing);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('tax'), findsNothing);
+    expect(find.text('Lease'), findsOneWidget);
+  });
+
+  testWidgets('dragging the list closes the keyboard', (tester) async {
+    final shelf = Shelf();
+    for (var i = 0; i < 24; i++) {
+      await shelf.seed('Doc $i', daysAgo: i);
+    }
+    await pumpLibrary(tester, shelf.store);
+    await tester.tap(find.byType(TextField));
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, true);
+    await tester.drag(find.text('Doc 3'), const Offset(0, -200));
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, false);
+  });
 }
