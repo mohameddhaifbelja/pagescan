@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
@@ -200,4 +201,17 @@ void main() {
     // Leaking each contour wrapper grew about 125 kB per call; allow 30.
     expect(_rssKb() - before, lessThan(400 * 30));
   }, skip: !Platform.isLinux);
+
+  test(
+    'dartcv4 resolves to 2.2.2, the version the contour free is written for',
+    () {
+      final config = File('.dart_tool/package_config.json').readAsStringSync();
+      final packages =
+          (jsonDecode(config) as Map<String, Object?>)['packages'] as List;
+      final dartcv = packages.cast<Map<String, Object?>>().singleWhere(
+        (p) => p['name'] == 'dartcv4',
+      );
+      expect(dartcv['rootUri'], endsWith('/dartcv4-2.2.2'));
+    },
+  );
 }

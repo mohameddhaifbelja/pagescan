@@ -146,7 +146,7 @@ packages:
     source: hosted
     version: "3.0.8"
   dartcv4:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: dartcv4
       sha256: b2be1fd93df688079745b71601b3c959d8405a33ad72dcf8d892ec324318b9c1

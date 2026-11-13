@@ -152,7 +152,7 @@ List<List<Pt>> _points(cv.Contours contours, double scale) {
       ]);
       mat.dispose();
     } finally {
-      // dartcv4 2.2.2 `new`s this wrapper and never frees it; it holds one pointer, so free() releases it. Drop once upstream frees it.
+      // dartcv4 2.2.2 `new`s this wrapper and never frees it. Remove this free when dartcv4 moves: 2.3 frees it by finalizer.
       malloc.free(contour.ptr);
     }
   }
