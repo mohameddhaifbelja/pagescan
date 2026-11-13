@@ -6,14 +6,13 @@ import '../../core/model/doc_page.dart';
 import '../theme/tokens.dart';
 import '../widgets/paper_thumbnail.dart';
 import '../widgets/tap_surface.dart';
+import 'large_text.dart';
 import 'preview_cache.dart';
-
-const _columns = 3;
 
 /// Tile height over width, as in the mockup's 144 high tiles.
 const _tileRatio = 1.3;
 
-/// Three columns of numbered page previews, then the add tile.
+/// Three columns of numbered page previews (two at large text), then the add tile.
 class PageGrid extends StatelessWidget {
   const PageGrid({
     super.key,
@@ -34,7 +33,8 @@ class PageGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
-        final width = (box.maxWidth - (_columns - 1) * AppSpace.s12) / _columns;
+        final columns = isLargeText(context) ? 2 : 3;
+        final width = (box.maxWidth - (columns - 1) * AppSpace.s12) / columns;
         return Wrap(
           spacing: AppSpace.s12,
           runSpacing: AppSpace.s12,
@@ -107,7 +107,8 @@ class PageGrid extends StatelessWidget {
   Widget _caption(String text, {bool strong = false}) => ExcludeSemantics(
     child: Text(
       text,
-      maxLines: 1,
+      maxLines: 2,
+      textAlign: TextAlign.center,
       overflow: TextOverflow.ellipsis,
       style: strong
           ? AppType.captionStrong.copyWith(color: AppColors.accent)

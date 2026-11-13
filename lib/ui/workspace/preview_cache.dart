@@ -5,7 +5,7 @@ import '../../core/model/doc_page.dart';
 import '../../core/model/scan_filter.dart';
 import '../../core/page_flattener.dart';
 
-/// Filtered, turned page previews on disk, keyed by page id, filter, turns and flat file time; [directory] must be a cache directory.
+/// Filtered, turned page previews on disk, keyed by page id, flat file, filter and turns; [directory] must be a cache directory.
 class PreviewCache {
   PreviewCache({required this.flattener, required this.directory});
 
@@ -81,8 +81,10 @@ class PreviewCache {
   }
 
   String _pathOf(DocPage page) {
-    final modified = File(page.flatPath).lastModifiedSync();
-    return '${directory.path}/${page.id}/${page.filter.name}_'
-        '${page.quarterTurns}_${modified.microsecondsSinceEpoch}.jpg';
+    final flat = File(page.flatPath);
+    final name = flat.uri.pathSegments.last.split('.').first;
+    final modified = flat.lastModifiedSync().microsecondsSinceEpoch;
+    return '${directory.path}/${page.id}/${name}_${page.filter.name}_'
+        '${page.quarterTurns}_$modified.jpg';
   }
 }
