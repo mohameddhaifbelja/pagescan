@@ -29,6 +29,7 @@ void main() {
             onRetake: () => calls.add('retake'),
             onTurnLeft: () => calls.add('left'),
             onTurnRight: () => calls.add('right'),
+            onDelete: () => calls.add('delete'),
           ),
         ),
       );
@@ -53,11 +54,17 @@ void main() {
   testWidgets('each tool calls back', (tester) async {
     await pumpTools(tester, realPage(dir, 'a'));
 
-    for (final label in ['Corners', 'Retake', 'Turn left', 'Turn right']) {
+    for (final label in [
+      'Corners',
+      'Retake',
+      'Turn left',
+      'Turn right',
+      'Delete',
+    ]) {
       await tester.tap(find.text(label));
     }
 
-    expect(calls, ['corners', 'retake', 'left', 'right']);
+    expect(calls, ['corners', 'retake', 'left', 'right', 'delete']);
   });
 
   testWidgets('corners without the original photo are disabled and say why', (

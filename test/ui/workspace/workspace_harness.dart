@@ -73,3 +73,10 @@ class Harness {
     for (final p in (await stored()).pages) p.id,
   ];
 }
+
+/// Lets a shown snack bar slide in, time out and slide away.
+Future<void> outlastUndo(WidgetTester tester) async {
+  await tester.pumpAndSettle();
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+}

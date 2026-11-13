@@ -67,6 +67,9 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   var _pendingSaves = 0;
   var _left = false;
 
+  /// Pages deleted on screen whose undo window is still open; the store keeps them, and their files, until it closes.
+  final _deleting = <String>{};
+
   @override
   void initState() {
     super.initState();
@@ -98,19 +101,56 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
   /// Shows [edit] at once and saves it on top of whatever the store holds, one save at a time.
   Future<void> _apply(DocumentEdit edit) async {
-    setState(() => _document = edit(_document!));
+    if (mounted) setState(() => _document = edit(_document!));
     _pendingSaves++;
     final save = _saves.then(
       (_) => saveEdit(widget.store, widget.documentId, edit),
     );
     _saves = save.then<void>((_) {}, onError: (Object _) {});
-    final ScanDocument? saved;
+    ScanDocument? saved;
     try {
       saved = await save;
+    } on FileSystemException catch (error) {
+      _tell('Could not save the change. ${error.message}');
+      saved = await widget.store.get(widget.documentId);
     } finally {
       _pendingSaves--;
     }
     if (mounted && _pendingSaves == 0) _show(saved);
+  }
+
+  void _tell(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _delete(DocPage page, int number) {
+    setState(() {
+      _deleting.add(page.id);
+      _selectedId = null;
+    });
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    final undo = SnackBarAction(
+      label: 'Undo',
+      onPressed: () {
+        if (mounted) setState(() => _deleting.remove(page.id));
+      },
+    );
+    messenger
+        .showSnackBar(
+          SnackBar(
+            content: Text('Page $number deleted'),
+            persist: false,
+            action: undo,
+          ),
+        )
+        .closed
+        .then((reason) {
+          if (reason == SnackBarClosedReason.action) return;
+          _apply(onPage(page.id, (d) => d.removePage(page.id)));
+        });
   }
 
   void _select(String pageId) =>
@@ -146,7 +186,10 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   }
 
   Widget _workspace(ScanDocument document) {
-    final pages = document.pages;
+    final pages = [
+      for (final p in document.pages)
+        if (!_deleting.contains(p.id)) p,
+    ];
     final selected = pageOf(document, _selectedId);
     return Column(
       children: [
@@ -168,6 +211,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                   selectedId: selected?.id,
                   previews: _previews,
                   onTap: _select,
+                  onMove: (id, before) => _apply(moveBefore(id, before)),
                   onAdd: () => _addPage(document),
                 ),
                 _hint(
@@ -181,7 +225,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
             child: selected == null
                 ? _hint('Tap a page to filter, turn, retake or delete it.')
-                : _tools(selected),
+                : _tools(selected, pages.indexOf(selected) + 1),
           ),
         ],
         _bottomBar(pages.isNotEmpty, document.status),
@@ -189,7 +233,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     );
   }
 
-  Widget _tools(DocPage page) => PageTools(
+  Widget _tools(DocPage page, int number) => PageTools(
     page: page,
     onFilter: (f) => _apply(onPage(page.id, (d) => d.setFilter(page.id, f))),
     onCorners: () => widget.onRedoCorners(page.id),
@@ -197,6 +241,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     onTurnLeft: () => _apply(onPage(page.id, (d) => d.rotatePageLeft(page.id))),
     onTurnRight: () =>
         _apply(onPage(page.id, (d) => d.rotatePageRight(page.id))),
+    onDelete: () => _delete(page, number),
   );
 
   /// Finish beside Review and export, stacked when large text would squeeze them.

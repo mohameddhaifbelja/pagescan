@@ -27,6 +27,7 @@ class PageTools extends StatelessWidget {
     required this.onRetake,
     required this.onTurnLeft,
     required this.onTurnRight,
+    required this.onDelete,
   });
 
   final DocPage page;
@@ -35,6 +36,7 @@ class PageTools extends StatelessWidget {
   final VoidCallback onRetake;
   final VoidCallback onTurnLeft;
   final VoidCallback onTurnRight;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +80,12 @@ class PageTools extends StatelessWidget {
                   label: 'Turn right',
                   onPressed: onTurnRight,
                 ),
+                _Tool(
+                  icon: Icons.delete_outline,
+                  label: 'Delete',
+                  onPressed: onDelete,
+                  color: AppColors.danger,
+                ),
               ],
             ),
           ),
@@ -92,12 +100,14 @@ class _Tool extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.color = AppColors.ink,
     this.unavailable,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
+  final Color color;
 
   /// Shown on tap while [onPressed] is null.
   final String? unavailable;
@@ -115,12 +125,12 @@ class _Tool extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: AppSpace.s4,
             children: [
-              Icon(icon, size: 24, color: AppColors.ink),
+              Icon(icon, size: 24, color: color),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppType.caption.copyWith(color: AppColors.ink),
+                style: AppType.caption.copyWith(color: color),
               ),
             ],
           ),

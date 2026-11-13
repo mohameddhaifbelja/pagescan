@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../core/model/doc_page.dart';
 import '../theme/tokens.dart';
@@ -13,7 +14,7 @@ const _columns = 3;
 /// Tile height over width, as in the mockup's 144 high tiles.
 const _tileRatio = 1.3;
 
-/// Three columns of numbered page previews, then the add tile.
+/// Three columns of numbered page previews to reorder by long-press drag, then the add tile.
 class PageGrid extends StatelessWidget {
   const PageGrid({
     super.key,
@@ -21,6 +22,7 @@ class PageGrid extends StatelessWidget {
     required this.selectedId,
     required this.previews,
     required this.onTap,
+    required this.onMove,
     required this.onAdd,
   });
 
@@ -28,6 +30,9 @@ class PageGrid extends StatelessWidget {
   final String? selectedId;
   final PreviewCache previews;
   final ValueChanged<String> onTap;
+
+  /// Moves page [pageId] in front of page [beforeId], or to the end when null.
+  final void Function(String pageId, String? beforeId) onMove;
   final VoidCallback onAdd;
 
   @override
@@ -40,8 +45,15 @@ class PageGrid extends StatelessWidget {
           runSpacing: AppSpace.s12,
           children: [
             for (final (i, page) in pages.indexed)
-              _cell(width, _page(i, page), _number(i, page)),
-            _cell(width, _addTile(), _caption('Add page', strong: true)),
+              _cell(width, _page(i, page, width), _number(i, page)),
+            _cell(
+              width,
+              DragTarget<String>(
+                onAcceptWithDetails: (drag) => onMove(drag.data, null),
+                builder: (context, hovering, _) => _addTile(),
+              ),
+              _caption('Add page', strong: true),
+            ),
           ],
         );
       },
@@ -61,23 +73,69 @@ class PageGrid extends StatelessWidget {
     );
   }
 
-  Widget _page(int index, DocPage page) {
+  Widget _page(int index, DocPage page, double width) {
     final selected = page.id == selectedId;
-    return TapSurface(
+    final tile = TapSurface(
       key: ValueKey('page-${page.id}'),
       decoration: const BoxDecoration(borderRadius: AppRadius.r16),
       semanticLabel: 'Page ${index + 1}',
       selected: selected,
       onPressed: () => onTap(page.id),
-      child: ExcludeSemantics(
-        child: PaperThumbnail(
-          selected: selected,
-          child: SizedBox.expand(
-            child: PagePreview(page: page, previews: previews),
+      child: Semantics(
+        customSemanticsActions: _moveActions(index),
+        child: ExcludeSemantics(
+          child: PaperThumbnail(
+            selected: selected,
+            child: SizedBox.expand(
+              child: PagePreview(page: page, previews: previews),
+            ),
           ),
         ),
       ),
     );
+    return DragTarget<String>(
+      onWillAcceptWithDetails: (drag) => drag.data != page.id,
+      onAcceptWithDetails: (drag) => _drop(drag.data, index),
+      builder: (context, hovering, _) => LongPressDraggable<String>(
+        data: page.id,
+        feedback: SizedBox(
+          width: width,
+          height: width * _tileRatio,
+          child: PaperThumbnail(
+            selected: true,
+            child: SizedBox.expand(
+              child: PagePreview(page: page, previews: previews),
+            ),
+          ),
+        ),
+        childWhenDragging: Opacity(opacity: 0.32, child: tile),
+        child: AnimatedScale(
+          scale: hovering.isEmpty ? 1 : 0.92,
+          duration: const Duration(milliseconds: 150),
+          child: tile,
+        ),
+      ),
+    );
+  }
+
+  /// The dropped page takes [target]'s place, pushing it towards where the page came from.
+  void _drop(String dragged, int target) {
+    final from = pages.indexWhere((p) => p.id == dragged);
+    onMove(dragged, from < target ? _idAt(target + 1) : pages[target].id);
+  }
+
+  String? _idAt(int index) => index < pages.length ? pages[index].id : null;
+
+  Map<CustomSemanticsAction, VoidCallback> _moveActions(int index) {
+    final id = pages[index].id;
+    return {
+      if (index > 0)
+        const CustomSemanticsAction(label: 'Move earlier'): () =>
+            onMove(id, pages[index - 1].id),
+      if (index < pages.length - 1)
+        const CustomSemanticsAction(label: 'Move later'): () =>
+            onMove(id, _idAt(index + 2)),
+    };
   }
 
   Widget _number(int index, DocPage page) {

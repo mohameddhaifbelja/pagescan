@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/scan_document.dart';
 import 'package:pagescan/core/model/scan_filter.dart';
@@ -304,15 +306,161 @@ void main() {
     expect(ago(const Duration(days: 3)), 'saved 3 days ago');
   });
 
-  testWidgets('a document without pages shows the empty state', (tester) async {
-    await h.pump(tester, []);
+  testWidgets(
+    'delete hides the page and keeps its files until undo time is up',
+    (tester) async {
+      await h.pump(tester, ['a', 'b', 'c']);
+      await tester.tap(tile('b'));
+      await tester.pump();
+
+      await tester.tap(find.text('Delete'));
+      await tester.pump();
+
+      expect(tile('b'), findsNothing);
+      expect(find.text('2 pages · saved a moment ago'), findsOneWidget);
+      expect(find.text('Page 2 deleted'), findsOneWidget);
+      expect(await h.storedIds(), ['a', 'b', 'c']);
+      expect(h.store.deletedPaths, isEmpty);
+
+      await outlastUndo(tester);
+
+      expect(await h.storedIds(), ['a', 'c']);
+      expect(h.store.deletedPaths, [
+        h.doc.pages[1].originalPath,
+        h.doc.pages[1].flatPath,
+      ]);
+    },
+  );
+
+  testWidgets('undo brings the deleted page back and deletes nothing', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Undo'));
+    await outlastUndo(tester);
+
+    expect(tile('a'), findsOneWidget);
+    expect(await h.storedIds(), ['a', 'b']);
+    expect(h.store.deletedPaths, isEmpty);
+  });
+
+  testWidgets('edits during the undo window keep the deleted page stored', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+    await tester.tap(find.text('Delete'));
+    await tester.pump();
+
+    await tester.tap(tile('b'));
+    await tester.pump();
+    await tester.tap(find.text('Enhance'));
+    await tester.pump();
+
+    expect(await h.storedIds(), ['a', 'b']);
+    expect(h.store.deletedPaths, isEmpty);
+    expect(find.text('1 selected'), findsOneWidget);
+    await outlastUndo(tester);
+    expect(await h.storedIds(), ['b']);
+    expect((await h.stored()).pages.single.filter, ScanFilter.enhance);
+  });
+
+  testWidgets('deleting the last page shows the empty state', (tester) async {
+    await h.pump(tester, ['a']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+    await tester.tap(find.text('Delete'));
+    await outlastUndo(tester);
 
     expect(find.text('No pages yet'), findsOneWidget);
     expect(find.text('0 pages · saved a moment ago'), findsOneWidget);
     await tester.tap(find.text('Scan a page'));
-    await tester.tap(find.text('Review and export'));
-    await tester.tap(find.text('Finish'));
     expect(h.calls, ['add -1']);
+    await tester.tap(find.text('Review and export'));
+    expect(h.calls, ['add -1']);
+  });
+
+  testWidgets('long-press drag reorders the pages and saves the order', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b', 'c']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+
+    final drag = await tester.startGesture(tester.getCenter(tile('a')));
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+    await drag.moveTo(tester.getCenter(tile('c')));
+    await tester.pump();
+    await drag.up();
+    await tester.pumpAndSettle();
+
+    expect(await h.storedIds(), ['b', 'c', 'a']);
+    expect(find.text('3 selected'), findsOneWidget);
+
+    final page = await tester.startGesture(tester.getCenter(tile('a')));
+    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+    await page.moveTo(tester.getCenter(tile('b')));
+    await tester.pump();
+    await page.up();
+    await tester.pumpAndSettle();
+
+    expect(await h.storedIds(), ['a', 'b', 'c']);
+    expect(find.text('1 selected'), findsOneWidget);
+  });
+
+  testWidgets('screen readers move a page with its custom actions', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b', 'c']);
+    Map<CustomSemanticsAction, VoidCallback> actions(String id) => tester
+        .widget<Semantics>(
+          find.descendant(
+            of: tile(id),
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is Semantics && w.properties.customSemanticsActions != null,
+            ),
+          ),
+        )
+        .properties
+        .customSemanticsActions!;
+
+    expect(actions('a').keys.map((a) => a.label), ['Move later']);
+    actions('a').values.single();
+    await tester.pump();
+    expect(await h.storedIds(), ['b', 'a', 'c']);
+
+    actions('c').entries.single.value();
+    await tester.pump();
+    expect(await h.storedIds(), ['b', 'c', 'a']);
+  });
+
+  testWidgets('a failed save says so and shows what the store still holds', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+    h.store.failNextSave = const FileSystemException('No space left');
+
+    await tester.tap(find.text('Turn right'));
+    await tester.pump();
+
+    expect(
+      find.text('Could not save the change. No space left'),
+      findsOneWidget,
+    );
+    expect((await h.stored()).pages.single.quarterTurns, 0);
+    await tester.tap(find.text('Turn right'));
+    await tester.pump();
+    expect((await h.stored()).pages.single.quarterTurns, 1);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
   testWidgets('fits 320 wide at text scale 2 with labelled 48 tap targets', (

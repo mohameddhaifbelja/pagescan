@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:pagescan/core/document_store.dart';
 import 'package:pagescan/core/model/scan_document.dart';
 import 'package:pagescan/testing/fakes.dart';
@@ -11,8 +13,14 @@ class CheckingStore extends InMemoryDocumentStore {
 
   var staleSaves = 0;
 
+  /// Thrown by the next save, as a full disk would.
+  FileSystemException? failNextSave;
+
   @override
   Future<ScanDocument> save(ScanDocument document) async {
+    final failure = failNextSave;
+    failNextSave = null;
+    if (failure != null) throw failure;
     final race = beforeSave;
     beforeSave = null;
     await race?.call();
