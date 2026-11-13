@@ -1,0 +1,374 @@
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../core/model/corners.dart';
+import '../../core/model/page_outline.dart';
+import '../../core/model/page_size_choice.dart';
+import '../theme/app_theme.dart';
+import '../theme/tokens.dart';
+import '../widgets/buttons.dart';
+import '../widgets/square_icon_button.dart';
+import '../widgets/tap_surface.dart';
+import 'outline_canvas.dart';
+import 'page_size_row.dart';
+
+typedef OutlineConfirm =
+    void Function(PageOutline outline, PageSizeChoice pageSize);
+
+/// The editor's photo, decoded upright and at most 2048 px on its long side.
+ImageProvider editorPhoto(String path) => ResizeImage(
+  FileImage(File(path)),
+  width: 2048,
+  height: 2048,
+  policy: ResizeImagePolicy.fit,
+);
+
+/// Lets the user fix the detected page outline on a photo, pick a page size and flatten the page.
+class OutlineEditorScreen extends StatefulWidget {
+  const OutlineEditorScreen({
+    super.key,
+    required this.photoPath,
+    required this.initialOutline,
+    required this.initialPageSize,
+    required this.pageLabel,
+    required this.autoDetected,
+    required this.onConfirm,
+    required this.onRetake,
+    required this.onBack,
+    required this.onDetectAgain,
+  });
+
+  final String photoPath;
+
+  /// The detected outline, or null to start from an inset rectangle.
+  final PageOutline? initialOutline;
+  final PageSizeChoice initialPageSize;
+
+  /// The title, such as "Adjust page 4".
+  final String pageLabel;
+  final bool autoDetected;
+  final OutlineConfirm onConfirm;
+  final VoidCallback onRetake;
+  final VoidCallback onBack;
+  final Future<PageOutline?> Function() onDetectAgain;
+
+  @override
+  State<OutlineEditorScreen> createState() => _OutlineEditorScreenState();
+}
+
+class _OutlineEditorScreenState extends State<OutlineEditorScreen> {
+  late PageOutline _outline =
+      widget.initialOutline ?? PageOutline(Corners.inset());
+  late PageSizeChoice _pageSize = widget.initialPageSize;
+  late bool _autoDetected = widget.autoDetected;
+  bool _detecting = false;
+  ImageInfo? _photo;
+  bool _photoFailed = false;
+  late final ImageStream _stream;
+  late final ImageStreamListener _listener;
+
+  // Flutter's decoder applies EXIF orientation, so the outline is normalised to the upright photo.
+  @override
+  void initState() {
+    super.initState();
+    _listener = ImageStreamListener(
+      (info, _) => setState(() {
+        _photo?.dispose();
+        _photo = info;
+      }),
+      onError: (_, _) => setState(() => _photoFailed = true),
+    );
+    _stream = editorPhoto(widget.photoPath).resolve(ImageConfiguration.empty)
+      ..addListener(_listener);
+  }
+
+  @override
+  void dispose() {
+    _stream.removeListener(_listener);
+    _photo?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _detectAgain() async {
+    setState(() => _detecting = true);
+    final before = _outline;
+    try {
+      final found = await widget.onDetectAgain();
+      if (!mounted) return;
+      if (_outline != before) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Kept your changes.')));
+      } else if (found == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No page found. Drag the corners yourself.'),
+          ),
+        );
+      } else {
+        setState(() {
+          _outline = found;
+          _autoDetected = true;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _detecting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = _photo;
+    final flattenable = _outline.isValid;
+    return Theme(
+      data: AppTheme.dark,
+      child: Scaffold(
+        backgroundColor: AppColors.darkGround,
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _header(),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.s16,
+                    ),
+                    child: ClipRRect(
+                      borderRadius: AppRadius.r24,
+                      child: ColoredBox(
+                        color: AppColors.onDarkSurface,
+                        child: photo != null
+                            ? OutlineCanvas(
+                                photo: photo.image,
+                                outline: _outline,
+                                onChanged: (o) => setState(() => _outline = o),
+                              )
+                            : Center(
+                                child: _photoFailed
+                                    ? Text(
+                                        'Could not open the photo.',
+                                        style: AppType.bodySmall.copyWith(
+                                          color: AppColors.onDarkBody,
+                                        ),
+                                      )
+                                    : const CircularProgressIndicator(),
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: constraints.maxHeight * 0.45,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpace.s16),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: AppSpace.s16,
+                      children: [
+                        Flexible(
+                          child: SingleChildScrollView(
+                            child: Column(
+                              spacing: AppSpace.s16,
+                              children: [
+                                PageSizeRow(
+                                  value: _pageSize,
+                                  onChanged: (s) =>
+                                      setState(() => _pageSize = s),
+                                ),
+                                _HintLine(invalid: !flattenable),
+                              ],
+                            ),
+                          ),
+                        ),
+                        _ButtonRow(
+                          onRetake: widget.onRetake,
+                          onFlatten: flattenable && photo != null
+                              ? () => widget.onConfirm(_outline, _pageSize)
+                              : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _header() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.s16,
+        AppSpace.s8,
+        AppSpace.s16,
+        AppSpace.s16,
+      ),
+      child: Row(
+        children: [
+          SquareIconButton(
+            icon: Icons.chevron_left,
+            semanticLabel: 'Back',
+            tone: AppTone.dark,
+            onPressed: widget.onBack,
+          ),
+          Expanded(
+            child: Column(
+              spacing: AppSpace.s4,
+              children: [
+                Text(
+                  widget.pageLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.title.copyWith(color: AppColors.onDark),
+                ),
+                Text(
+                  _autoDetected
+                      ? 'Edges found for you'
+                      : 'Drag the corners to the page edges',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppType.caption.copyWith(color: AppColors.onDarkMuted),
+                ),
+              ],
+            ),
+          ),
+          if (_detecting)
+            Semantics(
+              label: 'Finding edges',
+              child: const SizedBox.square(
+                dimension: 48,
+                child: Padding(
+                  padding: EdgeInsets.all(AppSpace.s12),
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            )
+          else
+            SquareIconButton(
+              icon: Icons.auto_awesome,
+              semanticLabel: 'Find edges again',
+              tone: AppTone.dark,
+              onPressed: _detectAgain,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The how-to hint, or the reason "Flatten page" is off when the outline cannot be flattened.
+class _HintLine extends StatelessWidget {
+  const _HintLine({required this.invalid});
+
+  final bool invalid;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.s8),
+      child: Semantics(
+        liveRegion: invalid,
+        child: Row(
+          spacing: AppSpace.s12,
+          children: [
+            Transform.rotate(
+              angle: math.pi / 4,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: invalid ? AppColors.danger : AppColors.outline,
+                  borderRadius: const BorderRadius.all(Radius.circular(4)),
+                ),
+                child: const SizedBox.square(dimension: 12),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                invalid
+                    ? "This shape can't be flattened. Drag the corners out to the page corners."
+                    : 'Drag a side handle to follow a curled edge. Tap a side to add one.',
+                style: AppType.bodySmall.copyWith(color: AppColors.onDarkBody),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Retake beside Flatten, or Flatten above Retake at full width when the row is too narrow for the text and the window tall enough.
+class _ButtonRow extends StatelessWidget {
+  const _ButtonRow({required this.onRetake, required this.onFlatten});
+
+  final VoidCallback onRetake;
+  final VoidCallback? onFlatten;
+
+  @override
+  Widget build(BuildContext context) {
+    final flatten = PrimaryButton(
+      label: 'Flatten page',
+      icon: Icons.check,
+      onPressed: onFlatten,
+    );
+    final retake = _RetakeButton(onPressed: onRetake);
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final tall = MediaQuery.sizeOf(context).height >= 480;
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          tall && constraints.maxWidth < 280 * scale
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpace.s12,
+              children: [flatten, retake],
+            )
+          : Row(
+              spacing: AppSpace.s12,
+              children: [
+                retake,
+                Expanded(child: flatten),
+              ],
+            ),
+    );
+  }
+}
+
+class _RetakeButton extends StatelessWidget {
+  const _RetakeButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return TapSurface(
+      decoration: const BoxDecoration(
+        color: AppColors.onDarkSurface,
+        borderRadius: AppRadius.r16,
+      ),
+      onPressed: onPressed,
+      child: SizedBox(
+        height: 56,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
+          child: Center(
+            widthFactor: 1,
+            child: Text(
+              'Retake',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppType.title.copyWith(color: AppColors.onDark),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
