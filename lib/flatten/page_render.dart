@@ -132,14 +132,17 @@ Raster enhance(Raster rgb) {
 double Function(double u, double v) _illumination(Raster gray) {
   final cols = math.min(_grid, gray.width);
   final rows = math.min(_grid, gray.height);
-  final cells = <(double, double, double)>[
+  final fine = [
     for (var j = 0; j < rows; j++)
-      for (var i = 0; i < cols; i++)
-        (
-          (i + 0.5) / cols,
-          (j + 0.5) / rows,
-          _cellPaper(gray, i, j, cols, rows),
-        ),
+      for (var i = 0; i < cols; i++) _cellPaper(gray, i, j, cols, rows),
+  ];
+  final cells = <(double, double, double)>[
+    for (var k = 0; k < fine.length; k++)
+      (
+        (k % cols + 0.5) / cols,
+        (k ~/ cols + 0.5) / rows,
+        fine[k].floorToDouble(),
+      ),
   ];
   final brightest = cells.map((c) => c.$3).reduce(math.max);
   double flat(double u, double v) => brightest;
@@ -147,7 +150,7 @@ double Function(double u, double v) _illumination(Raster gray) {
       kept.map((c) => c.$1).toSet().length >= 3 &&
       kept.map((c) => c.$2).toSet().length >= 3;
   if (!spans(cells)) return flat;
-  final noise = _cellNoise(cells, cols);
+  final noise = _cellNoise(fine, cols);
   var fit = _fitQuadratic(cells);
   for (var round = 0; round < 6; round++) {
     final paper = [
@@ -169,10 +172,10 @@ double Function(double u, double v) _illumination(Raster gray) {
 }
 
 /// Three sigma of cell-to-cell noise, from the median step between side-by-side cells.
-double _cellNoise(List<(double, double, double)> cells, int cols) {
+double _cellNoise(List<double> cells, int cols) {
   final steps = [
     for (var k = 1; k < cells.length; k++)
-      if (k % cols != 0) (cells[k].$3 - cells[k - 1].$3).abs(),
+      if (k % cols != 0) (cells[k] - cells[k - 1]).abs(),
   ]..sort();
   if (steps.isEmpty) return 0;
   return 3 * steps[steps.length ~/ 2] * 1.4826 / math.sqrt2;
@@ -189,10 +192,11 @@ double _cellPaper(Raster gray, int i, int j, int cols, int rows) {
       histogram[gray.bytes[y * gray.width + x]]++;
     }
   }
+  // The fraction within the level shows noise that whole levels hide.
   var below = ((x1 - x0) * (y1 - y0) * _paperPercentile).floor();
   for (var v = 0; v < 256; v++) {
+    if (below < histogram[v]) return v + below / histogram[v];
     below -= histogram[v];
-    if (below < 0) return v.toDouble();
   }
   return 255;
 }
