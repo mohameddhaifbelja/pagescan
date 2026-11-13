@@ -184,8 +184,8 @@ class ExportDoneScreen extends StatelessWidget {
         ),
         child: LayoutBuilder(
           builder: (context, box) =>
-              MediaQuery.textScalerOf(context).scale(16) > 20 ||
-                  box.maxWidth < 260
+              MediaQuery.textScalerOf(context).scale(16) > 18 ||
+                  box.maxWidth < 300
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: AppSpace.s12,
