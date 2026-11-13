@@ -1,0 +1,110 @@
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:opencv_dart/opencv_dart.dart' as cv;
+
+import 'page_fit.dart';
+import 'polygon.dart';
+
+/// Canny threshold pairs; each finds a different set of edges and all of them propose boundaries.
+const _cannyThresholds = [(20.0, 60.0), (50.0, 150.0)];
+
+/// A traced boundary shorter than this share of sqrt(width * height) cannot surround a page.
+const _minBoundaryShare = 1.0;
+
+/// Below this longest side a photo is read at full size; above, at the largest reduction that keeps it.
+const _minWorkingSide = 640;
+
+/// The edges and boundaries one OpenCV pass finds in a grayscale image.
+typedef Trace = ({List<List<Pt>> boundaries, EdgeMap edges});
+
+/// Reads the photo at [path] as grayscale, upright per its EXIF tag, shrunk by the JPEG decoder; null when unreadable.
+cv.Mat? readGray(String path) {
+  for (final flags in [
+    cv.IMREAD_REDUCED_GRAYSCALE_4,
+    cv.IMREAD_REDUCED_GRAYSCALE_2,
+    cv.IMREAD_GRAYSCALE,
+  ]) {
+    final gray = cv.imread(path, flags: flags);
+    if (gray.isEmpty) {
+      gray.dispose();
+      return null;
+    }
+    if (max(gray.rows, gray.cols) >= _minWorkingSide ||
+        flags == cv.IMREAD_GRAYSCALE) {
+      return gray;
+    }
+    gray.dispose();
+  }
+  throw StateError('unreachable');
+}
+
+/// Copies [height] rows of [width] luma bytes, [rowStride] apart, into a grayscale Mat.
+cv.Mat grayFromLuma(Uint8List bytes, int width, int height, int rowStride) {
+  final gray = cv.Mat.zeros(height, width, cv.MatType.CV_8UC1);
+  final data = gray.data;
+  for (var y = 0; y < height; y++) {
+    data.setRange(y * width, (y + 1) * width, bytes, y * rowStride);
+  }
+  return gray;
+}
+
+/// Finds edges in [gray] and traces the boundaries they enclose.
+Trace traceGray(cv.Mat gray) {
+  final (width, height) = (gray.cols, gray.rows);
+  final union = Uint8List(width * height);
+  final boundaries = <List<Pt>>[];
+  final smooth = cv.medianBlur(gray, 5);
+  final kernel = cv.Mat.ones(3, 3, cv.MatType.CV_8UC1);
+  try {
+    for (final (low, high) in _cannyThresholds) {
+      final edges = cv.canny(smooth, low, high);
+      final closed = _dilate(edges, kernel);
+      final (contours, hierarchy) = cv.findContours(
+        closed,
+        cv.RETR_LIST,
+        cv.CHAIN_APPROX_NONE,
+      );
+      final data = edges.data;
+      for (var i = 0; i < union.length; i++) {
+        union[i] |= data[i];
+      }
+      boundaries.addAll(_points(contours, sqrt(width * height)));
+      for (final m in [edges, closed]) {
+        m.dispose();
+      }
+      contours.dispose();
+      hierarchy.dispose();
+    }
+  } finally {
+    smooth.dispose();
+    kernel.dispose();
+  }
+  return (boundaries: boundaries, edges: EdgeMap(union, width, height));
+}
+
+/// Dilates by [kernel], holding the anchor and border value until the native call is done (opencv_dart issue #464).
+cv.Mat _dilate(cv.Mat src, cv.Mat kernel) {
+  final anchor = cv.Point(-1, -1);
+  final border = cv.Scalar();
+  final out = cv.dilate(src, kernel, anchor: anchor, borderValue: border);
+  anchor.dispose();
+  border.dispose();
+  return out;
+}
+
+/// Copies every contour long enough to surround a page out of native memory.
+Iterable<List<Pt>> _points(cv.Contours contours, double scale) sync* {
+  for (var i = 0; i < contours.length; i++) {
+    final contour = contours[i];
+    final n = contour.length;
+    if (n < _minBoundaryShare * scale) continue;
+    final mat = cv.Mat.fromVec(contour);
+    final bytes = mat.data;
+    final xy = bytes.buffer.asInt32List(bytes.offsetInBytes, 2 * n);
+    yield [
+      for (var k = 0; k < n; k++) Pt(xy[2 * k] * 1.0, xy[2 * k + 1] * 1.0),
+    ];
+    mat.dispose();
+  }
+}
