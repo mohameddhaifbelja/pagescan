@@ -62,6 +62,18 @@ void main() {
     expect(fitSide(_a, _b, boundary), isNull);
   });
 
+  test('bends a side bowed 11.75% of its length, gives null at 16%', () {
+    expect(fitSide(_a, _b, _boundary((t) => 47 * sin(pi * t))), isNotEmpty);
+    expect(fitSide(_a, _b, _boundary((t) => 64 * sin(pi * t))), isNull);
+  });
+
+  test('fits a side traced along 65% of it, gives null at 55%', () {
+    List<Pt> traced(double share) =>
+        _boundary((t) => 0).where((p) => p.x <= 100 + 400 * share).toList();
+    expect(fitSide(_a, _b, traced(0.65)), isEmpty);
+    expect(fitSide(_a, _b, traced(0.55)), isNull);
+  });
+
   test('gives null when the side bows further than a page edge would', () {
     expect(fitSide(_a, _b, _boundary((t) => 120 * sin(pi * t))), isNull);
   });
