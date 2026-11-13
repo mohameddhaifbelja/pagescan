@@ -9,6 +9,8 @@ abstract final class AppTheme {
     ground: AppColors.ground,
     surface: AppColors.surface,
     text: AppColors.ink,
+    body: AppColors.inkBody,
+    muted: AppColors.inkMuted,
   );
 
   static final dark = _build(
@@ -16,6 +18,8 @@ abstract final class AppTheme {
     ground: AppColors.darkGround,
     surface: AppColors.darkGround,
     text: AppColors.onDark,
+    body: AppColors.onDarkBody,
+    muted: AppColors.onDarkMuted,
   );
 
   static ThemeData _build({
@@ -23,7 +27,12 @@ abstract final class AppTheme {
     required Color ground,
     required Color surface,
     required Color text,
+    required Color body,
+    required Color muted,
   }) {
+    final display = AppType.display.copyWith(color: text);
+    final title = AppType.title.copyWith(color: text);
+    final caption = AppType.caption.copyWith(color: muted);
     return ThemeData(
       brightness: brightness,
       fontFamily: AppType.fontFamily,
@@ -40,13 +49,21 @@ abstract final class AppTheme {
         onSurface: text,
       ),
       textTheme: TextTheme(
-        headlineMedium: AppType.display.copyWith(color: text),
-        titleMedium: AppType.title.copyWith(color: text),
-        bodyLarge: AppType.body.copyWith(color: text),
-        bodyMedium: AppType.bodySmall.copyWith(color: text),
+        displayLarge: display,
+        displayMedium: display,
+        displaySmall: display,
+        headlineLarge: display,
+        headlineMedium: display,
+        headlineSmall: display,
+        titleLarge: title,
+        titleMedium: title,
+        titleSmall: AppType.label.copyWith(color: text),
+        bodyLarge: AppType.body.copyWith(color: body),
+        bodyMedium: AppType.bodySmall.copyWith(color: body),
+        bodySmall: caption,
         labelLarge: AppType.label.copyWith(color: text),
         labelMedium: AppType.captionStrong.copyWith(color: text),
-        labelSmall: AppType.caption.copyWith(color: text),
+        labelSmall: caption,
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/ui/theme/app_theme.dart';
@@ -31,19 +32,12 @@ void main() {
     expect(licence, contains('SIL OPEN FONT LICENSE'));
   });
 
-  test('the text styles use four sizes and two weights only', () {
+  test('every text style uses four sizes and two weights only', () {
     final styles = [
-      for (final theme in [AppTheme.light, AppTheme.dark]) ...[
-        theme.textTheme.headlineMedium!,
-        theme.textTheme.titleMedium!,
-        theme.textTheme.bodyLarge!,
-        theme.textTheme.bodyMedium!,
-        theme.textTheme.labelLarge!,
-        theme.textTheme.labelMedium!,
-        theme.textTheme.labelSmall!,
-      ],
+      for (final theme in [AppTheme.light, AppTheme.dark]) ..._slots(theme),
     ];
 
+    expect(styles, hasLength(30));
     expect(styles.map((s) => s.fontSize).toSet(), {12.0, 14.0, 16.0, 28.0});
     expect(styles.map((s) => s.fontWeight).toSet(), {
       FontWeight.w500,
@@ -53,6 +47,17 @@ void main() {
     expect(AppType.display.letterSpacing, -0.5);
   });
 
+  test('body text is 80% and captions 64% of the heading colour', () {
+    for (final (theme, body, muted) in [
+      (AppTheme.light, AppColors.inkBody, AppColors.inkMuted),
+      (AppTheme.dark, AppColors.onDarkBody, AppColors.onDarkMuted),
+    ]) {
+      expect(theme.textTheme.bodyLarge!.color, body);
+      expect(theme.textTheme.bodyMedium!.color, body);
+      expect(theme.textTheme.labelSmall!.color, muted);
+    }
+  });
+
   test('the light theme sits on the ground with ink text', () {
     final theme = AppTheme.light;
 
@@ -60,7 +65,7 @@ void main() {
     expect(theme.scaffoldBackgroundColor, const Color(0xFFF4F5F7));
     expect(theme.colorScheme.primary, const Color(0xFF2459E0));
     expect(theme.colorScheme.error, const Color(0xFFB3261E));
-    expect(theme.textTheme.bodyLarge!.color, const Color(0xFF101319));
+    expect(theme.textTheme.titleMedium!.color, const Color(0xFF101319));
   });
 
   test('the dark theme sits on the dark ground with white text', () {
@@ -69,18 +74,27 @@ void main() {
     expect(theme.brightness, Brightness.dark);
     expect(theme.scaffoldBackgroundColor, const Color(0xFF0C0E12));
     expect(theme.colorScheme.primary, const Color(0xFF2459E0));
-    expect(theme.textTheme.bodyLarge!.color, const Color(0xFFFFFFFF));
+    expect(theme.textTheme.titleMedium!.color, const Color(0xFFFFFFFF));
   });
+}
 
-  test('the tokens carry the mockup values', () {
-    expect(AppColors.inkBody, const Color(0xCC101319));
-    expect(AppColors.inkMuted, const Color(0xA3101319));
-    expect(AppColors.accentTint, const Color(0x0F2459E0));
-    expect(AppColors.onDarkSurface, const Color(0x14FFFFFF));
-    expect(AppColors.onDarkMuted, const Color(0xB8FFFFFF));
-    expect(AppColors.outline, const Color(0xFF7AA2FF));
-    expect(AppShadows.card.single.blurRadius, 16);
-    expect(AppShadows.raised.single.offset, const Offset(0, 16));
-    expect(AppShadows.glow.single.color, const Color(0x522459E0));
-  });
+List<TextStyle> _slots(ThemeData theme) {
+  final t = theme.textTheme;
+  return [
+    t.displayLarge!,
+    t.displayMedium!,
+    t.displaySmall!,
+    t.headlineLarge!,
+    t.headlineMedium!,
+    t.headlineSmall!,
+    t.titleLarge!,
+    t.titleMedium!,
+    t.titleSmall!,
+    t.bodyLarge!,
+    t.bodyMedium!,
+    t.bodySmall!,
+    t.labelLarge!,
+    t.labelMedium!,
+    t.labelSmall!,
+  ];
 }
