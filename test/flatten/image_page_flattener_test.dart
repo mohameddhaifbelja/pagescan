@@ -472,13 +472,23 @@ void main() {
     });
 
     test('an empty or cut-off preview is rebuilt', () async {
-      final whole = img.encodeJpg(img.Image(width: 160, height: 80));
-      for (final bytes in [<int>[], whole.sublist(0, whole.length ~/ 2)]) {
-        File(preview).writeAsBytesSync(bytes);
+      final good = await render(max: 400);
+      final whole = File(preview).readAsBytesSync();
+      for (final keep in [0.0, 0.5, 0.9]) {
+        File(
+          preview,
+        ).writeAsBytesSync(whole.sublist(0, (whole.length * keep).round()));
         File(preview).setLastModifiedSync(
           File(flat).lastModifiedSync().add(const Duration(seconds: 60)),
         );
-        expect(isBlack(await render(max: 400)), isFalse);
+        final shown = await render(max: 400);
+        final a = shown.getPixel(395, 195);
+        final b = good.getPixel(395, 195);
+        expect(
+          (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs(),
+          lessThan(12),
+          reason: 'kept $keep of the preview',
+        );
         final rebuilt = File(preview).readAsBytesSync();
         expect(rebuilt.sublist(rebuilt.length - 2), [0xFF, 0xD9]);
       }

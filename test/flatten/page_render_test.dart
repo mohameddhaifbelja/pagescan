@@ -272,6 +272,154 @@ void main() {
     });
   }
 
+  // A 600x800 page with per-pixel grey noise of [sigma], saved as a JPEG of [quality] when noisy.
+  Raster shot(
+    (double, double, double) Function(int x, int y) at, {
+    double sigma = 0,
+    int quality = 95,
+    int seed = 1,
+  }) {
+    final random = math.Random(seed);
+    double gauss() =>
+        math.sqrt(-2 * math.log(1 - random.nextDouble())) *
+        math.cos(2 * math.pi * random.nextDouble());
+    final bytes = Uint8List(_w * _h * 3);
+    for (var y = 0; y < _h; y++) {
+      for (var x = 0; x < _w; x++) {
+        final (r, g, b) = at(x, y);
+        final n = sigma == 0 ? 0.0 : sigma * gauss();
+        final k = (y * _w + x) * 3;
+        bytes[k] = (r + n).round().clamp(0, 255);
+        bytes[k + 1] = (g + n).round().clamp(0, 255);
+        bytes[k + 2] = (b + n).round().clamp(0, 255);
+      }
+    }
+    if (sigma == 0) return Raster(_w, _h, 3, bytes);
+    final image = img.Image.fromBytes(
+      width: _w,
+      height: _h,
+      bytes: bytes.buffer,
+      numChannels: 3,
+    );
+    final back = img.decodeJpg(img.encodeJpg(image, quality: quality))!;
+    return Raster(_w, _h, 3, back.getBytes(order: img.ChannelOrder.rgb));
+  }
+
+  // Darkest 50 px block mean over paper at least 2 px from content, and the content median.
+  (int, int) paperAndContent(Raster out, bool Function(int, int) content) {
+    bool nearContent(int x, int y) {
+      for (var dy = -2; dy <= 2; dy++) {
+        for (var dx = -2; dx <= 2; dx++) {
+          if (content((x + dx).clamp(0, _w - 1), (y + dy).clamp(0, _h - 1))) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    var darkest = 255;
+    final inside = <int>[];
+    for (var by = 0; by + 50 <= _h; by += 50) {
+      for (var bx = 0; bx + 50 <= _w; bx += 50) {
+        var sum = 0, n = 0;
+        for (var y = by; y < by + 50; y++) {
+          for (var x = bx; x < bx + 50; x++) {
+            final l = _luma(_at(out, x, y));
+            if (content(x, y)) {
+              if (x.isEven && y.isEven) inside.add(l);
+            } else if (!nearContent(x, y)) {
+              sum += l;
+              n++;
+            }
+          }
+        }
+        if (n * 4 >= 2500) darkest = math.min(darkest, sum ~/ n);
+      }
+    }
+    inside.sort();
+    return (darkest, inside.isEmpty ? -1 : inside[inside.length ~/ 2]);
+  }
+
+  (double, double, double) grey(double v) => (v, v, v);
+  (double, double, double) inked(int x, int y, double light) =>
+      grey(_isInk(x, y) ? 45 * light / 255 : light);
+
+  test('enhance keeps a page shaded toward its gutter light', () {
+    double gutter(int x, int y) => 240 - 100 * math.exp(-y / 120);
+    final darkest = [
+      for (final (sigma, seed) in [(0.0, 1), (1.0, 1), (1.0, 2), (1.0, 3)])
+        paperAndContent(
+          enhance(
+            shot((x, y) => inked(x, y, gutter(x, y)), sigma: sigma, seed: seed),
+          ),
+          _isInk,
+        ).$1,
+    ];
+    debugPrint('gutter: darkest paper block, clean then 3 noisy, $darkest');
+    expect(darkest, everyElement(greaterThanOrEqualTo(199)));
+  });
+
+  // Known limits at their measured results: (name, page, content, darkest paper block, content median).
+  final limits = <(String, Raster, bool Function(int, int), int, int)>[
+    (
+      'dark page under a 16 px strip, noisy',
+      shot((x, y) => grey(y < 16 ? 240 : 63), sigma: 4),
+      (int x, int y) => y >= 16,
+      251,
+      153,
+    ),
+    () {
+      bool photo(int x, int y) => y >= 60 && x >= 60;
+      return (
+        'paper along the top and left, lit from the left',
+        shot((x, y) {
+          final l = (245 - 120 * x / _w) / 255;
+          final (r, g, b) = photo(x, y) ? (50.0, 60.0, 80.0) : grey(235);
+          return (r * l, g * l, b * l);
+        }),
+        photo,
+        141,
+        75,
+      );
+    }(),
+    (
+      'dark page between 60 px strips at top and bottom',
+      shot((x, y) => grey(y >= 60 && y < _h - 60 ? 63 : 240)),
+      (int x, int y) => y >= 60 && y < _h - 60,
+      255,
+      135,
+    ),
+    (
+      'hard diagonal shadow',
+      shot((x, y) => inked(x, y, x + y > 900 ? 150 : 240)),
+      _isInk,
+      145,
+      6,
+    ),
+    (
+      'soft hand shadow',
+      shot(
+        (x, y) => inked(
+          x,
+          y,
+          240 - 90 / (1 + math.exp(-(x - 420) / 15)) * (y > 300 ? 1 : 0.3),
+        ),
+      ),
+      _isInk,
+      159,
+      6,
+    ),
+  ];
+  for (final (name, src, content, paper, inside) in limits) {
+    test('enhance limit: $name', () {
+      final (darkest, median) = paperAndContent(enhance(src), content);
+      debugPrint('limit $name: paper block $darkest, content $median');
+      expect(darkest, closeTo(paper, 8));
+      expect(median, closeTo(inside, 8));
+    });
+  }
+
   test('enhance copes with pages smaller than its grid', () {
     for (final (w, h) in [(1, 1), (2, 40), (5, 5)]) {
       final out = enhance(
