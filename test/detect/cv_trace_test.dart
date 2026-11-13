@@ -77,6 +77,25 @@ void main() {
       gray.dispose();
     });
 
+    test(
+      'gives null for a JPEG cut short, which the decoder would half-read',
+      () {
+        final bytes = img.encodeJpg(_scene());
+        final cut = File('${_dir.path}/cut.jpg')
+          ..writeAsBytesSync(bytes.sublist(0, (bytes.length * 0.4).round()));
+        expect(readGray(cut.path), isNull);
+      },
+    );
+
+    test('reads a JPEG padded with zero bytes after its end marker', () {
+      final padded = File(
+        '${_dir.path}/padded.jpg',
+      )..writeAsBytesSync([...img.encodeJpg(_scene()), ...List.filled(512, 0)]);
+      final gray = readGray(padded.path)!;
+      expect((gray.cols, gray.rows), (_w, _h));
+      gray.dispose();
+    });
+
     test('gives null for a file that is not an image', () {
       final file = File('${_dir.path}/notes.jpg')..writeAsStringSync('text');
       expect(readGray(file.path), isNull);

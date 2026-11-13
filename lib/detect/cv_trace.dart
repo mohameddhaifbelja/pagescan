@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -19,8 +20,9 @@ const _minWorkingSide = 640;
 /// The edges and boundaries one OpenCV pass finds in a grayscale image.
 typedef Trace = ({List<List<Pt>> boundaries, EdgeMap edges});
 
-/// Reads the photo at [path] as grayscale, upright per its EXIF tag, shrunk by the JPEG decoder; null when unreadable.
+/// Reads the photo at [path] as grayscale, upright per its EXIF tag, shrunk by the JPEG decoder; null when unreadable or a cut-short JPEG.
 cv.Mat? readGray(String path) {
+  if (_isTruncatedJpeg(path)) return null;
   for (final flags in [
     cv.IMREAD_REDUCED_GRAYSCALE_4,
     cv.IMREAD_REDUCED_GRAYSCALE_2,
@@ -38,6 +40,33 @@ cv.Mat? readGray(String path) {
     gray.dispose();
   }
   throw StateError('unreachable');
+}
+
+/// Bytes read from the end of a JPEG to find its end marker past any zero padding.
+const _jpegTailBytes = 64 * 1024;
+
+/// True for a JPEG whose last non-zero bytes are not the end marker FF D9: the decoder would return a half-grey image.
+bool _isTruncatedJpeg(String path) {
+  final file = File(path);
+  if (!file.existsSync()) return false;
+  final raf = file.openSync();
+  try {
+    final length = raf.lengthSync();
+    if (length < 4) return false;
+    if (raf.readSync(2) case [0xFF, 0xD8]) {
+      final start = max(2, length - _jpegTailBytes);
+      raf.setPositionSync(start);
+      final tail = raf.readSync(length - start);
+      var end = tail.length;
+      while (end > 0 && tail[end - 1] == 0) {
+        end--;
+      }
+      return end < 2 || tail[end - 2] != 0xFF || tail[end - 1] != 0xD9;
+    }
+    return false;
+  } finally {
+    raf.closeSync();
+  }
 }
 
 /// Copies [height] rows of [width] luma bytes, [rowStride] apart, into a grayscale Mat.
