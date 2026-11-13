@@ -47,22 +47,26 @@ class PageOutline {
 
   bool get isStraight => _sides.every((s) => s.isEmpty);
 
-  /// True when the corners are convex and every point lies within the image.
+  /// True when the corners are convex, every point lies within the image, and each side's points run in order between its corners without reaching the opposite side.
   bool get isValid =>
       corners.isConvex &&
       [
         ...corners.asList,
         ..._sides.expand((s) => s),
-      ].every((p) => p.isInsideImage);
+      ].every((p) => p.isInsideImage) &&
+      Side.values.every(_isOrdered);
 
-  /// The side as a curve from its start corner, through its points, to its end corner.
+  /// The side as a curve from its start corner, through its points, to its end corner, clamped to the image.
   List<NormPoint> sideCurve(Side side, {int samplesPerSpan = 8}) {
     final (start, end) = _ends(side);
-    return sampleCatmullRom([
-      start,
-      ...pointsOn(side),
-      end,
-    ], samplesPerSpan: samplesPerSpan);
+    return [
+      for (final p in sampleCatmullRom([
+        start,
+        ...pointsOn(side),
+        end,
+      ], samplesPerSpan: samplesPerSpan))
+        NormPoint(p.x.clamp(0.0, 1.0), p.y.clamp(0.0, 1.0)),
+    ];
   }
 
   PageOutline moveCorner(int index, NormPoint p) =>
@@ -105,6 +109,24 @@ class PageOutline {
     final dx = b.x - a.x;
     final dy = b.y - a.y;
     return (p) => (p.x - a.x) * dx + (p.y - a.y) * dy;
+  }
+
+  bool _isOrdered(Side side) {
+    final along = _alongChord(side);
+    final opposite = Side.values[(side.index + 2) % 4];
+    var last = 0.0;
+    for (final p in pointsOn(side)) {
+      final t = along(p);
+      if (t <= last || _inwardOf(opposite, p) <= 0) return false;
+      last = t;
+    }
+    return last < along(_ends(side).$2);
+  }
+
+  /// Positive when [p] lies on the page's side of [side]'s chord.
+  double _inwardOf(Side side, NormPoint p) {
+    final (a, b) = _ends(side);
+    return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
   }
 
   PageOutline _withSide(Side side, List<NormPoint> points) =>
