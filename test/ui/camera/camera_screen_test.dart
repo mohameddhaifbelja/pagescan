@@ -148,7 +148,7 @@ class Harness {
           onCaptured: captured.add,
           onImported: imported.add,
           onDone: () => done++,
-          onClose: () {},
+          onClose: () => closed++,
         ),
       ),
     );
@@ -521,7 +521,6 @@ void main() {
       await tester.pump();
       await tester.tap(button('Close camera'));
       await tester.pump();
-      await tester.tap(button('Close camera'), warnIfMissed: false);
       h.camera.pictureGate!.complete();
       await tester.pumpAndSettle();
 
@@ -648,6 +647,20 @@ void main() {
     await tester.tap(find.text('Retry'));
     await tester.pump();
     expect(find.byKey(const Key('fake-preview')), findsOneWidget);
+  });
+
+  testWidgets('Close reports once even when the screen stays up', (
+    tester,
+  ) async {
+    final h = Harness();
+    await h.pump(tester);
+
+    await tester.tap(button('Close camera'));
+    await tester.pump();
+    await tester.tap(button('Close camera'));
+    await tester.pump();
+
+    expect(h.closed, 1);
   });
 
   testWidgets('frames stop when the screen goes away', (tester) async {
