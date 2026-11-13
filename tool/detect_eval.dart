@@ -107,11 +107,11 @@ PhotoResult _judge(PhotoTruth truth, Corners? found, double tolerance) {
     for (final p in pixels) NormPoint(p.x / truth.width, p.y / truth.height),
   ];
   final allowed = tolerance * sqrt(pow(truth.width, 2) + pow(truth.height, 2));
-  // Another start counts only where its corner ties with the top-left one, as on a page near 45 degrees.
+  // Another start counts only where its corner ties with the top-left one, as on a page near 45 degrees: corners within tolerance move x+y by up to sqrt2 x allowed each.
   final starts = [
     for (var shift = 0; shift < 4; shift++)
       if (pixels[shift].x + pixels[shift].y <=
-          pixels[0].x + pixels[0].y + allowed)
+          pixels[0].x + pixels[0].y + 2 * sqrt2 * allowed)
         shift,
   ];
   final worst = [
