@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:pagescan/core/model/scan_filter.dart';
 import 'package:pagescan/flatten/page_render.dart';
 import 'package:pagescan/imaging/raster.dart';
@@ -125,6 +126,151 @@ void main() {
     expect(paper, 255);
     expect(paper - pencil, greaterThanOrEqualTo(20));
   });
+
+  Raster noisyPaper(int w, int h, int seed, double tilt) {
+    final random = math.Random(seed);
+    double gauss() =>
+        math.sqrt(-2 * math.log(1 - random.nextDouble())) *
+        math.cos(2 * math.pi * random.nextDouble());
+    final bytes = Uint8List(w * h * 3);
+    for (var i = 0; i < w * h; i++) {
+      final v = (240 - tilt * (i ~/ w) / h + 4 * gauss()).round().clamp(0, 255);
+      bytes.fillRange(i * 3, i * 3 + 3, v);
+    }
+    final image = img.Image.fromBytes(
+      width: w,
+      height: h,
+      bytes: bytes.buffer,
+      numChannels: 3,
+    );
+    final back = img.decodeJpg(img.encodeJpg(image, quality: 95))!;
+    return Raster(w, h, 3, back.getBytes(order: img.ChannelOrder.rgb));
+  }
+
+  int darkestBlock(Raster r) {
+    var worst = 255;
+    for (var by = 0; by + 50 <= r.height; by += 50) {
+      for (var bx = 0; bx + 50 <= r.width; bx += 50) {
+        var sum = 0;
+        for (var y = by; y < by + 50; y++) {
+          for (var x = bx; x < bx + 50; x++) {
+            sum += r.bytes[(y * r.width + x) * 3];
+          }
+        }
+        worst = math.min(worst, sum ~/ 2500);
+      }
+    }
+    return worst;
+  }
+
+  test('enhance keeps plain noisy paper white', () {
+    final worst = [
+      for (var seed = 0; seed < 12; seed++)
+        darkestBlock(enhance(noisyPaper(300, 400, seed, seed * 2.5))),
+      darkestBlock(enhance(noisyPaper(_w, _h, 99, 0))),
+    ];
+    debugPrint('noisy paper: darkest 50 px block per page $worst');
+    expect(worst, everyElement(greaterThanOrEqualTo(250)));
+  });
+
+  // (name, page, isPaper, lowest paper luma, content median luma); -1 skips the content check.
+  final table = <(String, Raster, bool Function(int, int), int, int)>[
+    () {
+      bool photo(int x, int y) => x >= 30 && x < 570 && y >= 40 && y < 760;
+      return (
+        'photo-heavy, lit from left',
+        page(_w, _h, (x, y) {
+          final l = (245 - 120 * x / _w) / 255;
+          final (r, g, b) = photo(x, y) ? (38, 90, 120) : (255, 255, 255);
+          return ((r * l).round(), (g * l).round(), (b * l).round());
+        }),
+        (int x, int y) => !photo(x, y),
+        255,
+        46,
+      );
+    }(),
+    () {
+      bool table(int x, int y) => x >= 60 && x < 540 && y >= 200 && y < 700;
+      return (
+        'large dark table',
+        page(_w, _h, (x, y) {
+          if (!table(x, y)) {
+            return _isInk(x, y) ? (45, 45, 45) : (235, 235, 235);
+          }
+          if (y < 260 || (y ~/ 50).isOdd) return (60, 60, 70);
+          return (x % 80 < 4 || y % 50 < 4) ? (30, 30, 30) : (200, 200, 200);
+        }),
+        (int x, int y) => !table(x, y) && !_isInk(x, y),
+        255,
+        31,
+      );
+    }(),
+    (
+      'yellow paper with text',
+      page(_w, _h, (x, y) {
+        final l = 1 - 0.15 * y / _h;
+        final (r, g, b) = _isInk(x, y) ? (40, 40, 40) : (240, 225, 150);
+        return ((r * l).round(), (g * l).round(), (b * l).round());
+      }),
+      (int x, int y) => !_isInk(x, y),
+      240,
+      -1,
+    ),
+    (
+      'black page, white text',
+      page(_w, _h, (x, y) => _isInk(x, y) ? (235, 235, 235) : (20, 20, 20)),
+      _isInk,
+      255,
+      0,
+    ),
+    () {
+      bool band(int x, int y) => (y >= 380 && y < 430) || (x >= 280 && x < 330);
+      return (
+        'paper only in a cross',
+        page(_w, _h, (x, y) => band(x, y) ? (235, 235, 235) : (50, 60, 80)),
+        band,
+        255,
+        29,
+      );
+    }(),
+    () {
+      bool band(int x, int y) => y < 60 || x < 60;
+      return (
+        'paper only along the top and left, photo lightened (limit)',
+        page(_w, _h, (x, y) => band(x, y) ? (235, 235, 235) : (50, 60, 80)),
+        band,
+        255,
+        85,
+      );
+    }(),
+    (
+      'dark page under a 60 px strip lit from the left, whitened (limit)',
+      page(_w, _h, (x, y) {
+        final l = (245 - 120 * x / _w) / 255;
+        final v = ((y < 60 ? 255 : 63) * l).round();
+        return (v, v, v);
+      }),
+      (int x, int y) => y < 60,
+      190,
+      158,
+    ),
+  ];
+  for (final (name, src, isPaper, paperMin, content) in table) {
+    test('enhance result on $name', () {
+      final out = enhance(src);
+      final paper = <int>[], rest = <int>[];
+      for (var y = 1; y < _h; y += 3) {
+        for (var x = 1; x < _w; x += 3) {
+          (isPaper(x, y) ? paper : rest).add(_luma(_at(out, x, y)));
+        }
+      }
+      rest.sort();
+      final median = rest[rest.length ~/ 2];
+      debugPrint('$name: paper min ${paper.reduce(math.min)}, content $median');
+      expect(paper.reduce(math.min), greaterThanOrEqualTo(paperMin));
+      if (content >= 0) expect(median, closeTo(content, 8));
+    });
+  }
 
   test('enhance copes with pages smaller than its grid', () {
     for (final (w, h) in [(1, 1), (2, 40), (5, 5)]) {

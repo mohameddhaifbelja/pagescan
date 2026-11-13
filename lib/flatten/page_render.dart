@@ -126,8 +126,9 @@ Raster enhance(Raster rgb) {
 
 /// Fits a quadratic surface over the page to the paper brightness of a [_grid]-cell grid.
 ///
-/// Cells darker than the fit (photos, stamps, dense ink) are dropped and the fit repeated,
-/// so only paper shapes the light; too little paper to fit a surface gives a flat light.
+/// Cells darker than the fit (photos, stamps, dense ink) are dropped and the fit repeated until it settles,
+/// so only paper shapes the light; too little paper to fit a surface gives a flat light,
+/// and the light never exceeds the brightest cell.
 double Function(double u, double v) _illumination(Raster gray) {
   final cols = math.min(_grid, gray.width);
   final rows = math.min(_grid, gray.height);
@@ -146,6 +147,7 @@ double Function(double u, double v) _illumination(Raster gray) {
       kept.map((c) => c.$1).toSet().length >= 3 &&
       kept.map((c) => c.$2).toSet().length >= 3;
   if (!spans(cells)) return flat;
+  final noise = _cellNoise(cells, cols);
   var fit = _fitQuadratic(cells);
   for (var round = 0; round < 6; round++) {
     final paper = [
@@ -153,9 +155,27 @@ double Function(double u, double v) _illumination(Raster gray) {
         if (c.$3 >= fit(c.$1, c.$2)) c,
     ];
     if (!spans(paper)) return flat;
+    final last = fit;
     fit = _fitQuadratic(paper);
+    // Once a refit moves less than the noise, more rounds only halve plain paper until the surface swings.
+    if (cells.every(
+      (c) => (fit(c.$1, c.$2) - last(c.$1, c.$2)).abs() < noise,
+    )) {
+      break;
+    }
   }
-  return fit;
+  final settled = fit;
+  return (u, v) => math.min(settled(u, v), brightest);
+}
+
+/// Three sigma of cell-to-cell noise, from the median step between side-by-side cells.
+double _cellNoise(List<(double, double, double)> cells, int cols) {
+  final steps = [
+    for (var k = 1; k < cells.length; k++)
+      if (k % cols != 0) (cells[k].$3 - cells[k - 1].$3).abs(),
+  ]..sort();
+  if (steps.isEmpty) return 0;
+  return 3 * steps[steps.length ~/ 2] * 1.4826 / math.sqrt2;
 }
 
 double _cellPaper(Raster gray, int i, int j, int cols, int rows) {
