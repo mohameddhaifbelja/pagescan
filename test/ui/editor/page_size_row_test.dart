@@ -32,6 +32,17 @@ void main() {
     ]);
   });
 
+  testWidgets('names no custom size for Auto, A4 or Letter', (tester) async {
+    for (final value in const [
+      AutoPageSize(),
+      FixedPageSize(A4()),
+      FixedPageSize(Letter()),
+    ]) {
+      await pumpRow(tester, value);
+      expect(find.textContaining('Custom size'), findsNothing);
+    }
+  });
+
   testWidgets('names a custom size under the row, not on its chip', (
     tester,
   ) async {
