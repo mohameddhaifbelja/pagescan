@@ -49,12 +49,18 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
     final key = '${page.id}-${page.filter.name}-${page.quarterTurns}';
     return _renders.putIfAbsent(key, () async {
       final path = '${_folder.path}/$key.jpg';
-      await widget.flattener.render(
-        flatPath: page.flatPath,
-        filter: page.filter,
-        quarterTurns: page.quarterTurns,
-        outputPath: path,
-      );
+      try {
+        await widget.flattener.render(
+          flatPath: page.flatPath,
+          filter: page.filter,
+          quarterTurns: page.quarterTurns,
+          outputPath: path,
+        );
+      } on Exception catch (e) {
+        // Boundary guard: each PageFlattener fails with its own exception types; the card keeps its placeholder.
+        debugPrint('Preview of ${page.flatPath} failed: $e');
+        rethrow;
+      }
       return path;
     });
   }
