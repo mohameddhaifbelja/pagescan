@@ -1,11 +1,10 @@
 import 'dart:io';
 
 import '../core/model/doc_page.dart';
+import '../core/model/page_size_choice.dart';
 import '../core/model/scan_document.dart';
 import '../core/page_flattener.dart';
 import 'export_exception.dart';
-import 'pdf_export_exception.dart';
-import 'pdf_export_service.dart';
 import 'pdf_layout.dart';
 
 /// One PDF for the whole document, or one JPEG per page.
@@ -65,11 +64,20 @@ class DocumentExporter {
         rendered.add(await _render(page, i + 1, run));
       }
       _stopIfCancelled(cancellation);
-      await outputDirectory.create(recursive: true);
-      final paths = switch (format) {
-        ExportFormat.pdf => [await _pdf(rendered, document, run, name)],
-        ExportFormat.images => await _images(rendered, name),
+      final written = switch (format) {
+        ExportFormat.pdf => {
+          await _pdf(rendered, document.pageSize, run, name): '$name.pdf',
+        },
+        ExportFormat.images => {
+          for (final (i, path) in rendered.indexed) path: '$name-${i + 1}.jpg',
+        },
       };
+      _stopIfCancelled(cancellation);
+      await outputDirectory.create(recursive: true);
+      final paths = [
+        for (final MapEntry(key: from, value: to) in written.entries)
+          (await File(from).rename('${outputDirectory.path}/$to')).path,
+      ];
       return (format: format, paths: paths, pageCount: pages.length);
     } finally {
       await run.delete(recursive: true);
@@ -94,32 +102,25 @@ class DocumentExporter {
 
   Future<String> _pdf(
     List<String> rendered,
-    ScanDocument document,
+    PageSizeChoice pageSize,
     Directory run,
     String name,
   ) async {
-    final partial = '${run.path}/$name.pdf';
-    await writePdf(rendered, document.pageSize, partial);
-    return (await File(
-      partial,
-    ).rename('${outputDirectory.path}/$name.pdf')).path;
+    final path = '${run.path}/$name.pdf';
+    await writePdf(rendered, pageSize, path);
+    return path;
   }
-
-  Future<List<String>> _images(List<String> rendered, String name) async => [
-    for (final (i, path) in rendered.indexed)
-      (await File(
-        path,
-      ).rename('${outputDirectory.path}/$name-${i + 1}.jpg')).path,
-  ];
 }
 
-/// [raw] made file-system safe as v1 does, without extension; "Scan" when nothing usable is left.
+/// [raw] made file-system safe, without a typed .pdf or .jpg; "Scan" when nothing usable is left.
 String exportBaseName(String raw) {
-  try {
-    return sanitizeFileName(raw);
-  } on InvalidFileNameException {
-    return 'Scan';
-  }
+  var name = raw
+      .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N} ._-]+', unicode: true), '_')
+      .replaceFirst(RegExp(r'\.(pdf|jpe?g|png)\s*$', caseSensitive: false), '');
+  // 60 runes of at most 4 UTF-8 bytes each, plus "-NNN.jpg", stays under the 255-byte limit.
+  if (name.runes.length > 60) name = String.fromCharCodes(name.runes.take(60));
+  name = name.replaceAll(RegExp(r'^[ ._]+|[ ._]+$'), '');
+  return name.isEmpty ? 'Scan' : name;
 }
 
 void _stopIfCancelled(ExportCancellation? cancellation) {
