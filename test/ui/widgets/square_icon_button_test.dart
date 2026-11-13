@@ -54,4 +54,48 @@ void main() {
       AppColors.onDark,
     ));
   });
+
+  testWidgets('a disabled icon button is dimmed and not enabled', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      host(
+        const SquareIconButton(
+          icon: Icons.undo,
+          semanticLabel: 'Undo',
+          onPressed: null,
+        ),
+      ),
+    );
+
+    final opacity = tester.widget<Opacity>(
+      find.ancestor(
+        of: find.byIcon(Icons.undo),
+        matching: find.byType(Opacity),
+      ),
+    );
+    expect(opacity.opacity, 0.64);
+    expect(
+      tester.getSemantics(find.byIcon(Icons.undo)),
+      isSemantics(label: 'Undo', isButton: true, isEnabled: false),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('the dimension sizes the square for the camera', (tester) async {
+    await tester.pumpWidget(
+      host(
+        SquareIconButton(
+          icon: Icons.flash_off,
+          semanticLabel: 'Flash off',
+          tone: AppTone.dark,
+          dimension: 56,
+          onPressed: () {},
+        ),
+      ),
+    );
+
+    expect(tester.getSize(find.byType(SquareIconButton)), const Size(56, 56));
+  });
 }
