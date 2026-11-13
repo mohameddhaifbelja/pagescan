@@ -83,37 +83,39 @@ void main() {
       expect(changes, [FixedPageSize(CustomPageSize(100, 150.5))]);
     });
 
-    testWidgets('a custom size shows its millimetres', (tester) async {
-      await pumpField(tester, value: FixedPageSize(CustomPageSize(100, 150.5)));
+    testWidgets('a custom size shows whole millimetres', (tester) async {
+      await pumpField(
+        tester,
+        value: FixedPageSize(CustomPageSize(215.9, 279.4)),
+      );
 
-      expect(find.text('100 × 150.5 mm'), findsOneWidget);
+      expect(find.text('216 × 279'), findsOneWidget);
     });
 
-    testWidgets('large text stays on one line inside the field', (
-      tester,
-    ) async {
-      await loadAppFont();
-      await tester.pumpWidget(
-        MediaQuery(
-          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
-          child: host(
-            SizedBox(
-              width: 114,
-              child: PageSizeField(
-                value: FixedPageSize(CustomPageSize(100, 150)),
-                onChanged: (_) {},
+    // Field widths in the review screen: two columns at 360 and 412 px, stacked at 320 px with large text.
+    for (final (width, scale) in [(134.0, 1.0), (160.0, 1.0), (240.0, 2.0)]) {
+      testWidgets('a custom size reads in full in $width px at scale $scale', (
+        tester,
+      ) async {
+        await loadAppFont();
+        await tester.pumpWidget(
+          MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: host(
+              SizedBox(
+                width: width,
+                child: PageSizeField(
+                  value: FixedPageSize(CustomPageSize(215.9, 279.4)),
+                  onChanged: (_) {},
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      final p = tester.renderObject<RenderParagraph>(find.text('100 × 150 mm'));
-      expect(p.getMaxIntrinsicHeight(p.size.width), lessThanOrEqualTo(48));
-      expect(
-        p.getMaxIntrinsicHeight(p.size.width),
-        lessThanOrEqualTo(p.size.height + 0.5),
-      );
-    });
+        final p = tester.renderObject<RenderParagraph>(find.text('216 × 279'));
+        expect(p.didExceedMaxLines, isFalse);
+      });
+    }
   });
 }

@@ -63,7 +63,7 @@ class PageSizeField extends StatelessWidget {
                 child: Text(
                   switch (value) {
                     FixedPageSize(size: final CustomPageSize s) =>
-                      '${_mm(s.widthMm)} × ${_mm(s.heightMm)} mm',
+                      '${s.widthMm.round()} × ${s.heightMm.round()}',
                     _ => _labels[_optionOf(value)]!,
                   },
                   maxLines: 1,
