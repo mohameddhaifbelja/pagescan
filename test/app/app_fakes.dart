@@ -11,6 +11,7 @@ import 'package:pagescan/core/model/scan_document.dart';
 import 'package:pagescan/core/model/scan_filter.dart';
 import 'package:pagescan/core/page_detector.dart';
 import 'package:pagescan/core/page_flattener.dart';
+import 'package:pagescan/flatten/image_page_flattener.dart';
 import 'package:pagescan/flatten/raster_io.dart';
 import 'package:pagescan/testing/fakes.dart';
 import 'package:pagescan/ui/camera/photo_importer.dart';
@@ -24,16 +25,37 @@ class TempStore extends InMemoryDocumentStore {
   final Directory dir;
   var _next = 0;
 
-  /// The next save throws [StateError], as for a stale copy.
-  bool staleNextSave = false;
+  /// This many next saves throw [StateError], as for a stale copy.
+  var staleSaves = 0;
+
+  /// The next save throws this before storing anything.
+  FileSystemException? saveFailure;
+
+  /// After [saveFailure] fires, the next get throws this.
+  FileSystemException? readBackFailure;
+  FileSystemException? _getFailure;
 
   @override
   Future<ScanDocument> save(ScanDocument document) {
-    if (staleNextSave) {
-      staleNextSave = false;
+    if (staleSaves > 0) {
+      staleSaves--;
       throw StateError('stale');
     }
+    if (saveFailure case final f?) {
+      saveFailure = null;
+      _getFailure = readBackFailure;
+      throw f;
+    }
     return super.save(document);
+  }
+
+  @override
+  Future<ScanDocument?> get(String id) {
+    if (_getFailure case final f?) {
+      _getFailure = null;
+      throw f;
+    }
+    return super.get(id);
   }
 
   @override
@@ -53,6 +75,9 @@ class FileFlattener implements PageFlattener {
   /// While set, flattens wait for it.
   Completer<void>? gate;
 
+  /// Also writes the preview the real flattener leaves next to the flat page.
+  var previews = false;
+
   @override
   Future<PixelSize> flatten({
     required String sourcePath,
@@ -69,6 +94,7 @@ class FileFlattener implements PageFlattener {
       throw const FlattenException(FlattenFailure.sourceMissing, 'gone');
     }
     writePng(outputPath);
+    if (previews) writePng(ImagePageFlattener.previewPathFor(outputPath));
     flattened.add((source: sourcePath, output: outputPath));
     return const PixelSize(10, 14);
   }
