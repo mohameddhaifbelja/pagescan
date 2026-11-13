@@ -1,4 +1,5 @@
 import 'dart:developer';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 
@@ -28,7 +29,8 @@ Future<void> showDocumentActions(
       if (name == null || name == document.name || !context.mounted) return;
       await _attempt(context, 'Could not rename. Try again.', () async {
         final latest = await store.get(document.id);
-        if (latest != null) await store.save(latest.rename(name));
+        if (latest == null) throw StateError('${document.id} is gone');
+        await store.save(latest.rename(name));
       });
     case _Action.delete:
       final confirmed = await showDialog<bool>(
@@ -50,14 +52,21 @@ Future<void> _attempt(
   String failure,
   Future<void> Function() change,
 ) async {
+  if (!await _refused(failure, change) || !context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failure)));
+}
+
+/// Runs [change]; true, after logging, when the store throws.
+Future<bool> _refused(String failure, Future<void> Function() change) async {
   try {
     await change();
-  } on Exception catch (error, stack) {
+    return false;
+  } on StateError catch (error, stack) {
     log(failure, name: 'library', error: error, stackTrace: stack);
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(failure)));
+    return true;
+  } on FileSystemException catch (error, stack) {
+    log(failure, name: 'library', error: error, stackTrace: stack);
+    return true;
   }
 }
 
@@ -123,7 +132,9 @@ class _RenameDialog extends StatefulWidget {
 }
 
 class _RenameDialogState extends State<_RenameDialog> {
-  late final _name = TextEditingController(text: widget.name);
+  late final _name = TextEditingController(
+    text: widget.name,
+  )..selection = TextSelection(baseOffset: 0, extentOffset: widget.name.length);
   String? _error;
 
   @override

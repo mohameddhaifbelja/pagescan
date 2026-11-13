@@ -1,4 +1,5 @@
 import '../../core/model/scan_document.dart';
+import '../../store/document_search.dart';
 
 /// The draft offered on the continue card, if any, and the documents listed below it.
 typedef Arrangement = ({ScanDocument? draft, List<ScanDocument> listed});
@@ -9,15 +10,14 @@ Arrangement arrange(
   required String query,
   required bool searching,
 }) {
-  final needle = query.trim().toLowerCase();
-  final draft = searching || needle.isNotEmpty
+  final draft = searching || query.trim().isNotEmpty
       ? null
       : documents.where((d) => d.status == DocumentStatus.draft).firstOrNull;
   return (
     draft: draft,
-    listed: [
+    listed: searchDocuments([
       for (final d in documents)
-        if (d != draft && d.name.toLowerCase().contains(needle)) d,
-    ],
+        if (d != draft) d,
+    ], query),
   );
 }

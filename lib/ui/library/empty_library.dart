@@ -169,13 +169,21 @@ class _Illustration extends StatelessWidget {
             height: 120,
             child: Transform.rotate(
               angle: -6 * math.pi / 180,
-              child: const DecoratedBox(
-                decoration: BoxDecoration(boxShadow: AppShadows.raised),
-                child: RuledPaper(
-                  margin: EdgeInsets.symmetric(
-                    horizontal: AppSpace.s12,
-                    vertical: 20,
-                  ),
+              child: RuledPaper(
+                margin: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.s12,
+                  vertical: 20,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(4),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.accent.withValues(alpha: 0.24),
+                      offset: const Offset(0, 16),
+                      blurRadius: 32,
+                    ),
+                  ],
                 ),
               ),
             ),
