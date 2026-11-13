@@ -344,8 +344,155 @@ void main() {
     });
 
     test('rejects a turn outside 0..3 before touching files', () async {
-      await expectLater(render(ScanFilter.original, 4), throwsRangeError);
-      expect(File('${dir.path}/shown.jpg').existsSync(), isFalse);
+      final out = '${dir.path}/shown.jpg';
+      final job = flattener.render(
+        flatPath: flat,
+        filter: ScanFilter.original,
+        quarterTurns: 4,
+        outputPath: out,
+      );
+      await expectLater(job, throwsRangeError);
+      expect(File(out).existsSync(), isFalse);
     });
+  });
+
+  group('preview cache', () {
+    late String flat;
+    late String preview;
+    setUp(() {
+      final page = img.Image(width: 2400, height: 1200);
+      for (var x = 0; x < 2400; x++) {
+        final v = 255 * x ~/ 2400;
+        img.drawLine(
+          page,
+          x1: x,
+          y1: 0,
+          x2: x,
+          y2: 1199,
+          color: img.ColorRgb8(v, 120, 255 - v),
+        );
+      }
+      flat = '${dir.path}/page.jpg';
+      File(flat).writeAsBytesSync(img.encodeJpg(page));
+      preview = ImagePageFlattener.previewPathFor(flat);
+    });
+
+    Future<img.Image> render({int? max}) async {
+      final out = '${dir.path}/shown.jpg';
+      await flattener.render(
+        flatPath: flat,
+        filter: ScanFilter.original,
+        quarterTurns: 0,
+        outputPath: out,
+        maxDimension: max,
+      );
+      return img.decodeJpg(File(out).readAsBytesSync())!;
+    }
+
+    void writeBlackPreview({required bool stale}) {
+      File(
+        preview,
+      ).writeAsBytesSync(img.encodeJpg(img.Image(width: 160, height: 80)));
+      final flatTime = File(flat).lastModifiedSync();
+      File(
+        preview,
+      ).setLastModifiedSync(flatTime.add(Duration(seconds: stale ? -60 : 60)));
+    }
+
+    bool isBlack(img.Image i) =>
+        i.getPixel(i.width ~/ 2, i.height ~/ 2).luminance < 20;
+
+    test('flatten writes a preview next to the flat page', () async {
+      final out = '${dir.path}/flat.jpg';
+      final size = await flattener.flatten(
+        sourcePath: write(_bowedPage()),
+        outline: _bowedOutline(),
+        pageSize: const AutoPageSize(),
+        outputPath: out,
+      );
+      final small = img.decodeJpg(
+        File(ImagePageFlattener.previewPathFor(out)).readAsBytesSync(),
+      )!;
+      expect((small.width, small.height), (size.width, size.height));
+    });
+
+    test(
+      'a missing preview is built at 1600 px and gives the same picture',
+      () async {
+        final shown = await render(max: 400);
+        final built = img.decodeJpg(File(preview).readAsBytesSync())!;
+        expect((built.width, built.height), (1600, 800));
+        expect((shown.width, shown.height), (400, 200));
+        final direct = img.copyResize(
+          img.decodeJpg(File(flat).readAsBytesSync())!,
+          width: 400,
+          height: 200,
+          interpolation: img.Interpolation.average,
+        );
+        for (final x in [20, 120, 200, 280, 380]) {
+          final a = shown.getPixel(x, 100);
+          final b = direct.getPixel(x, 100);
+          expect(
+            (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs(),
+            lessThan(12),
+            reason: 'x=$x',
+          );
+        }
+      },
+    );
+
+    test('a fresh preview is used for small renders only', () async {
+      writeBlackPreview(stale: false);
+      expect(isBlack(await render(max: 400)), isTrue, reason: 'read the cache');
+      expect(
+        isBlack(await render()),
+        isFalse,
+        reason: 'full size reads the flat page',
+      );
+      expect(
+        isBlack(await render(max: 2000)),
+        isFalse,
+        reason: 'over 1600 reads the flat page',
+      );
+    });
+
+    test('a stale preview is rebuilt', () async {
+      writeBlackPreview(stale: true);
+      expect(isBlack(await render(max: 400)), isFalse);
+      expect(isBlack(img.decodeJpg(File(preview).readAsBytesSync())!), isFalse);
+    });
+  });
+
+  test('an invalid outline fails the returned future', () {
+    final job = flattener.flatten(
+      sourcePath: '${dir.path}/any.jpg',
+      outline: PageOutline(
+        Corners.inset(0.2),
+        top: const [NormPoint(0.5, 0.95)],
+      ),
+      pageSize: const AutoPageSize(),
+      outputPath: '${dir.path}/flat.jpg',
+    );
+    return job.then<void>(
+      (_) => fail('flatten succeeded'),
+      onError: (Object e) => expect(e, isArgumentError),
+    );
+  });
+
+  test('a failed flatten does not hold up the next job', () async {
+    final failed = flattener.flatten(
+      sourcePath: '${dir.path}/nope.jpg',
+      outline: PageOutline(Corners.inset()),
+      pageSize: const AutoPageSize(),
+      outputPath: '${dir.path}/never.jpg',
+    );
+    final next = flattener.flatten(
+      sourcePath: write(_bowedPage()),
+      outline: PageOutline(Corners.inset()),
+      pageSize: const AutoPageSize(),
+      outputPath: '${dir.path}/flat.jpg',
+    );
+    await expectLater(failed, throwsA(isA<FlattenException>()));
+    expect((await next).width, greaterThan(0));
   });
 }
