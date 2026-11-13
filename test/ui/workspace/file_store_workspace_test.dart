@@ -104,10 +104,19 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Turn right'));
     final previewsOfC = Directory('${root.path}/previews/c');
-    for (var round = 0; round < 100 && !previewsOfC.existsSync(); round++) {
+    Future<int?> storedTurnsOfC() async {
+      final stored = await tester.runAsync(
+        () => FileDocumentStore(root).get(seeded.id),
+      );
+      return stored!.pages.last.quarterTurns;
+    }
+
+    for (var round = 0; round < 100; round++) {
       await settle(tester);
+      if (previewsOfC.existsSync() && await storedTurnsOfC() == 1) break;
     }
     expect(previewsOfC.existsSync(), isTrue);
+    expect(await storedTurnsOfC(), 1);
     await tester.tap(find.text('Delete'));
     for (var round = 0; round < 10; round++) {
       await settle(tester);

@@ -73,6 +73,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   Future<void> _saves = Future.value();
   var _pendingSaves = 0;
   var _left = false;
+  var _leaving = false;
   var _reloadTicket = 0;
 
   /// Pages deleted on screen whose undo window is still open; the store keeps them, and their files, until it closes.
@@ -182,17 +183,23 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
   /// Closes every undo window, saves the removals and waits for all saves, so the next screen reads what this one shows.
   Future<void> _saveRemovals() async {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).clearSnackBars();
     await Future.wait([
       for (final id in [..._deleting]) _remove(id),
     ]);
     await _saves;
   }
 
-  /// Runs [go] once every removal is saved.
+  /// Runs [go] once every removal is saved; taps while it waits are ignored.
   Future<void> _leaveFor(VoidCallback go) async {
-    await _saveRemovals();
-    if (mounted) go();
+    if (_leaving) return;
+    _leaving = true;
+    try {
+      await _saveRemovals();
+      if (mounted) go();
+    } finally {
+      _leaving = false;
+    }
   }
 
   void _select(String pageId) =>

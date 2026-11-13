@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/scan_document.dart';
 import 'package:pagescan/core/model/scan_filter.dart';
 
+import 'package:pagescan/ui/workspace/arrow_button.dart';
 import 'package:pagescan/ui/workspace/page_grid.dart';
 import 'package:pagescan/ui/workspace/workspace_header.dart';
 import 'package:pagescan/ui/workspace/workspace_screen.dart';
@@ -385,6 +386,56 @@ void main() {
     await outlastUndo(tester);
     expect(await h.storedIds(), ['b']);
     expect((await h.stored()).pages.single.filter, ScanFilter.enhance);
+  });
+
+  for (final route in ['export', 'add 1', 'back']) {
+    testWidgets('a double tap on $route while a removal saves leaves once', (
+      tester,
+    ) async {
+      await h.pump(tester, ['a', 'b', 'c']);
+      await tester.tap(tile('b'));
+      await tester.pump();
+      await tester.tap(find.text('Delete'));
+      await tester.pump();
+      final hold = Completer<void>();
+      h.store.beforeSave = () => hold.future;
+      final target = switch (route) {
+        'export' => find.text('Review and export'),
+        'add 1' => addTile,
+        _ => find.bySemanticsLabel('Back to library'),
+      };
+
+      await tester.tap(target);
+      await tester.pump();
+      await tester.tap(target, warnIfMissed: false);
+      await tester.pump();
+      hold.complete();
+      await tester.pumpAndSettle();
+
+      expect(h.calls, [route]);
+    });
+  }
+
+  testWidgets('leaving clears a delete message queued behind another', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b', 'c']);
+    await tester.tap(tile('a'));
+    await tester.pump();
+    h.store.failNextSave = const FileSystemException('disk full');
+    await tester.tap(find.text('Enhance'));
+    await tester.pumpAndSettle();
+    await tester.tap(tile('b'));
+    await tester.pump();
+
+    await tester.tap(find.text('Delete'));
+    await tester.pump();
+    tester.widget<ArrowButton>(find.byType(ArrowButton)).onPressed!();
+    await tester.pumpAndSettle();
+
+    expect(h.calls, ['export']);
+    expect(find.text('Page 2 deleted'), findsNothing);
+    await outlastUndo(tester);
   });
 
   for (final route in ['export', 'add 1', 'corners c', 'retake c', 'back']) {
