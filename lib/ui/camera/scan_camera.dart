@@ -59,7 +59,7 @@ class PluginScanCamera implements ScanCamera {
   // of every instance runs in turn, or an old unbind could kill a new preview.
   static Future<void> _turn = Future.value();
 
-  static Future<void> _inTurn(Future<void> Function() body) {
+  static Future<T> _inTurn<T>(Future<T> Function() body) {
     final result = _turn.then((_) => body());
     _turn = result.then((_) {}, onError: (_) {});
     return result;
@@ -128,8 +128,8 @@ class PluginScanCamera implements ScanCamera {
   );
 
   @override
-  Future<String> takePicture() async =>
-      (await _guard(_require().takePicture)).path;
+  Future<String> takePicture() =>
+      _inTurn(() async => (await _guard(_require().takePicture)).path);
 
   @override
   Future<void> close() => _inTurn(() async {
