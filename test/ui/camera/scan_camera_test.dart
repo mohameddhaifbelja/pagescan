@@ -287,6 +287,20 @@ void main() {
     ]);
   });
 
+  test('a capture that never returns gives up and frees the camera', () async {
+    final camera = PluginScanCamera(
+      captureLimit: const Duration(milliseconds: 50),
+    );
+    await camera.open();
+    platform.pictureGate = Completer();
+
+    await expectLater(camera.takePicture(), _failure(CameraFailure.failed));
+    await camera.close();
+    await PluginScanCamera().open();
+
+    expect(platform.created, 2);
+  });
+
   test('a platform error listing cameras is a CameraError', () async {
     platform.listThrows = true;
 
