@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -168,7 +169,7 @@ class _OutlineCanvasState extends State<OutlineCanvas> {
               last!.since.elapsed < kDoubleTapTimeout) {
         _report(_outline.removeSidePoint(side, index));
       } else {
-        _lastTap = (handle: handle, since: Stopwatch()..start());
+        _lastTap = (handle: handle, since: clock.stopwatch()..start());
       }
       return;
     }
