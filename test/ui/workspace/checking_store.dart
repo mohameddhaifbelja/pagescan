@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:pagescan/core/document_store.dart';
 import 'package:pagescan/core/model/scan_document.dart';
 import 'package:pagescan/testing/fakes.dart';
@@ -14,14 +17,45 @@ class CheckingStore extends InMemoryDocumentStore {
 
   var staleSaves = 0;
 
+  /// Runs once, after the next successful save and before it returns.
+  Future<void> Function()? afterSave;
+
+  /// Thrown by the next save, as a full disk would.
+  FileSystemException? failNextSave;
+
+  /// Thrown by the next get.
+  FileSystemException? failNextGet;
+
+  /// The next get reads the store at once but answers only when this completes.
+  Completer<void>? holdNextGet;
+
+  @override
+  Future<ScanDocument?> get(String id) async {
+    final failure = failNextGet;
+    failNextGet = null;
+    if (failure != null) throw failure;
+    final hold = holdNextGet;
+    holdNextGet = null;
+    final document = await super.get(id);
+    await hold?.future;
+    return document;
+  }
+
   @override
   Future<ScanDocument> save(ScanDocument document) async {
     final race = beforeSave;
     beforeSave = null;
     await race?.call();
+    final failure = failNextSave;
+    failNextSave = null;
+    if (failure != null) throw failure;
     try {
       if (staleEveryTime) throw StateError('stale save of ${document.id}');
-      return await super.save(document);
+      final saved = await super.save(document);
+      final after = afterSave;
+      afterSave = null;
+      await after?.call();
+      return saved;
     } on StateError {
       staleSaves++;
       rethrow;
