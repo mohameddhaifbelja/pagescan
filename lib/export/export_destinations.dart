@@ -48,7 +48,7 @@ class MediaStoreDownloadsSaver implements DownloadsSaver {
 
   @override
   Future<void> save(ExportedFiles files) async {
-    for (final path in files.paths) {
+    for (final (saved, path) in files.paths.indexed) {
       try {
         await downloadsChannel.invokeMethod<void>('save', {
           'path': path,
@@ -61,11 +61,14 @@ class MediaStoreDownloadsSaver implements DownloadsSaver {
           'Save to Downloads failed (${e.code}): '
           '${why.length > 100 ? why.substring(0, 100) : why}',
         );
-        throw SaveToDownloadsException(
-          e.code == 'unsupported'
-              ? 'Saving to Downloads needs Android 10 or newer. Use Share instead.'
-              : 'Could not save to Downloads. Check there is free space and try again.',
-        );
+        throw SaveToDownloadsException(switch ((e.code, saved)) {
+          ('unsupported', _) =>
+            'Saving to Downloads needs Android 10 or newer. Use Share instead.',
+          (_, 0) =>
+            'Could not save to Downloads. Check there is free space and try again.',
+          _ =>
+            'Saved $saved of ${files.paths.length} pages to Downloads. Check there is free space and try again.',
+        });
       }
     }
   }
