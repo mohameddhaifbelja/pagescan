@@ -9,7 +9,7 @@ ScanPage page(String id) => ScanPage(
   id: id,
   sourcePath: '/tmp/$id.jpg',
   corners: Corners.inset(),
-  filter: ScanFilter.color,
+  filter: ScanFilter.original,
 );
 
 List<String> ids(ScanSession s) => [for (final p in s.pages) p.id];

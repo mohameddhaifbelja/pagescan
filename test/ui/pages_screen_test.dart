@@ -40,7 +40,7 @@ Future<void> pumpScreen(
 ScanSession sessionOf(List<String> ids) {
   final session = ScanSession();
   for (final id in ids) {
-    session.add(page(id, ScanFilter.color));
+    session.add(page(id, ScanFilter.original));
   }
   return session;
 }
@@ -90,7 +90,7 @@ void main() {
   testWidgets('lists pages in order and follows session changes', (
     tester,
   ) async {
-    final session = ScanSession()..add(page('a', ScanFilter.color));
+    final session = ScanSession()..add(page('a', ScanFilter.original));
     await pumpScreen(tester, session, onScan: () {});
 
     expect(find.text('No pages yet'), findsNothing);
@@ -133,8 +133,8 @@ void main() {
 
   testWidgets('shows a thumbnail for a rendered page', (tester) async {
     final session = ScanSession()
-      ..add(page('a', ScanFilter.color, rendered: '/r/a.jpg'))
-      ..add(page('b', ScanFilter.color));
+      ..add(page('a', ScanFilter.original, rendered: '/r/a.jpg'))
+      ..add(page('b', ScanFilter.original));
     await pumpScreen(tester, session);
 
     expect(find.byType(Image), findsOneWidget);

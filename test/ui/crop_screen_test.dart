@@ -41,7 +41,7 @@ Future<void> precache(String path) async {
 
 Future<Harness> pumpCrop(
   WidgetTester tester, {
-  ScanFilter initialFilter = ScanFilter.color,
+  ScanFilter initialFilter = ScanFilter.original,
 }) async {
   final path = (await tester.runAsync(() async {
     final p = await writePng(200, 400);

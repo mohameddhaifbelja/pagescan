@@ -116,7 +116,7 @@ class _CropScreenState extends State<CropScreen> {
                 SegmentedButton<ScanFilter>(
                   segments: const [
                     ButtonSegment(
-                      value: ScanFilter.color,
+                      value: ScanFilter.original,
                       label: Text('Color'),
                     ),
                     ButtonSegment(

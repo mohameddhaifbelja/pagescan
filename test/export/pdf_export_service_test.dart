@@ -35,7 +35,7 @@ ScanPage page(String id, {String? rendered}) => ScanPage(
   id: id,
   sourcePath: '/src/$id.jpg',
   corners: Corners.inset(),
-  filter: ScanFilter.color,
+  filter: ScanFilter.original,
   renderedPath: rendered,
 );
 
