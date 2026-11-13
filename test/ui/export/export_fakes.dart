@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:pagescan/core/model/corners.dart';
 import 'package:pagescan/core/model/doc_page.dart';
 import 'package:pagescan/core/model/page_outline.dart';
@@ -18,10 +20,13 @@ class FakeSharer implements FileSharer {
   bool picked = true;
   final shared = <ExportedFiles>[];
 
+  /// When set, the sheet stays open until this completes.
+  Completer<bool>? open;
+
   @override
   Future<bool> share(ExportedFiles files) async {
     shared.add(files);
-    return picked;
+    return open?.future ?? picked;
   }
 }
 
