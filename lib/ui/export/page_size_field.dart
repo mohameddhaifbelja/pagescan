@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/model/page_size.dart';
 import '../../core/model/page_size_choice.dart';
 import '../theme/tokens.dart';
+import '../widgets/custom_page_size_dialog.dart';
 import '../widgets/tap_surface.dart';
 
 enum _Option { auto, a4, letter, custom }
@@ -35,12 +36,20 @@ class PageSizeField extends StatelessWidget {
       _Option.auto => const AutoPageSize(),
       _Option.a4 => const FixedPageSize(A4()),
       _Option.letter => const FixedPageSize(Letter()),
-      _Option.custom => await showDialog<PageSizeChoice>(
-        context: context,
-        builder: (_) => _CustomSizeDialog(initial: value),
-      ),
+      _Option.custom => await _askCustom(context),
     };
     if (picked != null && picked != value) onChanged(picked);
+  }
+
+  Future<PageSizeChoice?> _askCustom(BuildContext context) async {
+    final size = await showCustomPageSizeDialog(
+      context,
+      initial: switch (value) {
+        FixedPageSize(size: final CustomPageSize s) => s,
+        _ => const A4(),
+      },
+    );
+    return size == null ? null : FixedPageSize(size);
   }
 
   @override
@@ -143,84 +152,4 @@ class _Sheet extends StatelessWidget {
       ),
     );
   }
-}
-
-class _CustomSizeDialog extends StatefulWidget {
-  const _CustomSizeDialog({required this.initial});
-
-  final PageSizeChoice initial;
-
-  @override
-  State<_CustomSizeDialog> createState() => _CustomSizeDialogState();
-}
-
-class _CustomSizeDialogState extends State<_CustomSizeDialog> {
-  late final TextEditingController _width;
-  late final TextEditingController _height;
-
-  @override
-  void initState() {
-    super.initState();
-    final size = switch (widget.initial) {
-      FixedPageSize(size: final CustomPageSize s) => s,
-      _ => const A4(),
-    };
-    _width = TextEditingController(text: _mm(size.widthMm));
-    _height = TextEditingController(text: _mm(size.heightMm));
-  }
-
-  @override
-  void dispose() {
-    _width.dispose();
-    _height.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final w = _parseMm(_width.text);
-    final h = _parseMm(_height.text);
-    return AlertDialog(
-      title: Text(
-        'Custom size',
-        style: AppType.title.copyWith(color: AppColors.ink),
-      ),
-      content: Row(
-        spacing: AppSpace.s12,
-        children: [
-          Expanded(child: _field(_width, 'Width (mm)')),
-          Expanded(child: _field(_height, 'Height (mm)')),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        TextButton(
-          onPressed: w == null || h == null
-              ? null
-              : () =>
-                    Navigator.pop(context, FixedPageSize(CustomPageSize(w, h))),
-          child: const Text('Use size'),
-        ),
-      ],
-    );
-  }
-
-  Widget _field(TextEditingController controller, String label) => TextField(
-    controller: controller,
-    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-    decoration: InputDecoration(labelText: label),
-    onChanged: (_) => setState(() {}),
-  );
-}
-
-String _mm(double v) =>
-    v == v.roundToDouble() ? v.toInt().toString() : v.toString();
-
-/// Millimetres between 1 and 1000, accepting a decimal comma.
-double? _parseMm(String text) {
-  final v = double.tryParse(text.trim().replaceAll(',', '.'));
-  return v != null && v >= 1 && v <= 1000 ? v : null;
 }

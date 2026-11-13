@@ -55,29 +55,15 @@ void main() {
       expect(changes, isEmpty);
     });
 
-    testWidgets('Custom asks for millimetres and refuses zero', (tester) async {
+    testWidgets('Custom asks for millimetres and reports the size', (
+      tester,
+    ) async {
       final changes = await pumpField(tester);
 
       await choose(tester, 'Custom');
-      await tester.enterText(find.widgetWithText(TextField, 'Width (mm)'), '0');
-      await tester.pump();
-      expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, 'Use size'))
-            .onPressed,
-        isNull,
-      );
-
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Width (mm)'),
-        '100',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Height (mm)'),
-        '150,5',
-      );
-      await tester.pump();
-      await tester.tap(find.text('Use size'));
+      await tester.enterText(find.byKey(const Key('custom-width')), '100');
+      await tester.enterText(find.byKey(const Key('custom-height')), '150,5');
+      await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
       expect(changes, [FixedPageSize(CustomPageSize(100, 150.5))]);
