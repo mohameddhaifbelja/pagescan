@@ -1,15 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../core/model/page_outline.dart';
+import '../../core/page_detector.dart';
 import '../theme/tokens.dart';
 import '../widgets/square_icon_button.dart';
 import 'camera_controls.dart';
+import 'outline_overlay.dart';
 import 'photo_importer.dart';
 import 'scan_camera.dart';
 
-/// The capture screen: one or many pages and gallery import; reports events, never navigates.
+/// The capture screen: live page outline, one or many pages, flash and gallery import; reports events, never navigates.
 class CameraScreen extends StatefulWidget {
   const CameraScreen({
     super.key,
+    required this.detector,
     required this.camera,
     required this.importer,
     required this.onCaptured,
@@ -19,6 +25,7 @@ class CameraScreen extends StatefulWidget {
     this.initialPageCount = 0,
   });
 
+  final PageDetector detector;
   final ScanCamera camera;
   final PhotoImporter importer;
 
@@ -38,14 +45,29 @@ class CameraScreen extends StatefulWidget {
 
 class _CameraScreenState extends State<CameraScreen>
     with WidgetsBindingObserver {
+  static const _holdFor = Duration(milliseconds: 400);
+  static const _loseAfter = Duration(milliseconds: 500);
+  static const _steadyShift = 0.02;
+
   bool _ready = false;
   bool _busy = false;
   CameraFailure? _failure;
   bool _foreground = true;
   bool _closedForPause = false;
+  bool _covered = false;
 
   CaptureMode _mode = CaptureMode.single;
+  FlashSetting _flash = FlashSetting.off;
+  bool _flashAvailable = true;
   late int _pageCount = widget.initialPageCount;
+
+  bool _streaming = false;
+  bool _detecting = false;
+  PageOutline? _outline;
+  int _quarterTurns = 0;
+  bool _pageFound = false;
+  Timer? _holdTimer;
+  Timer? _loseTimer;
 
   @override
   void initState() {
@@ -55,8 +77,17 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _covered = ModalRoute.isCurrentOf(context) == false;
+    _syncFrames();
+  }
+
+  @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _holdTimer?.cancel();
+    _loseTimer?.cancel();
     widget.camera.close();
     super.dispose();
   }
@@ -69,6 +100,7 @@ class _CameraScreenState extends State<CameraScreen>
       _foreground = false;
       if (!_ready) return;
       setState(() => _ready = false);
+      _syncFrames();
       _closedForPause = true;
       widget.camera.close();
     } else if (state == AppLifecycleState.resumed) {
@@ -97,11 +129,91 @@ class _CameraScreenState extends State<CameraScreen>
       return;
     }
     setState(() => _ready = true);
+    _syncFrames();
+    if (_flash != FlashSetting.off) _setFlash(_flash);
   }
 
   void _retry() {
     setState(() => _failure = null);
     _open();
+  }
+
+  void _syncFrames() {
+    final wanted = _ready && !_covered;
+    if (wanted == _streaming) return;
+    _streaming = wanted;
+    if (wanted) {
+      _guardFrames(widget.camera.startFrames(_onFrame));
+    } else {
+      _guardFrames(widget.camera.stopFrames());
+      _forgetPage();
+    }
+  }
+
+  // Frames only draw the outline; capture still works without them.
+  static void _guardFrames(Future<void> call) {
+    call.catchError(
+      (Object e) => debugPrint('Camera frames failed: $e'),
+      test: (e) => e is CameraError,
+    );
+  }
+
+  void _onFrame(CameraFrame frame) {
+    if (_detecting || !_streaming) return;
+    _detect(frame);
+  }
+
+  Future<void> _detect(CameraFrame frame) async {
+    _detecting = true;
+    try {
+      final outline = await widget.detector.detectFrame(frame.luma);
+      if (mounted && _streaming) _track(outline, frame.quarterTurns);
+    } finally {
+      _detecting = false;
+    }
+  }
+
+  void _track(PageOutline? outline, int quarterTurns) {
+    if (outline == null) {
+      _holdTimer?.cancel();
+      _holdTimer = null;
+      _loseTimer ??= Timer(_loseAfter, () => setState(_forgetPage));
+      return;
+    }
+    _loseTimer?.cancel();
+    _loseTimer = null;
+    final previous = _outline;
+    if (previous == null || !_steady(previous, outline)) {
+      _holdTimer?.cancel();
+      _holdTimer = null;
+    }
+    if (!_pageFound) {
+      _holdTimer ??= Timer(_holdFor, () => setState(() => _pageFound = true));
+    }
+    setState(() {
+      _outline = outline;
+      _quarterTurns = quarterTurns;
+    });
+  }
+
+  void _forgetPage() {
+    _holdTimer?.cancel();
+    _loseTimer?.cancel();
+    _holdTimer = _loseTimer = null;
+    _outline = null;
+    _pageFound = false;
+  }
+
+  static bool _steady(PageOutline a, PageOutline b) {
+    final from = a.corners.asList;
+    final to = b.corners.asList;
+    for (var i = 0; i < 4; i++) {
+      if ((from[i].x - to[i].x).abs() > _steadyShift ||
+          (from[i].y - to[i].y).abs() > _steadyShift) {
+        return false;
+      }
+    }
+    return true;
   }
 
   Future<void> _shoot() async {
@@ -134,6 +246,20 @@ class _CameraScreenState extends State<CameraScreen>
   void _added() {
     setState(() => _pageCount++);
     if (_mode == CaptureMode.single) widget.onDone();
+  }
+
+  void _cycleFlash() => _setFlash(
+    FlashSetting.values[(_flash.index + 1) % FlashSetting.values.length],
+  );
+
+  Future<void> _setFlash(FlashSetting next) async {
+    try {
+      await widget.camera.setFlash(next);
+    } on CameraError {
+      if (mounted) setState(() => _flashAvailable = false);
+      return;
+    }
+    if (mounted) setState(() => _flash = next);
   }
 
   void _tell(String message) {
@@ -195,6 +321,19 @@ class _CameraScreenState extends State<CameraScreen>
           mode: _mode,
           onChanged: (mode) => setState(() => _mode = mode),
         ),
+        SquareIconButton(
+          icon: switch (_flash) {
+            _ when !_flashAvailable => Icons.flash_off,
+            FlashSetting.off => Icons.flash_off,
+            FlashSetting.auto => Icons.flash_auto,
+            FlashSetting.on => Icons.flash_on,
+          },
+          semanticLabel: _flashAvailable
+              ? 'Flash ${_flash.name}'
+              : 'Flash unavailable',
+          onPressed: _ready && _flashAvailable ? _cycleFlash : null,
+          tone: AppTone.dark,
+        ),
       ],
     );
   }
@@ -213,12 +352,31 @@ class _CameraScreenState extends State<CameraScreen>
         child: CircularProgressIndicator(color: AppColors.outline),
       );
     }
-    return FittedBox(
-      fit: BoxFit.cover,
-      child: SizedBox.fromSize(
-        size: widget.camera.previewSize,
-        child: widget.camera.buildPreview(),
-      ),
+    final shown = widget.camera.previewSize;
+    final outline = _outline;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        FittedBox(
+          fit: BoxFit.cover,
+          child: SizedBox.fromSize(
+            size: shown,
+            child: widget.camera.buildPreview(),
+          ),
+        ),
+        if (outline != null)
+          PageOutlineOverlay(
+            outline: outline,
+            quarterTurns: _quarterTurns,
+            shown: shown,
+          ),
+        Positioned(
+          top: AppSpace.s16,
+          left: 0,
+          right: 0,
+          child: Center(child: FinderStatus(pageFound: _pageFound)),
+        ),
+      ],
     );
   }
 
