@@ -23,7 +23,7 @@ class CheckingStore extends InMemoryDocumentStore {
   /// Thrown by the next save, as a full disk would.
   FileSystemException? failNextSave;
 
-  /// Thrown by the next get.
+  /// Thrown by the next get, after any hold.
   FileSystemException? failNextGet;
 
   /// The next get reads the store at once but answers only when this completes.
@@ -33,11 +33,11 @@ class CheckingStore extends InMemoryDocumentStore {
   Future<ScanDocument?> get(String id) async {
     final failure = failNextGet;
     failNextGet = null;
-    if (failure != null) throw failure;
     final hold = holdNextGet;
     holdNextGet = null;
     final document = await super.get(id);
     await hold?.future;
+    if (failure != null) throw failure;
     return document;
   }
 

@@ -296,6 +296,20 @@ void main() {
     },
   );
 
+  testWidgets('another change before the screen is gone leaves only once', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a']);
+
+    await h.store.delete(h.doc.id);
+    await tester.pump();
+    await h.store.create(name: 'Other');
+    await tester.pump();
+
+    expect(h.calls, ['back']);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
   test('savedAgo reads the save time in words', () {
     final now = DateTime(2026, 11, 13, 12);
     String ago(Duration d) => savedAgo(now.subtract(d), now);
@@ -536,5 +550,28 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(h.calls, isEmpty);
     expect(tile('a'), findsOneWidget);
+  });
+
+  testWidgets('a reload overtaken by a newer one fails quietly', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a']);
+    final hold = Completer<void>();
+    final current = await h.stored();
+    h.store
+      ..holdNextGet = hold
+      ..failNextGet = const FileSystemException('Permission denied');
+    await h.store.save(current.rename('Lease'));
+    await tester.pump();
+    expect(h.store.holdNextGet, isNull);
+    await writeBehind(h.store, h.doc.id, (d) => d.rename('Lease 2'));
+    await tester.pump();
+
+    hold.complete();
+    await tester.pump();
+
+    expect(find.text('Lease 2'), findsOneWidget);
+    expect(find.textContaining('Could not'), findsNothing);
+    expect(h.calls, isEmpty);
   });
 }
