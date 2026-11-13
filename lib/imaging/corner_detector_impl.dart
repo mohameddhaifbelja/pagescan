@@ -16,9 +16,6 @@ const workingLongSide = 320;
 /// A page must cover at least this fraction of the frame.
 const minAreaFraction = 0.15;
 
-/// A region covering more than this fraction is the background, not a page.
-const maxAreaFraction = 0.95;
-
 /// Minimum share of its convex hull the hole-filled region must cover.
 const minSolidity = 0.9;
 
@@ -31,6 +28,11 @@ const maxCornerAngleDeg = 135.0;
 
 /// A quad with more corners than this on the frame border is scenery cut off by the frame, such as a wall or desk.
 const maxCornersOnFrame = 2;
+
+/// Minimum share of outline points within [maxSideDistance] working pixels of a quad side; rounded or many-sided shapes fall short.
+/// A page edge bowed outward by more than about 7% of its length, such as a curled book page or receipt, also falls short and returns null.
+const minOnSideShare = 0.8;
+const maxSideDistance = 3.0;
 
 /// Minimum gap between the mean grey of the two Otsu classes, on a 0..255 scale.
 const minContrast = 20.0;
@@ -64,11 +66,12 @@ Corners? _detectCornersInFile(String path) {
     throw CornerImageException(path, e.message);
   }
   final img.Image? image;
+  // Catch-all: on damaged bytes this one third-party decoder call also throws RangeError, TypeError and more.
   try {
     // The JPEG decoder bakes in the EXIF orientation itself.
     image = img.decodeJpg(bytes);
-  } on img.ImageException catch (e) {
-    throw CornerImageException(path, e.message);
+  } catch (e) {
+    throw CornerImageException(path, '$e');
   }
   if (image == null) throw CornerImageException(path, 'not a decodable JPEG');
   return _detectCorners(_GreyImage.working(image));
@@ -116,6 +119,7 @@ Corners? _detectCorners(_GreyImage grey) {
       for (final v in grey.pixels) (v > threshold) == bright ? 1 : 0,
     ]);
     final corners = _pageQuad(_largestRegion(mask, grey.width, grey.height));
+    // shortcut: a white page on a lighter desk returns the desk outline and the user drags the corners; feature/detect-light-desk holds a refinement attempt that needs real photos to tune.
     if (corners != null) return corners;
   }
   return null;
@@ -270,9 +274,7 @@ Corners? _pageQuad(_Region region) {
   if (onFrame.length > maxCornersOnFrame) return null;
   final frame = (region.width * region.height).toDouble();
   final area = polygonArea(quad);
-  if (area < minAreaFraction * frame || area > maxAreaFraction * frame) {
-    return null;
-  }
+  if (area < minAreaFraction * frame) return null;
   final hullArea = polygonArea(hull);
   if (region.filledArea / hullArea < minSolidity ||
       area / hullArea < minQuadFit) {
@@ -282,6 +284,7 @@ Corners? _pageQuad(_Region region) {
   if (angles.any((a) => a < minCornerAngleDeg || a > maxCornerAngleDeg)) {
     return null;
   }
+  if (_onSideShare(region.outline, quad) < minOnSideShare) return null;
   return Corners.fromUnordered([
     for (final p in quad)
       NormPoint(
@@ -289,4 +292,17 @@ Corners? _pageQuad(_Region region) {
         (p.y / region.height).clamp(0.0, 1.0),
       ),
   ]);
+}
+
+/// Share of [points] within [maxSideDistance] of the line through a side of [quad].
+double _onSideShare(List<Pt> points, List<Pt> quad) {
+  bool nearSide(Pt p) => [
+    for (var i = 0; i < 4; i++) (quad[i], quad[(i + 1) % 4]),
+  ].any((side) => _lineDistance(p, side.$1, side.$2) <= maxSideDistance);
+  return points.where(nearSide).length / points.length;
+}
+
+double _lineDistance(Pt p, Pt a, Pt b) {
+  final d = b - a;
+  return ((p.x - a.x) * d.y - (p.y - a.y) * d.x).abs() / d.magnitude;
 }
