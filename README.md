@@ -15,15 +15,18 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    Tap a document to open it; long-press it to rename or delete it.
 2. **Camera.** Point the camera at the page. The outline shows when a page is
    found. **One page** saves after one photo; **Many pages** keeps the camera
-   open for more. The close button, or Android back, leaves the camera.
+   open for more, and **Done** edits them one after another. The close button,
+   or Android back, leaves the camera; with photos taken in Many pages it first
+   asks "Discard N photos?", and **Keep** stays on the camera.
 3. **Corners.** The app looks for the page and shows the corners it found
    ("Edges found for you"), or a default outline when it finds none. Drag the
    corners onto the page. Tap a side to add a handle and drag it to follow a
    curled edge. **Find edges again** repeats the search. Pick the page size,
-   then tap **Flatten page**. **Retake** goes back to the camera.
-4. **Document.** The flattened pages show one at a time. Tap a page to filter,
-   turn, retake or delete it, and hold and drag to reorder. **Add page** adds a
-   page after the selected one. **Corners** opens the original photo again to
+   then tap **Flatten page**. **Retake** goes back to the camera. Back from
+   the editor with more photos waiting asks the same question first.
+4. **Document.** The flattened pages show in a grid, three to a row. Tap a
+   page to filter, turn, retake or delete it, and hold and drag to reorder.
+   **Add page** adds a page after the selected one. **Corners** opens the original photo again to
    redo the outline. **Finish** deletes the original photos to save space;
    after that the corners cannot be redone.
 5. **Review and export.** Choose **Share PDF** or **Share images**, the file
