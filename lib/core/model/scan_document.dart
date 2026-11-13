@@ -61,6 +61,9 @@ class ScanDocument {
 
   ScanDocument rename(String name) => _with(name: name);
 
+  /// Sets [updatedAt]; stores call this on save.
+  ScanDocument stampedAt(DateTime updatedAt) => _with(updatedAt: updatedAt);
+
   ScanDocument setPageSize(PageSizeChoice pageSize) =>
       _with(pageSize: pageSize);
 
@@ -105,6 +108,7 @@ class ScanDocument {
 
   ScanDocument _with({
     String? name,
+    DateTime? updatedAt,
     PageSizeChoice? pageSize,
     DocumentStatus? status,
     List<DocPage>? pages,
@@ -112,7 +116,7 @@ class ScanDocument {
     id: id,
     name: name ?? this.name,
     createdAt: createdAt,
-    updatedAt: updatedAt,
+    updatedAt: updatedAt ?? this.updatedAt,
     pageSize: pageSize ?? this.pageSize,
     status: status ?? this.status,
     pages: pages ?? this.pages,
