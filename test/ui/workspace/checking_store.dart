@@ -2,12 +2,15 @@ import 'package:pagescan/core/document_store.dart';
 import 'package:pagescan/core/model/scan_document.dart';
 import 'package:pagescan/testing/fakes.dart';
 
-/// An [InMemoryDocumentStore] that rejects stale saves like the real store, and can run [beforeSave] once to race a save.
+/// An [InMemoryDocumentStore] that counts stale saves, can run [beforeSave] once to race a save, and can reject every save.
 class CheckingStore extends InMemoryDocumentStore {
   CheckingStore({super.clock});
 
-  /// Runs once, before the next save's staleness check.
+  /// Runs once, before the next save.
   Future<void> Function()? beforeSave;
+
+  /// While true, every save is rejected as stale.
+  var staleEveryTime = false;
 
   var staleSaves = 0;
 
@@ -16,12 +19,13 @@ class CheckingStore extends InMemoryDocumentStore {
     final race = beforeSave;
     beforeSave = null;
     await race?.call();
-    final stored = await get(document.id);
-    if (stored == null || stored.updatedAt != document.updatedAt) {
+    try {
+      if (staleEveryTime) throw StateError('stale save of ${document.id}');
+      return await super.save(document);
+    } on StateError {
       staleSaves++;
-      throw StateError('stale save of ${document.id}');
+      rethrow;
     }
-    return super.save(document);
   }
 
   /// Puts [document] in the store as it is, for test setup.
