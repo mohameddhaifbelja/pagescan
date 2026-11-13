@@ -82,6 +82,50 @@ void main() {
     expect(_luma((pr, pg, pb)), lessThan(160), reason: 'photo not blown out');
   });
 
+  Raster page(int w, int h, (int, int, int) Function(int x, int y) at) {
+    final bytes = Uint8List(w * h * 3);
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        final (r, g, b) = at(x, y);
+        bytes.setAll((y * w + x) * 3, [r, g, b]);
+      }
+    }
+    return Raster(w, h, 3, bytes);
+  }
+
+  test('enhance keeps a photo that fills most of the page', () {
+    bool inPhoto(int x, int y) => x >= 30 && x < 570 && y >= 40 && y < 760;
+    final out = enhance(
+      page(_w, _h, (x, y) => inPhoto(x, y) ? (38, 90, 120) : (235, 235, 235)),
+    );
+    final margin = _luma(_at(out, 10, 10));
+    final photo = _at(out, 300, 400);
+    debugPrint('photo-heavy: margin $margin, photo $photo');
+    expect(margin, greaterThanOrEqualTo(250));
+    expect(_luma(photo), lessThan(160), reason: 'photo not blown out');
+    expect(photo.$3, greaterThan(photo.$1), reason: 'photo still blue-green');
+  });
+
+  test('enhance keeps a dark page dark under a thin paper strip', () {
+    final out = enhance(
+      page(_w, _h, (x, y) => y < 16 ? (240, 240, 240) : (63, 63, 63)),
+    );
+    final dark = _luma(_at(out, 300, 500));
+    debugPrint('top strip: dark area $dark');
+    expect(dark, lessThan(100));
+  });
+
+  test('enhance keeps a light pencil line visible', () {
+    final out = enhance(
+      page(_w, _h, (x, y) => y % 50 < 3 ? (215, 215, 215) : (240, 240, 240)),
+    );
+    final paper = _luma(_at(out, 300, 25));
+    final pencil = _luma(_at(out, 300, 101));
+    debugPrint('pencil: $pencil on paper $paper');
+    expect(paper, 255);
+    expect(paper - pencil, greaterThanOrEqualTo(20));
+  });
+
   test('enhance copes with pages smaller than its grid', () {
     for (final (w, h) in [(1, 1), (2, 40), (5, 5)]) {
       final out = enhance(

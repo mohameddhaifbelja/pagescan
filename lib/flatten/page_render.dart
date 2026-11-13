@@ -97,7 +97,7 @@ Raster rotateClockwise(Raster src, int quarterTurns) {
 const _grid = 48;
 const _paperPercentile = 0.9;
 const _black = 40.0;
-const _white = 235.0;
+const _white = 250.0;
 
 /// Whitens the paper and deepens the ink of an RGB page, keeping its colours.
 ///
@@ -127,7 +127,7 @@ Raster enhance(Raster rgb) {
 /// Fits a quadratic surface over the page to the paper brightness of a [_grid]-cell grid.
 ///
 /// Cells darker than the fit (photos, stamps, dense ink) are dropped and the fit repeated,
-/// so only paper shapes the light.
+/// so only paper shapes the light; too little paper to fit a surface gives a flat light.
 double Function(double u, double v) _illumination(Raster gray) {
   final cols = math.min(_grid, gray.width);
   final rows = math.min(_grid, gray.height);
@@ -140,17 +140,19 @@ double Function(double u, double v) _illumination(Raster gray) {
           _cellPaper(gray, i, j, cols, rows),
         ),
   ];
-  if (cols < 3 || rows < 3) {
-    final brightest = cells.map((c) => c.$3).reduce(math.max);
-    return (_, _) => brightest;
-  }
+  final brightest = cells.map((c) => c.$3).reduce(math.max);
+  double flat(double u, double v) => brightest;
+  bool spans(List<(double, double, double)> kept) =>
+      kept.map((c) => c.$1).toSet().length >= 3 &&
+      kept.map((c) => c.$2).toSet().length >= 3;
+  if (!spans(cells)) return flat;
   var fit = _fitQuadratic(cells);
-  for (var round = 0; round < 3; round++) {
+  for (var round = 0; round < 6; round++) {
     final paper = [
       for (final c in cells)
-        if (c.$3 >= 0.85 * fit(c.$1, c.$2)) c,
+        if (c.$3 >= fit(c.$1, c.$2)) c,
     ];
-    if (paper.length < 6) break;
+    if (!spans(paper)) return flat;
     fit = _fitQuadratic(paper);
   }
   return fit;
