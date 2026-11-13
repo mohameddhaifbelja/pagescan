@@ -70,6 +70,65 @@ void main() {
     expect(fitPage(_trace(small), _edges(_trace(small))), isNull);
   });
 
+  group('at the limits that stop wrong pages', () {
+    bool fits(List<Pt> quad) =>
+        fitPage(_trace(quad), _edges(_trace(quad))) != null;
+
+    test('a page just over a tenth of the image fits, just under does not', () {
+      expect(
+        fits(const [Pt(100, 100), Pt(240, 100), Pt(240, 250), Pt(100, 250)]),
+        isTrue,
+      );
+      expect(
+        fits(const [Pt(100, 100), Pt(230, 100), Pt(230, 246), Pt(100, 246)]),
+        isFalse,
+      );
+    });
+
+    test('a 42 degree corner fits, a 38 degree one does not', () {
+      // Kites with the tip at the top; the other corners stay under 116 degrees.
+      List<Pt> kite(double halfTipDeg) {
+        final drop = 130 / tan(halfTipDeg * pi / 180);
+        return [
+          Pt(200, 20),
+          Pt(330, 20 + drop),
+          Pt(200, 480),
+          Pt(70, 20 + drop),
+        ];
+      }
+
+      expect(cornerAnglesDeg(kite(21)).reduce(max), lessThan(116));
+      expect(fits(kite(21)), isTrue);
+      expect(fits(kite(19)), isFalse);
+    });
+
+    test('a 138 degree corner fits, a 142 degree one does not', () {
+      List<Pt> notched(double x) => [
+        Pt(60, 60),
+        Pt(340, 60),
+        Pt(340, 440),
+        Pt(x, 300),
+      ];
+      expect(cornerAnglesDeg(notched(124)).reduce(min), greaterThan(55));
+      expect(fits(notched(124)), isTrue);
+      expect(fits(notched(136)), isFalse);
+    });
+
+    test('a side with edges along 62% of it fits, 44% does not', () {
+      const page = [Pt(80, 80), Pt(320, 80), Pt(320, 420), Pt(80, 420)];
+      PageFit? withTopLit(double share) => fitPage(
+        _trace(page),
+        _edges([
+          ..._trace(page.sublist(1), closed: false),
+          ..._trace([page.last, page.first], closed: false),
+          for (var x = 80.0; x <= 80 + 240 * share; x += 1) Pt(x, 80),
+        ]),
+      );
+      expect(withTopLit(0.6), isNotNull);
+      expect(withTopLit(0.45), isNull);
+    });
+  });
+
   test('rejects a round outline', () {
     final circle = [
       for (var i = 0; i < 360; i++)
