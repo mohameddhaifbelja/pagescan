@@ -5,8 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/scan_document.dart';
+import 'package:pagescan/core/model/scan_filter.dart';
+import 'package:pagescan/ui/workspace/preview_cache.dart';
 import 'package:pagescan/testing/fakes.dart';
 
+import '../workspace/fakes.dart' show WritingFlattener, writePng;
 import 'library_host.dart';
 
 class FailingStore extends InMemoryDocumentStore {
@@ -98,6 +101,30 @@ void main() {
   testWidgets('no note when every scan was read', (tester) async {
     await pumpLibrary(tester, Shelf().store);
     expect(find.textContaining("couldn't be read"), findsNothing);
+  });
+
+  testWidgets('tiles render each first page with its filter', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('library_previews');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final flat = '${dir.path}/flat.png';
+    writePng(flat);
+    final shelf = Shelf();
+    final doc = await shelf.seed('Receipts', flatPath: flat);
+    await shelf.store.save(
+      doc.setFilter(doc.pages.first.id, ScanFilter.grayscale),
+    );
+    final flattener = WritingFlattener();
+    await pumpLibrary(
+      tester,
+      shelf.store,
+      previews: PreviewCache(
+        flattener: flattener,
+        directory: Directory('${dir.path}/previews'),
+      ),
+    );
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    expect(flattener.renders.single.flatPath, flat);
+    expect(flattener.renders.single.filter, ScanFilter.grayscale);
   });
 
   testWidgets('a store that throws shows an error and retries', (tester) async {

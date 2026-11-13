@@ -7,6 +7,7 @@ import '../../core/document_store.dart';
 import '../../core/model/scan_document.dart';
 import '../theme/tokens.dart';
 import '../widgets/buttons.dart';
+import '../workspace/preview_cache.dart';
 import 'arrange.dart';
 import 'document_actions.dart';
 import 'document_tiles.dart';
@@ -24,6 +25,7 @@ class LibraryScreen extends StatefulWidget {
     required this.onOpenDocument,
     this.onSettings,
     this.clock = DateTime.now,
+    this.previews,
   });
 
   final DocumentStore store;
@@ -36,6 +38,9 @@ class LibraryScreen extends StatefulWidget {
 
   /// Today's date for the relative dates under each document.
   final DateTime Function() clock;
+
+  /// Renders each first page with its filter and turns when set; its directory must be a cache directory.
+  final PreviewCache? previews;
 
   @override
   State<LibraryScreen> createState() => _LibraryScreenState();
@@ -195,6 +200,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 now: now,
                 onOpen: _open,
                 onActions: _actions,
+                previews: widget.previews,
               ),
             ),
           ),
@@ -227,6 +233,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             now: now,
             onOpen: _open,
             onActions: _actions,
+            previews: widget.previews,
           ),
         ),
       ],

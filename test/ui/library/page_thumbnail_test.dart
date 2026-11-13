@@ -5,24 +5,47 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/corners.dart';
 import 'package:pagescan/core/model/doc_page.dart';
 import 'package:pagescan/core/model/page_outline.dart';
+import 'package:pagescan/core/model/scan_filter.dart';
 import 'package:pagescan/ui/library/page_thumbnail.dart';
+import 'package:pagescan/ui/workspace/preview_cache.dart';
 
 import '../widgets/host.dart';
+import '../workspace/fakes.dart' show WritingFlattener;
 import 'images.dart';
 
-DocPage pageAt(String path, {int quarterTurns = 0}) => DocPage(
+DocPage pageAt(
+  String path, {
+  int quarterTurns = 0,
+  ScanFilter filter = ScanFilter.original,
+}) => DocPage(
   id: 'p',
   originalPath: null,
   flatPath: path,
   outline: PageOutline(Corners.inset()),
   quarterTurns: quarterTurns,
+  filter: filter,
 );
 
-Future<void> pumpThumbnail(WidgetTester tester, DocPage? page) async {
+Future<void> pumpThumbnail(
+  WidgetTester tester,
+  DocPage? page, {
+  PreviewCache? previews,
+}) async {
   await pumpWithImages(
     tester,
-    host(SizedBox(width: 100, height: 120, child: PageThumbnail(page: page))),
+    host(
+      SizedBox(
+        width: 100,
+        height: 120,
+        child: PageThumbnail(page: page, previews: previews),
+      ),
+    ),
   );
+}
+
+String shownPath(WidgetTester tester) {
+  final image = tester.widget<Image>(find.byType(Image)).image as ResizeImage;
+  return (image.imageProvider as FileImage).file.path;
 }
 
 void main() {
@@ -78,5 +101,49 @@ void main() {
       pageAt(writePng(dir, 1600, 1200), quarterTurns: 1),
     );
     expect(tester.getSize(find.byType(RotatedBox)), const Size(90, 120));
+  });
+
+  testWidgets(
+    'with previews, a filtered turned page shows its rendered preview',
+    (tester) async {
+      final flattener = WritingFlattener();
+      final previews = PreviewCache(
+        flattener: flattener,
+        directory: Directory('${dir.path}/previews'),
+      );
+      final page = pageAt(
+        writePng(dir, 400, 600),
+        quarterTurns: 1,
+        filter: ScanFilter.blackWhite,
+      );
+      await pumpThumbnail(tester, page, previews: previews);
+      final preview = await tester.runAsync(() => previews.render(page));
+      await tester.pump();
+
+      expect(shownPath(tester), preview!.path);
+      expect(flattener.renders.single.filter, ScanFilter.blackWhite);
+      expect(flattener.renders.single.quarterTurns, 1);
+      expect(
+        tester.widget<RotatedBox>(find.byType(RotatedBox)).quarterTurns,
+        0,
+      );
+    },
+  );
+
+  testWidgets('with previews, a missing flat page shows the placeholder', (
+    tester,
+  ) async {
+    final previews = PreviewCache(
+      flattener: WritingFlattener(),
+      directory: Directory('${dir.path}/previews'),
+    );
+    await pumpThumbnail(
+      tester,
+      pageAt('${dir.path}/gone.png', filter: ScanFilter.grayscale),
+      previews: previews,
+    );
+    await tester.pump();
+    expect(find.byType(PaperPlaceholder), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
