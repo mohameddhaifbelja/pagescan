@@ -652,20 +652,29 @@ void main() {
     expect(find.text('Rename document'), findsOneWidget);
   });
 
-  for (final width in [320.0, 360.0, 393.0, 412.0]) {
-    for (final scale in [1.0, 1.15, 1.3, 1.5]) {
-      testWidgets(
-        'name and bottom bar show in full at $width px, scale $scale',
-        (tester) async {
-          await loadAppFont();
-          await h.pump(tester, ['a', 'b']);
-          phone(tester, width: width, textScale: scale);
-          await tester.pumpAndSettle();
+  for (final status in DocumentStatus.values) {
+    for (final width in [320.0, 360.0, 393.0, 412.0]) {
+      for (final scale in [1.0, 1.15, 1.3, 1.5, 2.0]) {
+        testWidgets(
+          'header and bottom bar of a ${status.name} document show in full '
+          'at $width px, scale $scale',
+          (tester) async {
+            await loadAppFont();
+            await h.pump(tester, ['a', 'b'], status: status);
+            phone(tester, width: width, textScale: scale);
+            await tester.pumpAndSettle();
 
-          expect(tester.takeException(), isNull);
-          expectWhole(tester, ['Rent contract', 'Finish', 'Review and export']);
-        },
-      );
+            expect(tester.takeException(), isNull);
+            expectWhole(tester, [
+              'Rent contract',
+              '2 pages · saved a moment ago',
+              status == DocumentStatus.draft ? 'Draft' : 'Finished',
+              if (status == DocumentStatus.draft) 'Finish',
+              'Review and export',
+            ]);
+          },
+        );
+      }
     }
   }
 
