@@ -187,4 +187,30 @@ void main() {
       );
     });
   }
+
+  testWidgets(
+    'an older render finishing late never replaces the current preview',
+    (tester) async {
+      final flattener = WritingFlattener();
+      final previews = PreviewCache(
+        flattener: flattener,
+        directory: Directory('${dir.path}/previews-late'),
+      );
+      final flat = writePng(dir, 40, 60);
+      final a = pageAt(flat, filter: ScanFilter.grayscale);
+      final b = pageAt(flat, filter: ScanFilter.blackWhite);
+      await tester.runAsync(() => previews.render(b));
+      final gate = Completer<void>();
+      flattener.gate = gate;
+      await pumpThumbnail(tester, a, previews: previews);
+      await pumpThumbnail(tester, b, previews: previews);
+      await tester.runAsync(() async {
+        gate.complete();
+        await previews.render(a);
+      });
+      await tester.pump();
+
+      expect(shownPath(tester), contains('_blackWhite_0_'));
+    },
+  );
 }
