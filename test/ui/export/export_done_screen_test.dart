@@ -101,11 +101,15 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  group('on a 320 px phone with the real font', () {
+  group('with the real font', () {
     setUpAll(loadAppFont);
 
-    Future<void> narrow(WidgetTester tester, {double textScale = 1}) async {
-      tester.view.physicalSize = const Size(320, 640);
+    Future<void> phone(
+      WidgetTester tester,
+      double width, {
+      double textScale = 1,
+    }) async {
+      tester.view.physicalSize = Size(width, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await pump(tester, textScale: textScale);
@@ -120,33 +124,47 @@ void main() {
       );
     }
 
-    testWidgets('at text scale 2 the file name keeps half the card', (
-      tester,
-    ) async {
-      await narrow(tester, textScale: 2);
-
-      final name = find.text('Rent contract.pdf');
-      final card = find.ancestor(of: name, matching: find.byType(DecoratedBox));
-      expect(
-        tester.getSize(name).width,
-        greaterThanOrEqualTo(tester.getSize(card.first).width / 2),
-      );
-      expectWhole(tester, 'Back to your scans');
-      expectWhole(tester, 'Share again');
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('at text scale 1 the detail stays on one line', (tester) async {
-      await narrow(tester);
-
-      final p = tester.renderObject<RenderParagraph>(
-        find.text('5 pages · one PDF'),
-      );
+    void expectOneLine(WidgetTester tester, String text) {
+      final p = tester.renderObject<RenderParagraph>(find.text(text));
+      expect(p.didExceedMaxLines, isFalse, reason: '"$text" is cut');
       expect(
         p.getMaxIntrinsicWidth(double.infinity),
         lessThanOrEqualTo(p.size.width + 0.5),
+        reason: '"$text" wraps',
       );
-    });
+    }
+
+    for (final width in [320.0, 360.0]) {
+      testWidgets('at $width px, text scale 2, the name keeps half the card', (
+        tester,
+      ) async {
+        await phone(tester, width, textScale: 2);
+
+        final name = find.text('Rent contract.pdf');
+        final card = find.ancestor(
+          of: name,
+          matching: find.byType(DecoratedBox),
+        );
+        expect(
+          tester.getSize(name).width,
+          greaterThanOrEqualTo(tester.getSize(card.first).width / 2),
+        );
+        expectWhole(tester, 'Back to your scans');
+        expectWhole(tester, 'Share again');
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final (width, scale) in [(320.0, 1.0), (360.0, 1.3), (412.0, 1.3)]) {
+      testWidgets('at $width px, text scale $scale, name and detail fit', (
+        tester,
+      ) async {
+        await phone(tester, width, textScale: scale);
+
+        expectOneLine(tester, 'Rent contract.pdf');
+        expectOneLine(tester, '5 pages · one PDF');
+      });
+    }
   });
 
   testWidgets('the headline is a heading and the glow matches the mockup', (

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../core/document_store.dart';
+import '../../core/model/page_size.dart';
 import '../../core/model/page_size_choice.dart';
 import '../../core/model/scan_document.dart';
 import '../../core/page_flattener.dart';
@@ -121,7 +122,21 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
               ),
               ...switch (_flow.phase) {
                 ExportIdle() => const <Widget>[],
-                final ExportWorking w => [_progress(w)],
+                final ExportWorking w => [
+                  _progress(
+                    w.page == 0
+                        ? 'Getting ready'
+                        : 'Preparing page ${w.page} of ${w.pageCount}',
+                    w.page / w.pageCount,
+                    w.cancellation.cancel,
+                  ),
+                ],
+                ExportSending(:final destination) => [
+                  _progress(switch (destination) {
+                    ExportDestination.shared => 'Opening the share sheet',
+                    ExportDestination.downloads => 'Saving to Downloads',
+                  }, 1),
+                ],
                 final ExportFailed f => [_failure(f)],
               },
               Padding(
@@ -200,10 +215,13 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
     );
   }
 
-  /// Side by side only when the two settings fit their labels.
-  bool _roomy(BuildContext context) =>
-      MediaQuery.textScalerOf(context).scale(14) <= 20 &&
-      MediaQuery.sizeOf(context).width >= 360;
+  /// Side by side only where "Images" and the page size fit, measured with the real font from 320 to 412 px; a custom size always stacks.
+  bool _roomy(BuildContext context) => switch (_document.pageSize) {
+    FixedPageSize(size: CustomPageSize()) => false,
+    _ =>
+      MediaQuery.textScalerOf(context).scale(14) <= 17 &&
+          MediaQuery.sizeOf(context).width >= 360,
+  };
 
   Widget _share({required Widget child}) =>
       _roomy(context) ? Expanded(child: child) : child;
@@ -308,7 +326,8 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
     );
   }
 
-  Widget _progress(ExportWorking w) {
+  /// Without [cancel] the step cannot be stopped and no Cancel is shown.
+  Widget _progress(String label, double value, [VoidCallback? cancel]) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpace.s16,
@@ -323,20 +342,16 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
             children: [
               Expanded(
                 child: Text(
-                  w.page == 0
-                      ? 'Getting ready'
-                      : 'Preparing page ${w.page} of ${w.pageCount}',
+                  label,
                   style: AppType.label.copyWith(color: AppColors.ink),
                 ),
               ),
-              TextButton(
-                onPressed: w.cancellation.cancel,
-                child: const Text('Cancel'),
-              ),
+              if (cancel != null)
+                TextButton(onPressed: cancel, child: const Text('Cancel')),
             ],
           ),
           LinearProgressIndicator(
-            value: w.page / w.pageCount,
+            value: value,
             color: AppColors.accent,
             backgroundColor: AppColors.accentTint,
             borderRadius: AppRadius.r12,
