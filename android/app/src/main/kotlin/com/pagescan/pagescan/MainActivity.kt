@@ -28,8 +28,9 @@ class MainActivity : FlutterActivity() {
                         null
                     } catch (e: IOException) {
                         e.message ?: "write failed"
-                    } catch (e: SecurityException) {
-                        e.message ?: "not allowed"
+                    } catch (e: RuntimeException) {
+                        // Covers SecurityException and MediaStore failures such as SQLiteFullException.
+                        e.message ?: e.javaClass.simpleName
                     }
                     runOnUiThread {
                         if (error == null) result.success(null) else result.error("io", error, null)
@@ -54,6 +55,9 @@ class MainActivity : FlutterActivity() {
                 ?: throw IOException("Could not open the new file")
             resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
         } catch (e: IOException) {
+            resolver.delete(uri, null, null)
+            throw e
+        } catch (e: RuntimeException) {
             resolver.delete(uri, null, null)
             throw e
         }

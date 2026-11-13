@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/ui/theme/tokens.dart';
 import 'package:pagescan/ui/widgets/chip_selector.dart';
@@ -86,6 +88,10 @@ void main() {
 
     expect(_fill(tester, 'Auto'), AppColors.ink);
     expect(_fill(tester, 'A4'), AppColors.inkTint);
+    expect(
+      tester.widget<Text>(find.text('Auto')).style?.color,
+      AppColors.surface,
+    );
   });
 
   testWidgets('dark chips are white when selected, on-dark otherwise', (
@@ -96,10 +102,72 @@ void main() {
     );
 
     expect(_fill(tester, 'Auto'), AppColors.onDark);
+    expect(tester.widget<Text>(find.text('Auto')).style?.color, AppColors.ink);
     expect(_fill(tester, 'A4'), AppColors.onDarkSurface);
     expect(
       tester.widget<Text>(find.text('A4')).style?.color,
       AppColors.onDarkBody,
     );
   });
+
+  testWidgets('long labels at double text size fit inside 4px padding', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(_filters(selected: 'Original'));
+
+    expect(tester.takeException(), isNull);
+    for (final label in _filterLabels) {
+      final chip = tester.getSize(
+        find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
+      );
+      expect(
+        tester.getSize(find.text(label)).width,
+        lessThanOrEqualTo(chip.width - 8),
+      );
+      expect(find.bySemanticsLabel(label), findsOneWidget);
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('every filter label shows in full at 320 wide, even selected', (
+    tester,
+  ) async {
+    await _loadAppFont();
+    for (final selected in _filterLabels) {
+      await tester.pumpWidget(_filters(selected: selected));
+
+      for (final label in _filterLabels) {
+        final paragraph = tester.renderObject<RenderParagraph>(
+          find.text(label),
+        );
+        expect(paragraph.didExceedMaxLines, isFalse, reason: label);
+      }
+    }
+  });
+}
+
+Future<void> _loadAppFont() async {
+  await (FontLoader(AppType.fontFamily)
+        ..addFont(rootBundle.load('assets/fonts/PlusJakartaSans-Medium.ttf'))
+        ..addFont(rootBundle.load('assets/fonts/PlusJakartaSans-Bold.ttf')))
+      .load();
+}
+
+const _filterLabels = ['Original', 'Enhance', 'Gray', 'B&W'];
+
+Widget _filters({required String selected}) {
+  return host(
+    SizedBox(
+      width: 320,
+      child: ChipSelector<String>(
+        options: _filterLabels,
+        selected: selected,
+        labelOf: (label) => label,
+        onSelected: (_) {},
+      ),
+    ),
+  );
 }
