@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/corners.dart';
 import 'package:pagescan/core/model/doc_page.dart';
@@ -5,6 +8,8 @@ import 'package:pagescan/core/model/norm_point.dart';
 import 'package:pagescan/core/model/page_outline.dart';
 import 'package:pagescan/core/model/page_size_choice.dart';
 import 'package:pagescan/core/model/scan_document.dart';
+import 'package:pagescan/core/model/scan_filter.dart';
+import 'package:pagescan/core/page_detector.dart';
 import 'package:pagescan/testing/fakes.dart';
 
 final _outline = PageOutline(Corners.inset());
@@ -171,4 +176,52 @@ void main() {
       FakePageFlattener().size,
     );
   });
+
+  test('FakePageFlattener takes a render size cap like the real one', () async {
+    await FakePageFlattener().render(
+      flatPath: '/f.jpg',
+      filter: ScanFilter.enhance,
+      quarterTurns: 1,
+      outputPath: '/p.jpg',
+      maxDimension: 800,
+    );
+  });
+
+  test('FakePageFlattener throws its failure from flatten', () async {
+    final flattener = FakePageFlattener()
+      ..failure = const FileSystemException('full');
+    expect(
+      flattener.flatten(
+        sourcePath: '/o.jpg',
+        outline: _outline,
+        pageSize: const AutoPageSize(),
+        outputPath: '/f.jpg',
+      ),
+      throwsA(isA<FileSystemException>()),
+    );
+  });
+
+  test('FakePageDetector throws its failure for photos only', () async {
+    final detector = FakePageDetector(_outline)
+      ..failure = UnreadableImageException('/o.jpg');
+    expect(detector.detect('/o.jpg'), throwsA(isA<UnreadableImageException>()));
+    final frame = LumaFrame(
+      bytes: Uint8List(4),
+      width: 2,
+      height: 2,
+      rowStride: 2,
+    );
+    expect(await detector.detectFrame(frame), _outline);
+  });
+
+  test(
+    'InMemoryDocumentStore.load reports its documents and unreadable count',
+    () async {
+      final store = InMemoryDocumentStore()..unreadable = 2;
+      final d = await store.create(name: 'Scan');
+      final library = await store.load();
+      expect([for (final x in library.documents) x.id], [d.id]);
+      expect(library.unreadable, 2);
+    },
+  );
 }

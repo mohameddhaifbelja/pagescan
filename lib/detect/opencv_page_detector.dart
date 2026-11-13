@@ -9,18 +9,10 @@ import '../core/page_detector.dart';
 import 'cv_trace.dart';
 import 'page_fit.dart';
 
+export '../core/page_detector.dart' show UnreadableImageException;
+
 /// Live frames are shrunk by an integer factor until their longest side is at most this.
 const _maxFrameSide = 480;
-
-/// Thrown when a photo cannot be read or decoded.
-class UnreadableImageException implements Exception {
-  UnreadableImageException(this.path);
-
-  final String path;
-
-  @override
-  String toString() => 'UnreadableImageException: cannot decode $path';
-}
 
 /// Finds the page with OpenCV edges and contours, scored in pure Dart; every call runs on a background isolate.
 class OpenCvPageDetector implements PageDetector {

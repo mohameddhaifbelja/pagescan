@@ -16,6 +16,7 @@ typedef RenderCall = ({
   ScanFilter filter,
   int quarterTurns,
   String outputPath,
+  int? maxDimension,
 });
 
 /// A [PageFlattener] whose renders write a small real PNG, synchronously unless [gate] holds them.
@@ -39,12 +40,14 @@ class WritingFlattener implements PageFlattener {
     required ScanFilter filter,
     required int quarterTurns,
     required String outputPath,
+    int? maxDimension,
   }) async {
     renders.add((
       flatPath: flatPath,
       filter: filter,
       quarterTurns: quarterTurns,
       outputPath: outputPath,
+      maxDimension: maxDimension,
     ));
     await gate?.future;
     writePng(outputPath);

@@ -13,11 +13,12 @@ abstract interface class PageFlattener {
     required String outputPath,
   });
 
-  /// Writes [flatPath] with [filter] applied and turned [quarterTurns] clockwise to [outputPath].
+  /// Writes [flatPath] with [filter] applied and turned [quarterTurns] clockwise to [outputPath], shrunk so neither side exceeds [maxDimension] when given.
   Future<void> render({
     required String flatPath,
     required ScanFilter filter,
     required int quarterTurns,
     required String outputPath,
+    int? maxDimension,
   });
 }

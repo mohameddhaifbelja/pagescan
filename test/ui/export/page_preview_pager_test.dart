@@ -12,6 +12,7 @@ import 'package:pagescan/ui/theme/app_theme.dart';
 
 class RecordingFlattener extends FakePageFlattener {
   final renders = <(String, ScanFilter, int)>[];
+  final maxDimensions = <int?>[];
 
   @override
   Future<void> render({
@@ -19,7 +20,11 @@ class RecordingFlattener extends FakePageFlattener {
     required ScanFilter filter,
     required int quarterTurns,
     required String outputPath,
-  }) async => renders.add((flatPath, filter, quarterTurns));
+    int? maxDimension,
+  }) async {
+    renders.add((flatPath, filter, quarterTurns));
+    maxDimensions.add(maxDimension);
+  }
 }
 
 List<DocPage> pagesOf(int n) => [
@@ -43,6 +48,7 @@ class FailingFlattener extends RecordingFlattener {
     required ScanFilter filter,
     required int quarterTurns,
     required String outputPath,
+    int? maxDimension,
   }) async => throw FileSystemException('unreadable ${'x' * 300}', flatPath);
 }
 
@@ -84,6 +90,13 @@ void main() {
       ('/flat/1.jpg', ScanFilter.blackWhite, 1),
     ]);
     expect(find.bySemanticsLabel('Page 1 of 5'), findsOneWidget);
+  });
+
+  testWidgets('renders previews no larger than 1600 px', (tester) async {
+    final flattener = await pump(tester, 2);
+
+    expect(flattener.maxDimensions, everyElement(1600));
+    expect(flattener.maxDimensions, isNotEmpty);
   });
 
   testWidgets('swiping moves the wide dot to the next page', (tester) async {

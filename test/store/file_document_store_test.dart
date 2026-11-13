@@ -378,4 +378,90 @@ void main() {
       expect((await open().get(d.id))?.toJson(), d.toJson());
     },
   );
+
+  test(
+    'save returns the saved document when a dropped file will not delete',
+    () async {
+      final d = await store.create(name: 'Scan');
+      final stuck = Directory(store.newFlatPath(d.id))..createSync();
+      File('${stuck.path}/inside').writeAsStringSync('x');
+      final page = DocPage(
+        id: 'p',
+        originalPath: null,
+        flatPath: stuck.path,
+        outline: _outline,
+      );
+      final withPage = await store.save(d.insertPageAfter(-1, page));
+      final saved = await store.save(withPage.removePage('p'));
+      expect(saved.pages, isEmpty);
+      expect((await open().get(d.id))?.pages, isEmpty);
+    },
+  );
+
+  test(
+    'a manifest that cannot be read as a file is counted and kept',
+    () async {
+      final d = await withPages(1);
+      final manifest = File('${folderOf(d.id).path}/manifest.json')
+        ..deleteSync();
+      Directory(manifest.path).createSync();
+      final orphan = await touch(store.newOriginalPath(d.id));
+
+      final library = await open().load();
+      expect((library.documents.length, library.unreadable), (0, 1));
+      expect(await store.sweepOrphans(), 0);
+      final kept = d.pages.single;
+      expect(
+        (exists(kept.originalPath), exists(kept.flatPath), exists(orphan)),
+        (true, true, true),
+      );
+    },
+  );
+
+  group('sweepOrphans never leaves its own folder', () {
+    late Directory outside;
+
+    setUp(() async {
+      outside = await Directory.systemTemp.createTemp('store_outside');
+      await touch('${outside.path}/keep.jpg');
+    });
+
+    tearDown(() => outside.delete(recursive: true));
+
+    test('a link inside a document folder is removed, not followed', () async {
+      final d = await withPages(1);
+      final link = Link('${folderOf(d.id).path}/photos');
+      await link.create(outside.path);
+      final junk = Directory('${folderOf(d.id).path}/junk')..createSync();
+      await Link('${junk.path}/deeper').create(outside.path);
+      expect(await store.sweepOrphans(), 2);
+      expect((link.existsSync(), junk.existsSync()), (false, false));
+      expect(exists('${outside.path}/keep.jpg'), true);
+    });
+
+    test('a link named like a document id is not swept', () async {
+      final link = Link('${root.path}/3-0000abcd');
+      await link.create(outside.path);
+      expect(await store.sweepOrphans(), 0);
+      expect(exists('${outside.path}/keep.jpg'), true);
+      expect(link.existsSync(), true);
+    });
+
+    test('loose files in the root are not swept', () async {
+      await store.create(name: 'Scan');
+      final loose = await touch('${root.path}/1-0000abcd');
+      expect(await store.sweepOrphans(), 0);
+      expect(exists(loose), true);
+    });
+  });
+
+  test('sweepOrphans keeps every file of a many-page draft', () async {
+    final d = await withPages(4);
+    final finished = await store.save((await withPages(2)).finish());
+    expect(await store.sweepOrphans(), 0);
+    for (final p in [...d.pages, ...finished.pages]) {
+      if (p.originalPath != null) expect(exists(p.originalPath), true);
+      expect(exists(p.flatPath), true);
+    }
+  });
 }

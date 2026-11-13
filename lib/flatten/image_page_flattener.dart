@@ -52,7 +52,7 @@ final class ImagePageFlattener implements PageFlattener {
     );
   }
 
-  /// Also takes [maxDimension] to write a page no larger than that; up to [previewMaxDimension] it reads the preview.
+  /// Up to [previewMaxDimension], a [maxDimension] render reads the kept preview instead of the full page.
   @override
   Future<void> render({
     required String flatPath,

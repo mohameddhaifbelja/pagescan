@@ -22,6 +22,9 @@ class InMemoryDocumentStore implements DocumentStore {
 
   final deletedPaths = <String>[];
 
+  /// What [load] reports as unreadable.
+  var unreadable = 0;
+
   @override
   Stream<void> get changes => _changes.stream;
 
@@ -29,6 +32,10 @@ class InMemoryDocumentStore implements DocumentStore {
   Future<List<ScanDocument>> list() async =>
       _documents.values.toList()
         ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+
+  @override
+  Future<LibrarySnapshot> load() async =>
+      (documents: await list(), unreadable: unreadable);
 
   @override
   Future<ScanDocument?> get(String id) async => _documents[id];
@@ -93,24 +100,29 @@ class InMemoryDocumentStore implements DocumentStore {
   };
 }
 
-/// A [PageDetector] that returns [outline] for every photo and frame.
+/// A [PageDetector] that returns [outline] for every photo and frame, or throws [failure] for a photo when set.
 class FakePageDetector implements PageDetector {
   FakePageDetector([this.outline]);
 
   PageOutline? outline;
+  Exception? failure;
 
   @override
-  Future<PageOutline?> detect(String imagePath) async => outline;
+  Future<PageOutline?> detect(String imagePath) async {
+    if (failure case final failure?) throw failure;
+    return outline;
+  }
 
   @override
   Future<PageOutline?> detectFrame(LumaFrame frame) async => outline;
 }
 
-/// A [PageFlattener] that writes no files and reports [size] for every flatten.
+/// A [PageFlattener] that writes no files and reports [size] for every flatten, or throws [failure] when set.
 class FakePageFlattener implements PageFlattener {
   FakePageFlattener([this.size = const PixelSize(1240, 1754)]);
 
   final PixelSize size;
+  Exception? failure;
 
   @override
   Future<PixelSize> flatten({
@@ -122,6 +134,7 @@ class FakePageFlattener implements PageFlattener {
     if (!outline.isValid) {
       throw ArgumentError.value(outline, 'outline', 'is not valid');
     }
+    if (failure case final failure?) throw failure;
     return size;
   }
 
@@ -131,5 +144,6 @@ class FakePageFlattener implements PageFlattener {
     required ScanFilter filter,
     required int quarterTurns,
     required String outputPath,
+    int? maxDimension,
   }) async {}
 }
