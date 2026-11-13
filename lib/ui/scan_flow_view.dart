@@ -99,7 +99,7 @@ class _ScanFlowViewState extends State<ScanFlowView> {
       imagePath: photoPath,
       initialCorners: corners,
       initialPageSize: _flow.session.pageSize,
-      initialFilter: ScanFilter.color,
+      initialFilter: ScanFilter.original,
       onConfirm: _flow.confirm,
       onRetake: _flow.retake,
     ),

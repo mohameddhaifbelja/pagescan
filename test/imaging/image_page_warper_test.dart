@@ -63,7 +63,7 @@ void main() {
     String src,
     Corners corners,
     PixelSize size, [
-    ScanFilter filter = ScanFilter.color,
+    ScanFilter filter = ScanFilter.original,
   ]) async {
     final out = '${dir.path}/out.jpg';
     await warper.warp(
@@ -177,7 +177,7 @@ void main() {
           sourcePath: src,
           corners: corners,
           output: size,
-          filter: ScanFilter.color,
+          filter: ScanFilter.original,
           outputPath: '${dir.path}/out.jpg',
         );
 

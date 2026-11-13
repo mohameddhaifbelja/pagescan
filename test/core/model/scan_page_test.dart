@@ -8,7 +8,7 @@ void main() {
     id: 'p1',
     sourcePath: '/tmp/p1.jpg',
     corners: Corners.inset(),
-    filter: ScanFilter.color,
+    filter: ScanFilter.original,
   );
 
   test('a new page has no rendered output', () {

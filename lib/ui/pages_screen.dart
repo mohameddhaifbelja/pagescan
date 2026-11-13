@@ -303,7 +303,8 @@ String _mm(double v) =>
     v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
 
 String _filterLabel(ScanFilter filter) => switch (filter) {
-  ScanFilter.color => 'Color',
+  ScanFilter.original => 'Color',
+  ScanFilter.enhance => 'Enhance',
   ScanFilter.grayscale => 'Grayscale',
   ScanFilter.blackWhite => 'Black & white',
 };

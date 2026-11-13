@@ -72,7 +72,8 @@ Uint8List _render(
   );
   final warped = warpPerspective(src, toSource, output.width, output.height);
   final page = switch (filter) {
-    ScanFilter.color => warped,
+    ScanFilter.original => warped,
+    ScanFilter.enhance => throw UnsupportedError('v1 has no enhance filter'),
     ScanFilter.grayscale => toGrayscale(warped),
     ScanFilter.blackWhite => binarize(toGrayscale(warped)),
   };
