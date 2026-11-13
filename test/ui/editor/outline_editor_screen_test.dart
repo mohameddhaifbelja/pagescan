@@ -67,8 +67,9 @@ Future<Harness> pumpEditor(
   EdgeInsets insets = EdgeInsets.zero,
   Future<String> Function()? photo,
 }) async {
-  await tester.binding.setSurfaceSize(surface);
-  addTearDown(() => tester.binding.setSurfaceSize(null));
+  tester.view.physicalSize = surface;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   final path = (await tester.runAsync(() async {
     final p = await (photo ?? () => writePng(300, 400))();
     await precache(p);
@@ -258,17 +259,19 @@ void main() {
     });
   }
 
-  testWidgets('keeps the size chips in a short landscape window', (
-    tester,
-  ) async {
-    await loadAppFont();
-    await pumpEditor(tester, surface: const Size(640, 360), textScale: 1.3);
-    expect(tester.takeException(), isNull);
-    final visible = tester.getRect(find.byType(SingleChildScrollView));
-    final chip = tester.getRect(find.text('Auto'));
-    expect(visible.top, lessThanOrEqualTo(chip.top));
-    expect(visible.bottom, greaterThanOrEqualTo(chip.bottom));
-  });
+  for (final surface in [const Size(640, 360), const Size(360, 320)]) {
+    testWidgets('keeps the size chips in a short $surface window', (
+      tester,
+    ) async {
+      await loadAppFont();
+      await pumpEditor(tester, surface: surface, textScale: 1.3);
+      expect(tester.takeException(), isNull);
+      final visible = tester.getRect(find.byType(SingleChildScrollView));
+      final chip = tester.getRect(find.text('Auto'));
+      expect(visible.top, lessThanOrEqualTo(chip.top));
+      expect(visible.bottom, greaterThanOrEqualTo(chip.bottom));
+    });
+  }
 
   testWidgets('fits a small phone at double text size', (tester) async {
     await loadAppFont();
