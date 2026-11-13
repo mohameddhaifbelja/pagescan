@@ -134,6 +134,17 @@ void main() {
       );
     });
 
+    test('rejects a hook smaller than a coarse grid cell near a corner', () {
+      final outline = PageOutline(
+        Corners.inset(0.1),
+        top: const [NormPoint(0.895, 0.13)],
+      );
+      expect(
+        () => checkOutline(outline),
+        throwsA(_invalid('folds over itself')),
+      );
+    });
+
     test('accepts 200 random moderate curls and a full-frame page', () {
       final random = math.Random(3);
       double jitter(double r) => (random.nextDouble() * 2 - 1) * r;
