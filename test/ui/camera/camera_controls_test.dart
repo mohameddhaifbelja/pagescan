@@ -2,12 +2,39 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/ui/camera/camera_controls.dart';
 import 'package:pagescan/ui/camera/scan_camera.dart';
+import 'package:pagescan/ui/theme/tokens.dart';
+import 'package:pagescan/ui/widgets/square_icon_button.dart';
+import 'package:pagescan/ui/widgets/tap_surface.dart';
+
+import 'app_font.dart';
 
 Widget app(Widget child) => MaterialApp(
   home: Scaffold(body: Center(child: child)),
 );
 
+/// [child] on a phone of [size] with the system text scaled by [scale].
+Future<void> pumpOnPhone(
+  WidgetTester tester,
+  Widget child, {
+  required Size size,
+  double scale = 2,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  tester.platformDispatcher.textScaleFactorTestValue = scale;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearAllTestValues);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: ThemeData(fontFamily: AppType.fontFamily),
+      home: Scaffold(body: child),
+    ),
+  );
+}
+
 void main() {
+  setUpAll(loadAppFont);
+
   testWidgets('the mode switch reports the tapped mode and marks the current', (
     tester,
   ) async {
@@ -21,7 +48,7 @@ void main() {
     expect(picked, [CaptureMode.multiple]);
     expect(
       tester.getSemantics(find.text('One page')),
-      matchesSemantics(
+      isSemantics(
         label: 'One page',
         isButton: true,
         hasSelectedState: true,
@@ -36,7 +63,56 @@ void main() {
       app(CaptureModeSwitch(mode: CaptureMode.single, onChanged: (_) {})),
     );
 
-    expect(tester.getSize(find.byType(GestureDetector).first).height, 48);
+    expect(tester.getSize(find.byType(TapSurface).first).height, 48);
+  });
+
+  testWidgets(
+    'the mode switch shrinks between two buttons at 320 wide, text x2',
+    (tester) async {
+      await pumpOnPhone(
+        tester,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            SquareIconButton(
+              icon: Icons.close,
+              semanticLabel: 'a',
+              onPressed: () {},
+            ),
+            Flexible(
+              child: CaptureModeSwitch(
+                mode: CaptureMode.single,
+                onChanged: (_) {},
+              ),
+            ),
+            SquareIconButton(
+              icon: Icons.flash_off,
+              semanticLabel: 'b',
+              onPressed: () {},
+            ),
+          ],
+        ),
+        size: const Size(320, 640),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(find.bySemanticsLabel('b')).right,
+        lessThanOrEqualTo(320),
+      );
+    },
+  );
+
+  testWidgets('the shutter ripple is round', (tester) async {
+    await tester.pumpWidget(app(ShutterButton(onPressed: () {})));
+
+    final ink = tester.widget<InkWell>(
+      find.descendant(
+        of: find.byType(ShutterButton),
+        matching: find.byType(InkWell),
+      ),
+    );
+    expect(ink.customBorder, isA<CircleBorder>());
   });
 
   testWidgets('the shutter reports taps only while enabled', (tester) async {
@@ -67,6 +143,9 @@ void main() {
 
     expect(find.text('3'), findsOneWidget);
     expect(done, 1);
+
+    await tester.pumpWidget(app(DoneButton(pageCount: 1, onPressed: () {})));
+    expect(find.bySemanticsLabel('Done, 1 page scanned'), findsOneWidget);
   });
 
   testWidgets('the finder status says whether a page is held in view', (
@@ -77,6 +156,22 @@ void main() {
 
     await tester.pumpWidget(app(const FinderStatus(pageFound: true)));
     expect(find.text('Page found. Hold steady'), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text('Page found. Hold steady')),
+      matchesSemantics(label: 'Page found. Hold steady', isLiveRegion: true),
+    );
+  });
+
+  testWidgets('the finder status shrinks to fit 320 wide, text x2', (
+    tester,
+  ) async {
+    await pumpOnPhone(
+      tester,
+      const Center(child: FinderStatus(pageFound: true)),
+      size: const Size(320, 640),
+    );
+
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a denied permission offers retry and import', (tester) async {
@@ -112,4 +207,31 @@ void main() {
     expect(find.text('Retry'), findsNothing);
     expect(find.text('Import a photo instead'), findsOneWidget);
   });
+
+  for (final size in [const Size(288, 420), const Size(320, 480)]) {
+    testWidgets(
+      'the failure view scrolls instead of overflowing at $size, text x2',
+      (tester) async {
+        await pumpOnPhone(
+          tester,
+          CameraFailureView(
+            failure: CameraFailure.permissionDenied,
+            onRetry: () {},
+            onImport: () {},
+          ),
+          size: size,
+        );
+
+        expect(tester.takeException(), isNull);
+        await tester.scrollUntilVisible(
+          find.text('Import a photo instead'),
+          100,
+        );
+        expect(
+          find.text('Import a photo instead').hitTestable(),
+          findsOneWidget,
+        );
+      },
+    );
+  }
 }

@@ -32,10 +32,13 @@ class CameraScreen extends StatefulWidget {
   /// Pages already in this session when the screen opens; the badge counts on from here.
   final int initialPageCount;
 
+  /// A new photo: a temp file in the app cache that the receiver owns and deletes; navigate only in [onDone].
   final ValueChanged<String> onCaptured;
+
+  /// A picked photo: a temp file in the app cache that the receiver owns and deletes; navigate only in [onDone].
   final ValueChanged<String> onImported;
 
-  /// The session ends: Done was tapped, or a page was added in one-page mode.
+  /// The session ends: Done was tapped, or, in one-page mode, synchronously after [onCaptured] or [onImported].
   final VoidCallback onDone;
   final VoidCallback onClose;
 
@@ -231,16 +234,18 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   Future<void> _import() async {
-    final String? path;
+    if (_busy) return;
+    setState(() => _busy = true);
     try {
-      path = await widget.importer.pickPhoto();
+      final path = await widget.importer.pickPhoto();
+      if (path == null || !mounted) return;
+      widget.onImported(path);
+      _added();
     } on PhotoImportError {
       _tell('Could not import the photo.');
-      return;
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
-    if (path == null || !mounted) return;
-    widget.onImported(path);
-    _added();
   }
 
   void _added() {
@@ -317,9 +322,11 @@ class _CameraScreenState extends State<CameraScreen>
           onPressed: widget.onClose,
           tone: AppTone.dark,
         ),
-        CaptureModeSwitch(
-          mode: _mode,
-          onChanged: (mode) => setState(() => _mode = mode),
+        Flexible(
+          child: CaptureModeSwitch(
+            mode: _mode,
+            onChanged: (mode) => setState(() => _mode = mode),
+          ),
         ),
         SquareIconButton(
           icon: switch (_flash) {
@@ -344,7 +351,7 @@ class _CameraScreenState extends State<CameraScreen>
       return CameraFailureView(
         failure: failure,
         onRetry: _retry,
-        onImport: _import,
+        onImport: _busy ? null : _import,
       );
     }
     if (!_ready) {
@@ -384,15 +391,12 @@ class _CameraScreenState extends State<CameraScreen>
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        // shortcut: SquareIconButton has no dimension on v2 yet; the tight box sizes it to 56.
-        SizedBox.square(
+        SquareIconButton(
+          icon: Icons.photo_outlined,
+          semanticLabel: 'Import from gallery',
+          onPressed: _busy ? null : _import,
+          tone: AppTone.dark,
           dimension: 56,
-          child: SquareIconButton(
-            icon: Icons.photo_outlined,
-            semanticLabel: 'Import from gallery',
-            onPressed: _import,
-            tone: AppTone.dark,
-          ),
         ),
         ShutterButton(onPressed: _ready && !_busy ? _shoot : null),
         DoneButton(pageCount: _pageCount, onPressed: widget.onDone),

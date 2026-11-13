@@ -11,6 +11,9 @@ class _FakeCameraPlatform extends CameraPlatform
   bool listThrows = false;
   bool disposeThrows = false;
   bool flashThrows = false;
+  bool noCameras = false;
+  CameraException? createThrows;
+  Completer<void>? pictureGate;
   Completer<void>? disposeGate;
   Completer<void>? initializeGate;
   int created = 0;
@@ -21,6 +24,7 @@ class _FakeCameraPlatform extends CameraPlatform
   @override
   Future<List<CameraDescription>> availableCameras() async {
     if (listThrows) throw PlatformException(code: 'provider');
+    if (noCameras) return const [];
     return const [
       CameraDescription(
         name: 'front',
@@ -40,6 +44,8 @@ class _FakeCameraPlatform extends CameraPlatform
     CameraDescription description,
     MediaSettings? settings,
   ) async {
+    final error = createThrows;
+    if (error != null) throw error;
     log.add('init ${++created}');
     return created;
   }
@@ -103,7 +109,11 @@ class _FakeCameraPlatform extends CameraPlatform
   }
 
   @override
-  Future<XFile> takePicture(int cameraId) async => XFile('/tmp/still.jpg');
+  Future<XFile> takePicture(int cameraId) async {
+    await pictureGate?.future;
+    log.add('picture');
+    return XFile('/tmp/still.jpg');
+  }
 
   @override
   Future<void> dispose(int cameraId) async {
@@ -233,6 +243,48 @@ void main() {
     await camera.open();
 
     expect(platform.created, 2);
+  });
+
+  test(
+    'a refused camera permission is permissionDenied, disposed once',
+    () async {
+      platform.createThrows = CameraException('CameraAccessDenied', '');
+
+      await expectLater(
+        PluginScanCamera().open(),
+        _failure(CameraFailure.permissionDenied),
+      );
+      expect(platform.log.where((e) => e.startsWith('dispose')), hasLength(1));
+    },
+  );
+
+  test('a device without cameras is noCamera', () async {
+    platform.noCameras = true;
+
+    await expectLater(
+      PluginScanCamera().open(),
+      _failure(CameraFailure.noCamera),
+    );
+  });
+
+  test('close waits for a still in flight and the photo survives', () async {
+    final camera = PluginScanCamera();
+    await camera.open();
+    platform.pictureGate = Completer();
+    final shot = camera.takePicture();
+    await pumpEventQueue();
+    final closing = camera.close();
+    await pumpEventQueue();
+
+    expect(platform.log, isNot(contains('dispose 1')));
+
+    platform.pictureGate!.complete();
+    expect(await shot, '/tmp/still.jpg');
+    await closing;
+    expect(platform.log.skipWhile((e) => e != 'picture'), [
+      'picture',
+      'dispose 1',
+    ]);
   });
 
   test('a platform error listing cameras is a CameraError', () async {
