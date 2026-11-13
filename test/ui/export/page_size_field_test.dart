@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/page_size.dart';
 import 'package:pagescan/core/model/page_size_choice.dart';
 import 'package:pagescan/ui/export/page_size_field.dart';
 
 import '../widgets/host.dart';
+import 'app_font.dart';
 
 Future<List<PageSizeChoice>> pumpField(
   WidgetTester tester, {
@@ -79,6 +81,39 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(changes, [FixedPageSize(CustomPageSize(100, 150.5))]);
+    });
+
+    testWidgets('a custom size shows its millimetres', (tester) async {
+      await pumpField(tester, value: FixedPageSize(CustomPageSize(100, 150.5)));
+
+      expect(find.text('100 × 150.5 mm'), findsOneWidget);
+    });
+
+    testWidgets('large text stays on one line inside the field', (
+      tester,
+    ) async {
+      await loadAppFont();
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: host(
+            SizedBox(
+              width: 114,
+              child: PageSizeField(
+                value: FixedPageSize(CustomPageSize(100, 150)),
+                onChanged: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final p = tester.renderObject<RenderParagraph>(find.text('100 × 150 mm'));
+      expect(p.getMaxIntrinsicHeight(p.size.width), lessThanOrEqualTo(48));
+      expect(
+        p.getMaxIntrinsicHeight(p.size.width),
+        lessThanOrEqualTo(p.size.height + 0.5),
+      );
     });
   });
 }

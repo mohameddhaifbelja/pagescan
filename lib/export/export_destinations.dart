@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -55,6 +56,11 @@ class MediaStoreDownloadsSaver implements DownloadsSaver {
           'mimeType': _mimeType(files.format),
         });
       } on PlatformException catch (e) {
+        final why = e.message ?? '';
+        debugPrint(
+          'Save to Downloads failed (${e.code}): '
+          '${why.length > 100 ? why.substring(0, 100) : why}',
+        );
         throw SaveToDownloadsException(
           e.code == 'unsupported'
               ? 'Saving to Downloads needs Android 10 or newer. Use Share instead.'

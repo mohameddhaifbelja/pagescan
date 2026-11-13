@@ -193,6 +193,25 @@ void main() {
     });
   }
 
+  for (final (raw, expected) in [
+    ('Tax 2026', 'Tax 2026'),
+    ('../../etc/passwd', 'etc_passwd'),
+    ('a/b:c*?.PDF', 'a_b_c'),
+    ('  .hidden  ', 'hidden'),
+    ('Reçu été', 'Reçu été'),
+    ('e\u0301te', 'e\u0301te'),
+    ('中' * 120, '中' * 60),
+    ('${'a' * 59}\u{20000}${'b' * 50}', '${'a' * 59}\u{20000}'),
+    ('Report.jpg', 'Report'),
+    ('Report.JPEG ', 'Report'),
+    ('${'a' * 59}.bbb', 'a' * 59),
+    (' /.. ', 'Scan'),
+  ]) {
+    test('exportBaseName("$raw") is "$expected"', () {
+      expect(exportBaseName(raw), expected);
+    });
+  }
+
   test('reports each page and leaves no work files', () async {
     final seen = <(int, int)>[];
     await run(
@@ -265,6 +284,48 @@ void main() {
     );
     expect(File('${out.path}/Bills.pdf').readAsStringSync(), 'earlier export');
     expect(namesIn(out), ['Bills.pdf']);
+    expect(namesIn(work), isEmpty);
+  });
+
+  test('cancelling during the last page writes nothing', () async {
+    final cancellation = ExportCancellation();
+    var wrote = false;
+
+    await expectLater(
+      run(
+        docOf([flatPage('a')]),
+        flattener: WritingFlattener(
+          onRender: (_) async => cancellation.cancel(),
+        ),
+        cancellation: cancellation,
+        writePdf: (_, _, _) async => wrote = true,
+      ),
+      throwsA(isA<ExportCancelledException>()),
+    );
+    expect(wrote, isFalse);
+    expect(namesIn(out), isEmpty);
+  });
+
+  test('cancelling during the PDF write keeps nothing', () async {
+    final cancellation = ExportCancellation();
+    Future<void> slowWriter(
+      List<String> pages,
+      PageSizeChoice size,
+      String path,
+    ) async {
+      await writeDocumentPdf(pages, size, path);
+      cancellation.cancel();
+    }
+
+    await expectLater(
+      run(
+        docOf([flatPage('a')]),
+        cancellation: cancellation,
+        writePdf: slowWriter,
+      ),
+      throwsA(isA<ExportCancelledException>()),
+    );
+    expect(namesIn(out), isEmpty);
     expect(namesIn(work), isEmpty);
   });
 

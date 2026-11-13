@@ -36,8 +36,22 @@ List<DocPage> pagesOf(int n) => [
 
 late Directory tmp;
 
-Future<RecordingFlattener> pump(WidgetTester tester, int pageCount) async {
-  final flattener = RecordingFlattener();
+class FailingFlattener extends RecordingFlattener {
+  @override
+  Future<void> render({
+    required String flatPath,
+    required ScanFilter filter,
+    required int quarterTurns,
+    required String outputPath,
+  }) async => throw FileSystemException('unreadable', flatPath);
+}
+
+Future<RecordingFlattener> pump(
+  WidgetTester tester,
+  int pageCount, {
+  RecordingFlattener? using,
+}) async {
+  final flattener = using ?? RecordingFlattener();
   await tester.pumpWidget(
     MaterialApp(
       theme: AppTheme.light,
@@ -99,5 +113,22 @@ void main() {
     await tester.pumpWidget(const SizedBox());
 
     expect(tmp.listSync(), isEmpty);
+  });
+
+  testWidgets('a preview that fails to render is logged once', (tester) async {
+    final logged = <String?>[];
+    final print = debugPrint;
+    debugPrint = (message, {wrapWidth}) => logged.add(message);
+    try {
+      await pump(tester, 1, using: FailingFlattener());
+      await tester.pumpAndSettle();
+      await pump(tester, 1, using: FailingFlattener());
+      await tester.pumpAndSettle();
+    } finally {
+      debugPrint = print;
+    }
+
+    expect(logged, hasLength(1));
+    expect(logged.single, contains('/flat/0.jpg'));
   });
 }

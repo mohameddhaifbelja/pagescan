@@ -61,7 +61,13 @@ class PageSizeField extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  _labels[_optionOf(value)]!,
+                  switch (value) {
+                    FixedPageSize(size: final CustomPageSize s) =>
+                      '${_mm(s.widthMm)} × ${_mm(s.heightMm)} mm',
+                    _ => _labels[_optionOf(value)]!,
+                  },
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: AppType.label.copyWith(color: AppColors.ink),
                 ),
               ),
