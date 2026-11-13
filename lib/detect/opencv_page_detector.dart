@@ -82,6 +82,7 @@ PageOutline? _outline(cv.Mat gray) {
   return bestPageFit(
     trace.boundaries,
     trace.edges,
+    trace.gray,
   )?.toOutline(gray.cols, gray.rows);
 }
 
