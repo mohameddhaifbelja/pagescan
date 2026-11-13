@@ -1,5 +1,5 @@
 {
-  "tolerance_px": 10,
+  "tolerance": 0.02,
   "photos": [
     {"file": "page.jpg", "width": 300, "height": 400,
      "corners": [[60, 60], [240, 80], [225, 340], [45, 320]]},
