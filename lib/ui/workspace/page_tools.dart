@@ -3,14 +3,14 @@ import 'package:flutter/material.dart';
 import '../../core/model/doc_page.dart';
 import '../../core/model/scan_filter.dart';
 import '../theme/tokens.dart';
+import '../widgets/chip_selector.dart';
 import '../widgets/tap_surface.dart';
-import 'filter_chips.dart';
 
 /// Why Corners is disabled on a page without its original photo.
 const cornersUnavailable =
     'Corners can no longer be adjusted: the original photo was deleted at Finish.';
 
-/// Row width, in unscaled text pixels, below which the chips and tools wrap to two rows; measured with the app font.
+/// Row width, in unscaled text pixels, below which the tools wrap to two rows; measured with the app font.
 const _oneRowWidth = 256;
 
 /// The filter row and tool bar acting on the selected [page].
@@ -72,7 +72,17 @@ class PageTools extends StatelessWidget {
     return Column(
       spacing: AppSpace.s12,
       children: [
-        FilterChips(selected: page.filter, onSelected: onFilter, wrap: wrap),
+        ChipSelector<ScanFilter>(
+          options: ScanFilter.values,
+          selected: page.filter,
+          labelOf: (filter) => switch (filter) {
+            ScanFilter.original => 'Original',
+            ScanFilter.enhance => 'Enhance',
+            ScanFilter.grayscale => 'Gray',
+            ScanFilter.blackWhite => 'B&W',
+          },
+          onSelected: onFilter,
+        ),
         DecoratedBox(
           decoration: const BoxDecoration(
             color: AppColors.surface,

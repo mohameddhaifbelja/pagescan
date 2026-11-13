@@ -147,14 +147,69 @@ void main() {
       }
     }
   });
+
+  testWidgets('chips that do not fit side by side wrap to even rows', (
+    tester,
+  ) async {
+    await loadAppFont();
+    phone(tester, width: 320, textScale: 2);
+    await tester.pumpWidget(_filters(selected: 'Original', width: 288));
+
+    double y(String label) => tester.getCenter(find.text(label)).dy;
+    expect(y('Enhance'), y('Original'));
+    expect(y('Gray'), greaterThan(y('Original')));
+    expect(y('B&W'), y('Gray'));
+    expectNothingCut(tester);
+  });
+
+  group('with the real font', () {
+    setUpAll(loadAppFont);
+
+    for (final width in phoneWidths) {
+      for (final scale in textScales) {
+        testWidgets(
+          'at $width px, text scale $scale, every chip reads in full',
+          (tester) async {
+            phone(tester, width: width, textScale: scale);
+            for (final labels in _labelSets) {
+              for (final selected in labels) {
+                await tester.pumpWidget(
+                  host(
+                    SizedBox(
+                      width: width - 32,
+                      child: ChipSelector<String>(
+                        options: labels,
+                        selected: selected,
+                        labelOf: (label) => label,
+                        onSelected: (_) {},
+                      ),
+                    ),
+                  ),
+                );
+
+                expectNothingCut(tester);
+                for (final label in labels) {
+                  final chip = find.ancestor(
+                    of: find.text(label),
+                    matching: find.byType(InkWell),
+                  );
+                  expect(tester.getSize(chip).height, greaterThanOrEqualTo(48));
+                }
+              }
+            }
+          },
+        );
+      }
+    }
+  });
 }
 
 const _filterLabels = ['Original', 'Enhance', 'Gray', 'B&W'];
 
-Widget _filters({required String selected}) {
+Widget _filters({required String selected, double width = 320}) {
   return host(
     SizedBox(
-      width: 320,
+      width: width,
       child: ChipSelector<String>(
         options: _filterLabels,
         selected: selected,
@@ -164,3 +219,8 @@ Widget _filters({required String selected}) {
     ),
   );
 }
+
+const _labelSets = [
+  _filterLabels,
+  ['Auto', 'A4', 'Letter', 'Custom'],
+];
