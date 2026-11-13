@@ -19,15 +19,15 @@ void main() {
       store = InMemoryDocumentStore(clock: () => now);
     });
 
-    Future<ScanDocument> withPage(ScanDocument d) async {
-      final page = DocPage(
-        id: 'p',
-        originalPath: store.newOriginalPath(d.id),
-        flatPath: store.newFlatPath(d.id),
-        outline: _outline,
-      );
-      return store.save(d.insertPageAfter(-1, page));
-    }
+    DocPage pageWith(String id, String documentId) => DocPage(
+      id: id,
+      originalPath: store.newOriginalPath(documentId),
+      flatPath: store.newFlatPath(documentId),
+      outline: _outline,
+    );
+
+    Future<ScanDocument> withPage(ScanDocument d) =>
+        store.save(d.insertPageAfter(-1, pageWith('p', d.id)));
 
     test('create stores an empty auto-size draft', () async {
       final d = await store.create(name: 'Scan');
@@ -55,6 +55,70 @@ void main() {
       final page = d.pages.single;
       await store.save(d.finish());
       expect(store.deletedPaths, [page.originalPath]);
+    });
+
+    test('save rejects an unknown document', () async {
+      final stranger = ScanDocument(
+        id: 'nope',
+        name: 'x',
+        createdAt: now,
+        updatedAt: now,
+        pageSize: const AutoPageSize(),
+      );
+      expect(store.save(stranger), throwsStateError);
+      expect(await store.list(), isEmpty);
+    });
+
+    test('save rejects a stale copy after another save', () async {
+      final d = await store.create(name: 'a');
+      final saved = await store.save(d.rename('b'));
+      expect(saved.updatedAt.isAfter(d.updatedAt), isTrue);
+      expect(store.save(d.rename('c')), throwsStateError);
+      expect((await store.get(d.id))?.name, 'b');
+      expect((await store.save(saved.rename('c'))).name, 'c');
+    });
+
+    test('a stale save after finish keeps the document finished', () async {
+      final d = await withPage(await store.create(name: 'a'));
+      await store.save(d.finish());
+      expect(store.save(d), throwsStateError);
+      expect((await store.get(d.id))?.status, DocumentStatus.finished);
+      expect(store.deletedPaths, [d.pages.single.originalPath]);
+    });
+
+    test('reordering pages deletes nothing', () async {
+      final d = await withPage(await store.create(name: 'a'));
+      final two = await store.save(d.insertPageAfter(0, pageWith('q', d.id)));
+      await store.save(two.movePage(0, 1));
+      expect(store.deletedPaths, isEmpty);
+    });
+
+    test(
+      'replacing a page with new files deletes exactly the old pair',
+      () async {
+        final d = await withPage(await store.create(name: 'a'));
+        final old = d.pages.single;
+        final retaken = old.copyWith(
+          originalPath: store.newOriginalPath(d.id),
+          flatPath: store.newFlatPath(d.id),
+        );
+        await store.save(d.replacePage(retaken));
+        expect(store.deletedPaths, [old.originalPath, old.flatPath]);
+      },
+    );
+
+    test('removing a page keeps a file another page still uses', () async {
+      final d = await withPage(await store.create(name: 'a'));
+      final shared = d.pages.single;
+      final twin = DocPage(
+        id: 'twin',
+        originalPath: shared.originalPath,
+        flatPath: store.newFlatPath(d.id),
+        outline: _outline,
+      );
+      final two = await store.save(d.insertPageAfter(0, twin));
+      await store.save(two.removePage('twin'));
+      expect(store.deletedPaths, [twin.flatPath]);
     });
 
     test('delete removes the document and every file it holds', () async {
