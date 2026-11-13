@@ -136,7 +136,8 @@ desk that is itself fully in frame, when all of these hold:
   outer outline, which keeps paper with a printed border band from losing its
   margin to the band.
 
-Known limits, from the synthetic scenes (each asserted by a test):
+Known limits. The first three come from synthetic scenes, and a test asserts
+each one as it stands:
 
 - A bright object covering about a fifth of the frame or more, lying on a
   darker page (a receipt on a kraft envelope), is taken for the page. Nothing

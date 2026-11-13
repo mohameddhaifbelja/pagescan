@@ -193,5 +193,19 @@ void main() {
       final image = paint(scene(_desk, pageGrey: 190), large);
       expect(await _miss(image, _desk), lessThan(0.01));
     });
+
+    test(
+      'a page on 19% of the frame on a desk all in frame gives the desk',
+      () async {
+        const small = [
+          NormPoint(0.28, 0.28),
+          NormPoint(0.72, 0.28),
+          NormPoint(0.72, 0.712),
+          NormPoint(0.28, 0.712),
+        ];
+        final image = paint(scene(_desk, pageGrey: 190), small);
+        expect(await _miss(image, _desk), lessThan(0.01));
+      },
+    );
   });
 }
