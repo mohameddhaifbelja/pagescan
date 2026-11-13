@@ -10,6 +10,7 @@ import 'package:pagescan/core/model/page_size_choice.dart';
 import 'package:pagescan/core/model/scan_document.dart';
 import 'package:pagescan/core/model/scan_filter.dart';
 import 'package:pagescan/flatten/raster_io.dart';
+import 'package:pagescan/store/file_document_store.dart';
 
 import 'app_fakes.dart';
 
@@ -142,11 +143,149 @@ void main() {
 
   test('a stale save is applied again on the stored copy', () async {
     final next = await save(photoIn(dir, 'a'), const NewDocument());
-    store.staleNextSave = true;
+    store.staleSaves = 1;
 
     await save(photoIn(dir, 'b'), next);
 
-    expect(store.staleNextSave, isFalse);
+    expect(store.staleSaves, 0);
     expect((await only()).pages, hasLength(2));
   });
+
+  group('after a flatten that worked', () {
+    late AfterPage next;
+    late List<String> before;
+    late String photo;
+
+    setUp(() async {
+      next = await save(photoIn(dir, 'a'), const NewDocument());
+      before = [for (final p in (await only()).pages) p.flatPath];
+      flattener.previews = true;
+      photo = photoIn(dir, 'b');
+    });
+
+    Future<void> expectNothingChanged() async {
+      expect(File(photo).existsSync(), isTrue);
+      final kept = {
+        photo,
+        ...before,
+        for (final p in (await only()).pages) p.originalPath!,
+      };
+      expect(dir.listSync().map((e) => e.path).toSet(), kept);
+      expect([for (final p in (await only()).pages) p.flatPath], before);
+    }
+
+    test('a save stale twice puts everything back', () async {
+      store.staleSaves = 2;
+
+      await expectLater(save(photo, next), throwsStateError);
+
+      await expectNothingChanged();
+    });
+
+    test('a disk failure before the manifest puts everything back', () async {
+      store.saveFailure = const FileSystemException('No space left');
+
+      await expectLater(save(photo, next), throwsA(isA<FileSystemException>()));
+
+      await expectNothingChanged();
+    });
+
+    test(
+      'a failure the store cannot be asked about leaves the files',
+      () async {
+        store
+          ..saveFailure = const FileSystemException('No space left')
+          ..readBackFailure = const FileSystemException('I/O error');
+
+        await expectLater(
+          save(photo, next),
+          throwsA(isA<FileSystemException>()),
+        );
+
+        final flat = flattener.flattened.last.output;
+        expect(File(flat).existsSync(), isTrue);
+        expect(File(photo).existsSync(), isTrue);
+      },
+    );
+
+    test('a slot past the last page adds the page at the end', () async {
+      final last = await save(photo, AfterPage(next.documentId, 99));
+
+      expect(last.index, 1);
+      expect(
+        (await only()).pages.last.flatPath,
+        flattener.flattened.last.output,
+      );
+    });
+  });
+
+  group('a store that fails after writing the manifest', () {
+    late Directory root;
+    late _LateFailingStore files;
+
+    setUp(() {
+      root = Directory('${dir.path}/documents');
+      files = _LateFailingStore(root);
+      saver = PageSaver(store: files, flattener: flattener);
+    });
+
+    Future<void> expectEveryFileThere() async {
+      final pages = (await FileDocumentStore(root).list()).single.pages;
+      for (final p in pages) {
+        expect(File(p.flatPath).existsSync(), isTrue);
+        expect(File(p.originalPath!).existsSync(), isTrue);
+      }
+    }
+
+    test('keeps the page it added', () async {
+      final next = await save(photoIn(dir, 'a'), const NewDocument());
+      files.failAfterWrite = true;
+
+      final after = await save(photoIn(dir, 'b'), next);
+
+      expect(after.index, 1);
+      await expectEveryFileThere();
+    });
+
+    test('keeps a retaken page', () async {
+      final next = await save(photoIn(dir, 'a'), const NewDocument());
+      final old = (await files.list()).single.pages.single;
+      files.failAfterWrite = true;
+
+      await save(photoIn(dir, 'b'), InPlaceOf(next.documentId, old.id));
+
+      await expectEveryFileThere();
+    });
+
+    test('a scan deleted before its page is saved keeps the photo', () async {
+      final next = await save(photoIn(dir, 'a'), const NewDocument());
+      final photo = photoIn(dir, 'b');
+      files.beforeSave = () => files.delete(next.documentId);
+
+      await expectLater(save(photo, next), throwsStateError);
+
+      expect(File(photo).existsSync(), isTrue);
+    });
+  });
+}
+
+/// The real store, whose next save writes the manifest and then throws.
+class _LateFailingStore extends FileDocumentStore {
+  _LateFailingStore(super.root);
+
+  var failAfterWrite = false;
+
+  /// Runs once before the next save.
+  Future<void> Function()? beforeSave;
+
+  @override
+  Future<ScanDocument> save(ScanDocument document) async {
+    final hook = beforeSave;
+    beforeSave = null;
+    await hook?.call();
+    final saved = await super.save(document);
+    if (!failAfterWrite) return saved;
+    failAfterWrite = false;
+    throw const FileSystemException('Could not delete an old file');
+  }
 }
