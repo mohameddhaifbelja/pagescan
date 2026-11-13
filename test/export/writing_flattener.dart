@@ -40,6 +40,7 @@ class WritingFlattener implements PageFlattener {
     required ScanFilter filter,
     required int quarterTurns,
     required String outputPath,
+    int? maxDimension,
   }) async {
     await onRender?.call(flatPath);
     renders.add((

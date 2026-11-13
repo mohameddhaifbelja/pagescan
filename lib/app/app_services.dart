@@ -84,7 +84,7 @@ Future<void> _tidy(String what, Future<void> work) async {
   try {
     await work;
   } on FileSystemException catch (e) {
-    debugPrint('$what failed: ${e.message} ${e.path}');
+    debugPrint('$what failed: ${e.osError?.message ?? e.message}');
   }
 }
 

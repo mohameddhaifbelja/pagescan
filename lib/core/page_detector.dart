@@ -26,9 +26,19 @@ class LumaFrame {
   final int rowStride;
 }
 
+/// Thrown by [PageDetector.detect] when the photo cannot be read or decoded.
+class UnreadableImageException implements Exception {
+  UnreadableImageException(this.path);
+
+  final String path;
+
+  @override
+  String toString() => 'UnreadableImageException: cannot decode $path';
+}
+
 /// Finds a page; outlines are normalized to the image or frame exactly as given.
 abstract interface class PageDetector {
-  /// Finds the page in a still photo; null when none is found.
+  /// Finds the page in a still photo; null when none is found; throws [UnreadableImageException] when the photo cannot be read.
   Future<PageOutline?> detect(String imagePath);
 
   /// Finds the page in a live preview frame; null when none is found.

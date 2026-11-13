@@ -190,4 +190,41 @@ void main() {
     expect(tester.getTopLeft(find.text('Your scans')).dy, 36);
     expect(tester.getTopLeft(find.byType(TextField)).dy, lessThan(160));
   });
+
+  for (final width in [320.0, 360.0, 393.0, 412.0]) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets(
+        'the empty library fits the keyboard at ${width}x568, scale $scale',
+        (tester) async {
+          tester.view.viewInsets = FakeViewPadding(
+            bottom: 300 * tester.view.devicePixelRatio,
+          );
+          addTearDown(tester.view.resetViewInsets);
+          await pumpLibrary(
+            tester,
+            Shelf().store,
+            width: width,
+            height: 568,
+            textScale: scale,
+          );
+          expect(tester.takeException(), isNull);
+          expect(find.text('Scan a page'), findsOneWidget);
+          expect(
+            find.text('Or import a photo from your gallery'),
+            findsOneWidget,
+          );
+          final paragraphs = tester.renderObjectList<RenderParagraph>(
+            find.byType(RichText),
+          );
+          for (final paragraph in paragraphs) {
+            expect(
+              paragraph.didExceedMaxLines,
+              isFalse,
+              reason: paragraph.text.toPlainText(),
+            );
+          }
+        },
+      );
+    }
+  }
 }

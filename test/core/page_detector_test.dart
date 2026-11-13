@@ -16,4 +16,8 @@ void main() {
     expect(() => frame(10, 3, 3), throwsArgumentError);
     expect(() => frame(12, 5, 2), throwsArgumentError);
   });
+
+  test('UnreadableImageException names the photo it could not read', () {
+    expect(UnreadableImageException('/a.jpg').path, '/a.jpg');
+  });
 }

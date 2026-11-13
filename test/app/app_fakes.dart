@@ -109,6 +109,7 @@ class FileFlattener implements PageFlattener {
     required ScanFilter filter,
     required int quarterTurns,
     required String outputPath,
+    int? maxDimension,
   }) async => writePng(outputPath);
 }
 
