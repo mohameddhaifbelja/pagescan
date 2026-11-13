@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -133,12 +136,24 @@ class PluginScanCamera implements ScanCamera {
   );
 
   @override
-  Future<String> takePicture() => _inTurn(
-    () async => (await _guard(_require().takePicture).timeout(
-      captureLimit,
-      onTimeout: () => throw const CameraError(CameraFailure.failed),
-    )).path,
-  );
+  Future<String> takePicture() => _inTurn(() async {
+    final capture = _guard(_require().takePicture);
+    try {
+      return (await capture.timeout(captureLimit)).path;
+    } on TimeoutException {
+      unawaited(_deleteWhenLanded(capture));
+      throw const CameraError(CameraFailure.failed);
+    }
+  });
+
+  /// Nobody will own a photo that lands after its capture gave up, so remove it.
+  static Future<void> _deleteWhenLanded(Future<XFile> capture) async {
+    try {
+      await File((await capture).path).delete();
+    } on Exception catch (e) {
+      debugPrint('Late photo not deleted: $e');
+    }
+  }
 
   @override
   Future<void> close() => _inTurn(() async {

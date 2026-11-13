@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:camera_platform_interface/camera_platform_interface.dart';
 import 'package:flutter/services.dart';
@@ -14,6 +15,7 @@ class _FakeCameraPlatform extends CameraPlatform
   bool noCameras = false;
   CameraException? createThrows;
   Completer<void>? pictureGate;
+  String picturePath = '/tmp/still.jpg';
   Completer<void>? disposeGate;
   Completer<void>? initializeGate;
   int created = 0;
@@ -112,7 +114,7 @@ class _FakeCameraPlatform extends CameraPlatform
   Future<XFile> takePicture(int cameraId) async {
     await pictureGate?.future;
     log.add('picture');
-    return XFile('/tmp/still.jpg');
+    return XFile(picturePath);
   }
 
   @override
@@ -299,6 +301,28 @@ void main() {
     await PluginScanCamera().open();
 
     expect(platform.created, 2);
+  });
+
+  test('a capture that lands after giving up has its file deleted', () async {
+    final dir = await Directory.systemTemp.createTemp('late-shot');
+    addTearDown(() => dir.delete(recursive: true));
+    final late = File('${dir.path}/late.jpg')..writeAsBytesSync([1]);
+    final camera = PluginScanCamera(
+      captureLimit: const Duration(milliseconds: 50),
+    );
+    await camera.open();
+    platform
+      ..pictureGate = Completer()
+      ..picturePath = late.path;
+
+    await expectLater(camera.takePicture(), _failure(CameraFailure.failed));
+    platform.pictureGate!.complete();
+    for (var i = 0; i < 100 && late.existsSync(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+
+    expect(late.existsSync(), isFalse);
+    await camera.close();
   });
 
   test('a platform error listing cameras is a CameraError', () async {
