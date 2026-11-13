@@ -5,11 +5,13 @@ import '../../core/model/scan_filter.dart';
 import '../theme/tokens.dart';
 import '../widgets/tap_surface.dart';
 import 'filter_chips.dart';
-import 'large_text.dart';
 
 /// Why Corners is disabled on a page without its original photo.
 const cornersUnavailable =
     'Corners can no longer be adjusted: the original photo was deleted at Finish.';
+
+/// Row width, in unscaled text pixels, below which the chips and tools wrap to two rows; measured with the app font.
+const _oneRowWidth = 256;
 
 /// The filter row and tool bar acting on the selected [page].
 class PageTools extends StatelessWidget {
@@ -31,22 +33,36 @@ class PageTools extends StatelessWidget {
   final VoidCallback onTurnRight;
 
   @override
-  Widget build(BuildContext context) {
-    final large = isLargeText(context);
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final scale = MediaQuery.textScalerOf(context).scale(1);
+      return _build(wrap: box.maxWidth / scale < _oneRowWidth);
+    },
+  );
+
+  Widget _build({required bool wrap}) {
     final tools = [
       _Tool(
+        wrap: wrap,
         icon: Icons.crop_free,
         label: 'Corners',
         onPressed: page.canRedoCorners ? onCorners : null,
         unavailable: cornersUnavailable,
       ),
       _Tool(
+        wrap: wrap,
         icon: Icons.photo_camera_outlined,
         label: 'Retake',
         onPressed: onRetake,
       ),
-      _Tool(icon: Icons.rotate_left, label: 'Turn left', onPressed: onTurnLeft),
       _Tool(
+        wrap: wrap,
+        icon: Icons.rotate_left,
+        label: 'Turn left',
+        onPressed: onTurnLeft,
+      ),
+      _Tool(
+        wrap: wrap,
         icon: Icons.rotate_right,
         label: 'Turn right',
         onPressed: onTurnRight,
@@ -56,7 +72,7 @@ class PageTools extends StatelessWidget {
     return Column(
       spacing: AppSpace.s12,
       children: [
-        FilterChips(selected: page.filter, onSelected: onFilter),
+        FilterChips(selected: page.filter, onSelected: onFilter, wrap: wrap),
         DecoratedBox(
           decoration: const BoxDecoration(
             color: AppColors.surface,
@@ -64,8 +80,8 @@ class PageTools extends StatelessWidget {
             boxShadow: AppShadows.raised,
           ),
           child: Padding(
-            padding: EdgeInsets.all(large ? AppSpace.s4 : AppSpace.s8),
-            child: large
+            padding: EdgeInsets.all(wrap ? AppSpace.s4 : AppSpace.s8),
+            child: wrap
                 ? Column(
                     children: [
                       Row(children: tools.sublist(0, split)),
@@ -86,6 +102,7 @@ class _Tool extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.unavailable,
+    required this.wrap,
   });
 
   final IconData icon;
@@ -94,6 +111,9 @@ class _Tool extends StatelessWidget {
 
   /// Shown on tap while [onPressed] is null.
   final String? unavailable;
+
+  /// Whether the label may take two lines.
+  final bool wrap;
 
   @override
   Widget build(BuildContext context) {
@@ -111,7 +131,7 @@ class _Tool extends StatelessWidget {
               Icon(icon, size: 24, color: AppColors.ink),
               Text(
                 label,
-                maxLines: isLargeText(context) ? 2 : 1,
+                maxLines: wrap ? 2 : 1,
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
                 style: AppType.caption.copyWith(color: AppColors.ink),

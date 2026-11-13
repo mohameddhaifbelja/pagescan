@@ -118,4 +118,23 @@ void main() {
     expect(Directory('${dir.path}/previews/p1').existsSync(), isFalse);
     expect(() => cache.forget('p1'), returnsNormally);
   });
+
+  test(
+    'a new flat file made in the same second drops the old previews',
+    () async {
+      final page = realPage(dir, 'p1', filter: ScanFilter.enhance);
+      final old = await cache.render(page);
+      final retaken = '${dir.path}/retaken.png';
+      writePng(retaken);
+      File(retaken).setLastModifiedSync(File(page.flatPath).lastModifiedSync());
+
+      final fresh = await cache.render(page.copyWith(flatPath: retaken));
+
+      expect(old.existsSync(), isFalse);
+      expect(
+        Directory('${dir.path}/previews/p1').listSync().map((f) => f.path),
+        [fresh.path],
+      );
+    },
+  );
 }
