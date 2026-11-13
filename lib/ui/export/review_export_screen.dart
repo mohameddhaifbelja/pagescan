@@ -330,23 +330,18 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
           Expanded(
             child: Semantics(
               label: 'File name',
-              child: ValueListenableBuilder(
-                valueListenable: _name,
-                builder: (context, name, _) => TextField(
-                  controller: _name,
-                  enabled: !_busy,
-                  onChanged: (_) => _flow.dismissFailure(),
-                  style: AppType.title.copyWith(color: AppColors.ink),
-                  // An empty-only hint, so its second line at large text never holds a typed name's height.
-                  decoration: InputDecoration(
-                    hintText: name.text.isEmpty ? 'File name' : null,
-                    hintMaxLines: 2,
-                    isCollapsed: true,
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                      vertical: AppSpace.s12,
-                    ),
-                  ),
+              child: TextField(
+                controller: _name,
+                enabled: !_busy,
+                onChanged: (_) => _flow.dismissFailure(),
+                style: AppType.title.copyWith(color: AppColors.ink),
+                decoration: const InputDecoration(
+                  hintText: 'File name',
+                  hintMaxLines: 2,
+                  maintainHintSize: false,
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.symmetric(vertical: AppSpace.s12),
                 ),
               ),
             ),

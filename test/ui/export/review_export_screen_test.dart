@@ -364,6 +364,18 @@ void main() {
       }
     }
 
+    testWidgets('a typed name drops the two-line hint height', (tester) async {
+      await pump(tester, screen: const Size(320, 640), textScale: 2);
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pump();
+      final empty = tester.getSize(find.byType(TextField)).height;
+
+      await tester.enterText(find.byType(TextField), 'Rent contract');
+      await tester.pump();
+
+      expect(tester.getSize(find.byType(TextField)).height, lessThan(empty));
+    });
+
     testWidgets('with the keyboard up the file name stays in view', (
       tester,
     ) async {

@@ -81,23 +81,20 @@ class LibrarySearchField extends StatelessWidget {
         borderRadius: AppRadius.r16,
         boxShadow: AppShadows.card,
       ),
-      child: ValueListenableBuilder(
-        valueListenable: controller,
-        builder: (context, value, _) => TextField(
-          controller: controller,
-          focusNode: focusNode,
-          textInputAction: TextInputAction.search,
-          style: AppType.body.copyWith(color: AppColors.ink),
-          decoration: InputDecoration(
-            // An empty-only hint, so its second line at large text never holds a typed query's height.
-            hintText: value.text.isEmpty ? 'Search by name' : null,
-            hintMaxLines: 2,
-            hintStyle: AppType.body.copyWith(color: AppColors.inkMuted),
-            prefixIcon: const Icon(Icons.search, color: AppColors.inkMuted),
-            border: InputBorder.none,
-            filled: false,
-            contentPadding: const EdgeInsets.symmetric(vertical: AppSpace.s12),
-          ),
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        textInputAction: TextInputAction.search,
+        style: AppType.body.copyWith(color: AppColors.ink),
+        decoration: InputDecoration(
+          hintText: 'Search by name',
+          hintMaxLines: 2,
+          maintainHintSize: false,
+          hintStyle: AppType.body.copyWith(color: AppColors.inkMuted),
+          prefixIcon: const Icon(Icons.search, color: AppColors.inkMuted),
+          border: InputBorder.none,
+          filled: false,
+          contentPadding: const EdgeInsets.symmetric(vertical: AppSpace.s12),
         ),
       ),
     );
