@@ -83,6 +83,62 @@ void main() {
     }
   });
 
+  group('finds the paper, not the inside of a printed border band:', () {
+    for (final grey in [40, 120]) {
+      for (final band in [0.015, 0.03, 0.06]) {
+        test('grey $grey, $band of the width', () async {
+          final image = _rect(scene(_page), grey, 0.24, 0.2, 0.76, 0.8);
+          final inset = band * sceneWidth / sceneHeight;
+          _rect(image, 245, 0.24 + band, 0.2 + inset, 0.76 - band, 0.8 - inset);
+          expect(await _miss(image, _page), lessThan(0.01));
+        });
+      }
+    }
+  });
+
+  test('finds the page, not a sunlit half reaching three of its edges', () async {
+    // The lit part covers 28% of the frame; only the margin rule keeps the page.
+    const lit = [
+      NormPoint(0.39, 0.1532),
+      NormPoint(0.8, 0.16),
+      NormPoint(0.79, 0.85),
+      NormPoint(0.39, 0.8431),
+    ];
+    final image = paint(scene(_page, pageGrey: 200), lit, grey: 250);
+    expect(await _miss(image, _page), lessThan(0.01));
+  });
+
+  group(
+    'the nested floor lies between a fifth and a quarter of the frame:',
+    () {
+      test(
+        'a receipt on 20.8% of the frame does not replace the envelope',
+        () async {
+          final image = _rect(
+            scene(_page, pageGrey: 150),
+            250,
+            0.3,
+            0.24,
+            0.7,
+            0.76,
+          );
+          expect(await _miss(image, _page), lessThan(0.01));
+        },
+      );
+
+      test('a page on 23.2% of the frame replaces the desk', () async {
+        const small = [
+          NormPoint(0.26, 0.26),
+          NormPoint(0.74, 0.26),
+          NormPoint(0.74, 0.743),
+          NormPoint(0.26, 0.743),
+        ];
+        final image = paint(scene(_desk, pageGrey: 190), small);
+        expect(await _miss(image, small), lessThan(0.01));
+      });
+    },
+  );
+
   group('finds the page, not the desk, with the desk all in frame:', () {
     for (final desk in [190, 205]) {
       test('a page of 245 on a desk of $desk', () async {
@@ -121,5 +177,21 @@ void main() {
         expect(await _miss(image, _desk), lessThan(0.01));
       },
     );
+
+    test('a page darker than a desk all in frame gives the desk', () async {
+      final image = paint(scene(_desk, pageGrey: 200), _page, grey: 70);
+      expect(await _miss(image, _desk), lessThan(0.01));
+    });
+
+    test('a page covering 85% of a desk all in frame gives the desk', () async {
+      const large = [
+        NormPoint(0.1, 0.1),
+        NormPoint(0.9, 0.1),
+        NormPoint(0.92, 0.91),
+        NormPoint(0.08, 0.91),
+      ];
+      final image = paint(scene(_desk, pageGrey: 190), large);
+      expect(await _miss(image, _desk), lessThan(0.01));
+    });
   });
 }

@@ -29,8 +29,8 @@ const _onLinePx = 2.0;
 /// How far past the hull corner, as a share of the side, the straight run may extend.
 const _cornerSearchShare = 0.1;
 
-/// A nested page must cover this share of the frame, so a note, table or sunlit patch on the page never wins.
-const _minNestedFrameShare = 0.25;
+/// A nested page must cover this share of the frame, so a note, table or sunlit patch on the page never wins; midway between the largest such object (0.176) and the smallest page on a desk (0.251) in the synthetic scenes.
+const _minNestedFrameShare = 0.215;
 
 /// How much brighter, in grey levels, a nested page must be than the ring around it to count as a page on a desk.
 const _brighterBy = 30;
@@ -115,7 +115,7 @@ PageFit? bestPageFit(
   return best;
 }
 
-/// True when [inner] covers [_minNestedFrameShare] of the frame, sits well inside [outer], and every side of it is [_brighterBy] brighter within than without.
+/// True when [inner] covers [_minNestedFrameShare] of the frame, sits well inside [outer], every side of it is [_brighterBy] brighter within than without, and within it is [_brighterBy] brighter than just inside [outer].
 bool _liesOn(PageFit inner, PageFit outer, Uint8List gray, EdgeMap frame) {
   final (a, b) = (inner.corners, outer.corners);
   final width = frame.width;
@@ -127,20 +127,36 @@ bool _liesOn(PageFit inner, PageFit outer, Uint8List gray, EdgeMap frame) {
   if (!a.every((p) => _inside(p, b) && distanceToPolyline(p, rim) > margin)) {
     return false;
   }
-  for (var i = 0; i < a.length; i++) {
-    final (from, to) = (a[i], a[(i + 1) % a.length]);
+  final (contrast, within) = _sideBrightness(a, gray, width, both: true);
+  if (contrast < _brighterBy) return false;
+  // Paper with a printed band: just inside the outer outline is as bright as within the inner one.
+  final (_, justInside) = _sideBrightness(b, gray, width, both: false);
+  return within - justInside >= _brighterBy;
+}
+
+/// Over the middle of every side of the clockwise [quad]: the least mean of inside minus outside, and the mean just inside.
+(double, double) _sideBrightness(
+  List<Pt> quad,
+  Uint8List gray,
+  int width, {
+  required bool both,
+}) {
+  var (least, inside) = (double.infinity, 0);
+  for (var i = 0; i < quad.length; i++) {
+    final (from, to) = (quad[i], quad[(i + 1) % quad.length]);
     final d = to - from;
     // Corners run clockwise on screen, so this normal points into the page.
     final normal = Pt(-d.y, d.x) * (_sideProbePx / d.magnitude);
-    var contrast = 0;
+    var (sideIn, sideOut) = (0, 0);
     for (var k = 0; k < _sideSamples; k++) {
       final p = from + d * (0.2 + 0.6 * k / (_sideSamples - 1));
-      contrast +=
-          _grayAt(gray, width, p + normal) - _grayAt(gray, width, p - normal);
+      sideIn += _grayAt(gray, width, p + normal);
+      if (both) sideOut += _grayAt(gray, width, p - normal);
     }
-    if (contrast < _brighterBy * _sideSamples) return false;
+    inside += sideIn;
+    least = min(least, (sideIn - sideOut) / _sideSamples);
   }
-  return true;
+  return (least, inside / (_sideSamples * quad.length));
 }
 
 /// The grey level of the pixel nearest [p], held inside the image.

@@ -125,22 +125,26 @@ arguments it passes to `dilate` until the call returns. Upgrade once a
 release carries the fix. Until then `pubspec.yaml` pins `opencv_dart` to
 exactly 2.2.2.
 
-When one candidate covers at least a quarter of the frame, lies well inside
-another, and every one of its sides is at least 30 grey levels brighter within
-than without, the inner one wins: a white page on a light desk that is itself
-fully in frame. The quarter-of-the-frame floor keeps a sticky note, a table, a
-receipt or a sunlit patch on the page from winning.
+A candidate lying well inside another replaces it, a white page on a light
+desk that is itself fully in frame, when all of these hold:
 
-Known limits, from the synthetic scenes:
+- it covers at least 0.215 of the frame (about a fifth), which keeps a sticky
+  note, a table, a receipt or a sunlit patch on the page from winning;
+- every one of its sides is at least 30 grey levels brighter within than
+  without;
+- within it is at least 30 grey levels brighter than the strip just inside the
+  outer outline, which keeps paper with a printed border band from losing its
+  margin to the band.
 
-- A bright object covering a quarter of the frame or more, lying on a darker
-  page (a large white table on a tinted page, a receipt on a kraft envelope),
-  is taken for the page. Nothing measured separates it from a page on a desk.
-- With the whole desk in frame, a page less than 30 grey levels brighter than
-  the desk, or darker than it, gives the desk outline. So does a page covering
-  more than about 80% of the desk.
-- A page smaller than a quarter of the frame on a light desk that is fully in
-  frame gives the desk outline.
+Known limits, from the synthetic scenes (each asserted by a test):
+
+- A bright object covering about a fifth of the frame or more, lying on a
+  darker page (a receipt on a kraft envelope), is taken for the page. Nothing
+  measured separates it from a page on a desk.
+- With the whole desk in frame, the desk outline is returned for a page less
+  than 30 grey levels brighter than the desk, a page darker than the desk, a
+  page covering 85% of the desk, and a page smaller than about a fifth of the
+  frame.
 - A page with a folded (dog-eared) corner gives null.
 - Corners are found on the decoded image (about 1000 px tall for a camera
   photo), not refined at full resolution.
