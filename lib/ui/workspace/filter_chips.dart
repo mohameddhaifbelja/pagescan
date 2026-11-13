@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../core/model/scan_filter.dart';
 import '../theme/tokens.dart';
 import '../widgets/tap_surface.dart';
-import 'large_text.dart';
 
 const _labels = {
   ScanFilter.original: 'Original',
@@ -12,23 +11,25 @@ const _labels = {
   ScanFilter.blackWhite: 'B&W',
 };
 
-/// The four filters as chips: one tight row so every label fits 288 wide, two rows of two at large text.
+/// The four filters as chips: one tight row, or two rows of two when [wrap] is set.
 class FilterChips extends StatelessWidget {
   const FilterChips({
     super.key,
     required this.selected,
     required this.onSelected,
+    required this.wrap,
   });
 
   final ScanFilter selected;
   final ValueChanged<ScanFilter> onSelected;
 
+  /// Two rows of two instead of one row of four.
+  final bool wrap;
+
   @override
   Widget build(BuildContext context) {
     const all = ScanFilter.values;
-    final rows = isLargeText(context)
-        ? [all.sublist(0, 2), all.sublist(2)]
-        : [all];
+    final rows = wrap ? [all.sublist(0, 2), all.sublist(2)] : [all];
     return Column(
       spacing: AppSpace.s8,
       children: [

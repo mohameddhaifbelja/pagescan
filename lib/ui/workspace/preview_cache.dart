@@ -54,9 +54,9 @@ class PreviewCache {
       outputPath: part,
     );
     File(part).renameSync(path);
-    final made = _madeFrom(path);
+    final source = _sourceOf(path);
     for (final other in file.parent.listSync()) {
-      if (other.path.endsWith('.jpg') && _madeFrom(other.path) < made) {
+      if (other.path.endsWith('.jpg') && _sourceOf(other.path) != source) {
         other.deleteSync();
       }
     }
@@ -74,10 +74,13 @@ class PreviewCache {
     return flat;
   }
 
-  /// The flat file's modification time a preview was made from, in microseconds.
-  static int _madeFrom(String path) {
-    final name = path.substring(path.lastIndexOf('_') + 1);
-    return int.tryParse(name.split('.').first) ?? 0;
+  /// The flat file name and modification time a preview was made from.
+  static String _sourceOf(String path) {
+    final parts = File(path).uri.pathSegments.last.split('_');
+    return [
+      ...parts.sublist(0, parts.length - 3),
+      parts.last.split('.').first,
+    ].join('_');
   }
 
   String _pathOf(DocPage page) {
