@@ -5,11 +5,13 @@ import '../../core/model/scan_filter.dart';
 import '../theme/tokens.dart';
 import '../widgets/tap_surface.dart';
 import 'filter_chips.dart';
-import 'large_text.dart';
 
 /// Why Corners is disabled on a page without its original photo.
 const cornersUnavailable =
     'Corners can no longer be adjusted: the original photo was deleted at Finish.';
+
+/// Row width, in unscaled text pixels, below which the chips and tools wrap to two rows; measured with the app font.
+const _oneRowWidth = 256;
 
 /// The filter row and tool bar acting on the selected [page].
 class PageTools extends StatelessWidget {
@@ -33,8 +35,14 @@ class PageTools extends StatelessWidget {
   final VoidCallback onDelete;
 
   @override
-  Widget build(BuildContext context) {
-    final large = isLargeText(context);
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final scale = MediaQuery.textScalerOf(context).scale(1);
+      return _build(wrap: box.maxWidth / scale < _oneRowWidth);
+    },
+  );
+
+  Widget _build({required bool wrap}) {
     final tools = [
       _Tool(
         icon: Icons.crop_free,
@@ -64,7 +72,7 @@ class PageTools extends StatelessWidget {
     return Column(
       spacing: AppSpace.s12,
       children: [
-        FilterChips(selected: page.filter, onSelected: onFilter),
+        FilterChips(selected: page.filter, onSelected: onFilter, wrap: wrap),
         DecoratedBox(
           decoration: const BoxDecoration(
             color: AppColors.surface,
@@ -72,8 +80,8 @@ class PageTools extends StatelessWidget {
             boxShadow: AppShadows.raised,
           ),
           child: Padding(
-            padding: EdgeInsets.all(large ? AppSpace.s4 : AppSpace.s8),
-            child: large
+            padding: EdgeInsets.all(wrap ? AppSpace.s4 : AppSpace.s8),
+            child: wrap
                 ? Column(
                     children: [
                       Row(children: tools.sublist(0, split)),

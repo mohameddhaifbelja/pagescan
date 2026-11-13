@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
 import '../widgets/tap_surface.dart';
-import 'large_text.dart';
 
 const _height = 56.0;
 
@@ -50,7 +49,7 @@ class ArrowButton extends StatelessWidget {
                   Flexible(
                     child: Text(
                       label,
-                      maxLines: isLargeText(context) ? 2 : 1,
+                      maxLines: 2,
                       textAlign: TextAlign.center,
                       overflow: TextOverflow.ellipsis,
                       style: AppType.title.copyWith(color: AppColors.onDark),

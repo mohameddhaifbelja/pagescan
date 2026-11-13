@@ -52,6 +52,9 @@ class WorkspaceScreen extends StatefulWidget {
   State<WorkspaceScreen> createState() => _WorkspaceScreenState();
 }
 
+/// Bar width, in unscaled text pixels, below which Finish stacks over Review and export; measured with the app font.
+const _barOneRowWidth = 232;
+
 /// Shown when the document was deleted elsewhere.
 const documentGone = 'This document was deleted.';
 
@@ -305,7 +308,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     onDelete: () => _delete(page, number),
   );
 
-  /// Finish beside Review and export, stacked when large text would squeeze them.
+  /// Finish beside Review and export, stacked when the bar is too narrow for the text size.
   Widget _bottomBar(bool hasPages, DocumentStatus status) {
     final review = ArrowButton(
       label: 'Review and export',
@@ -314,22 +317,27 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     final finish = status == DocumentStatus.draft
         ? TintButton(label: 'Finish', onPressed: hasPages ? _finish : null)
         : null;
-    final stacked = isLargeText(context);
     return Padding(
       padding: const EdgeInsets.all(AppSpace.s16),
-      child: stacked
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.s12,
-              children: [?finish, review],
-            )
-          : Row(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final scale = MediaQuery.textScalerOf(context).scale(1);
+          if (finish == null || box.maxWidth / scale >= _barOneRowWidth) {
+            return Row(
               spacing: AppSpace.s12,
               children: [
                 ?finish,
                 Expanded(child: review),
               ],
-            ),
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpace.s12,
+            children: [finish, review],
+          );
+        },
+      ),
     );
   }
 

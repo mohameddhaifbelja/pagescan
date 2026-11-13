@@ -43,7 +43,7 @@ class WorkspaceHeader extends StatelessWidget {
             semanticLabel: 'Back to library',
             onPressed: onBack,
           ),
-          Expanded(child: _title(large, large ? pill : null)),
+          Expanded(child: _title(large ? pill : null)),
           if (!large) pill,
         ],
       ),
@@ -51,7 +51,7 @@ class WorkspaceHeader extends StatelessWidget {
   }
 
   /// The name and save line, with [pill] under them when large text leaves no room beside.
-  Widget _title(bool large, Widget? pill) {
+  Widget _title(Widget? pill) {
     final saved = savedAgo(document.updatedAt, DateTime.now());
     return TapSurface(
       decoration: const BoxDecoration(borderRadius: AppRadius.r12),
@@ -70,7 +70,7 @@ class WorkspaceHeader extends StatelessWidget {
                 Flexible(
                   child: Text(
                     document.name,
-                    maxLines: large ? 2 : 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: AppType.title.copyWith(color: AppColors.ink),
                   ),

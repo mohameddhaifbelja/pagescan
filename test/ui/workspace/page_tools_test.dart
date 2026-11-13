@@ -120,4 +120,22 @@ void main() {
     expect(y('Turn right'), greaterThan(y('Corners')));
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
   });
+
+  for (final (width, scale) in [
+    for (final width in [320.0, 360.0, 393.0, 412.0])
+      for (final scale in [1.0, 1.15, 1.3, 1.5, 2.0]) (width, scale),
+  ]) {
+    testWidgets('every label shows in full at $width px, text scale $scale', (
+      tester,
+    ) async {
+      await loadAppFont();
+      phone(tester, width: width, textScale: scale);
+      for (final filter in ScanFilter.values) {
+        await pumpTools(tester, realPage(dir, 'a', filter: filter));
+
+        expect(tester.takeException(), isNull);
+        expectWhole(tester, [...filters, ...tools]);
+      }
+    });
+  }
 }

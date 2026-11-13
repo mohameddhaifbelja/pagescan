@@ -298,6 +298,20 @@ void main() {
     },
   );
 
+  testWidgets('another change before the screen is gone leaves only once', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a']);
+
+    await h.store.delete(h.doc.id);
+    await tester.pump();
+    await h.store.create(name: 'Other');
+    await tester.pump();
+
+    expect(h.calls, ['back']);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
   test('savedAgo reads the save time in words', () {
     final now = DateTime(2026, 11, 13, 12);
     String ago(Duration d) => savedAgo(now.subtract(d), now);
@@ -568,6 +582,42 @@ void main() {
     expect(find.text('Rename document'), findsOneWidget);
   });
 
+  testWidgets('the keyboard over a selected page at text scale 1.5 fits', (
+    tester,
+  ) async {
+    await loadAppFont();
+    await h.pump(tester, ['a', 'b', 'c']);
+    phone(tester, width: 320, textScale: 1.5);
+    await tester.tap(tile('a'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Rent contract'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Rename document'), findsOneWidget);
+  });
+
+  for (final width in [320.0, 360.0, 393.0, 412.0]) {
+    for (final scale in [1.0, 1.15, 1.3, 1.5]) {
+      testWidgets(
+        'name and bottom bar show in full at $width px, scale $scale',
+        (tester) async {
+          await loadAppFont();
+          await h.pump(tester, ['a', 'b']);
+          phone(tester, width: width, textScale: scale);
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expectWhole(tester, ['Rent contract', 'Finish', 'Review and export']);
+        },
+      );
+    }
+  }
+
   testWidgets('fits 320 wide at text scale 2 with labelled 48 tap targets', (
     tester,
   ) async {
@@ -771,5 +821,28 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(h.calls, isEmpty);
     expect(tile('a'), findsOneWidget);
+  });
+
+  testWidgets('a reload overtaken by a newer one fails quietly', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a']);
+    final hold = Completer<void>();
+    final current = await h.stored();
+    h.store
+      ..holdNextGet = hold
+      ..failNextGet = const FileSystemException('Permission denied');
+    await h.store.save(current.rename('Lease'));
+    await tester.pump();
+    expect(h.store.holdNextGet, isNull);
+    await writeBehind(h.store, h.doc.id, (d) => d.rename('Lease 2'));
+    await tester.pump();
+
+    hold.complete();
+    await tester.pump();
+
+    expect(find.text('Lease 2'), findsOneWidget);
+    expect(find.textContaining('Could not'), findsNothing);
+    expect(h.calls, isEmpty);
   });
 }
