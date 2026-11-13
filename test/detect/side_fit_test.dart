@@ -62,9 +62,9 @@ void main() {
     expect(fitSide(_a, _b, boundary), isNull);
   });
 
-  test('bends a side bowed 10% of its length, gives null at 20%', () {
-    expect(fitSide(_a, _b, _boundary((t) => 40 * sin(pi * t))), isNotEmpty);
-    expect(fitSide(_a, _b, _boundary((t) => 80 * sin(pi * t))), isNull);
+  test('bends a side bowed 11.75% of its length, gives null at 16%', () {
+    expect(fitSide(_a, _b, _boundary((t) => 47 * sin(pi * t))), isNotEmpty);
+    expect(fitSide(_a, _b, _boundary((t) => 64 * sin(pi * t))), isNull);
   });
 
   test('fits a side traced along 65% of it, gives null at 55%', () {
