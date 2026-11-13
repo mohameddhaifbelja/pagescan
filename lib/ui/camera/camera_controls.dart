@@ -28,32 +28,30 @@ class CaptureModeSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: AppColors.onDarkSurface,
-          borderRadius: AppRadius.r16,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final option in CaptureMode.values) _segment(option),
-            ],
-          ),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.onDarkSurface,
+        borderRadius: AppRadius.r16,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final option in CaptureMode.values)
+              Flexible(child: _segment(option)),
+          ],
         ),
       ),
     );
   }
 
-  // The outer padding keeps the tap target 48 high around the 40 high pill.
+  // The vertical padding keeps the tap target 48 high around the 40 high pill; only the label shrinks to fit.
   Widget _segment(CaptureMode option) {
     final on = option == mode;
     return TapSurface(
       selected: on,
-      decoration: const BoxDecoration(),
+      decoration: const BoxDecoration(borderRadius: AppRadius.r16),
       onPressed: () => onChanged(option),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpace.s4),
@@ -65,11 +63,14 @@ class CaptureModeSwitch extends StatelessWidget {
             color: on ? AppColors.onDark : null,
             borderRadius: AppRadius.r12,
           ),
-          child: Text(
-            option.label,
-            style: on
-                ? AppType.label.copyWith(color: AppColors.ink)
-                : AppType.bodySmall.copyWith(color: AppColors.onDarkMuted),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              option.label,
+              style: on
+                  ? AppType.label.copyWith(color: AppColors.ink)
+                  : AppType.bodySmall.copyWith(color: AppColors.onDarkMuted),
+            ),
           ),
         ),
       ),
@@ -282,8 +283,8 @@ class CameraFailureView extends StatelessWidget {
                   ),
                 ],
               ),
-            SizedBox(
-              height: 48,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
               child: TapSurface(
                 decoration: const BoxDecoration(borderRadius: AppRadius.r12),
                 onPressed: onImport,
@@ -293,6 +294,7 @@ class CameraFailureView extends StatelessWidget {
                     widthFactor: 1,
                     child: Text(
                       'Import a photo instead',
+                      textAlign: TextAlign.center,
                       style: AppType.label.copyWith(color: AppColors.onDark),
                     ),
                   ),
