@@ -9,7 +9,7 @@ import 'package:pagescan/ui/workspace/page_grid.dart';
 import 'package:pagescan/ui/workspace/preview_cache.dart';
 
 import '../widgets/host.dart';
-import 'app_font.dart';
+import '../app_font.dart';
 import 'fakes.dart';
 import 'finders.dart';
 

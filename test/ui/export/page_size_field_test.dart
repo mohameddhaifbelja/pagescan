@@ -6,7 +6,7 @@ import 'package:pagescan/core/model/page_size_choice.dart';
 import 'package:pagescan/ui/export/page_size_field.dart';
 
 import '../widgets/host.dart';
-import 'app_font.dart';
+import '../app_font.dart';
 
 Future<List<PageSizeChoice>> pumpField(
   WidgetTester tester, {

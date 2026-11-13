@@ -1,26 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/ui/library/document_tiles.dart';
 import 'package:pagescan/ui/library/library_bottom_bar.dart';
 import 'package:pagescan/ui/theme/tokens.dart';
 
+import '../app_font.dart';
 import '../widgets/host.dart';
 import 'library_host.dart';
 
 void main() {
-  setUpAll(
-    () =>
-        (FontLoader(AppType.fontFamily)
-              ..addFont(
-                rootBundle.load('assets/fonts/PlusJakartaSans-Medium.ttf'),
-              )
-              ..addFont(
-                rootBundle.load('assets/fonts/PlusJakartaSans-Bold.ttf'),
-              ))
-            .load(),
-  );
+  setUpAll(loadAppFont);
 
   for (final (width, scale) in [
     (320.0, 1.0),

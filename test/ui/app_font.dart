@@ -1,0 +1,62 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pagescan/ui/theme/tokens.dart';
+
+/// Loads Plus Jakarta Sans so text measures as it will on a phone.
+Future<void> loadAppFont() async {
+  await (FontLoader(AppType.fontFamily)
+        ..addFont(rootBundle.load('assets/fonts/PlusJakartaSans-Medium.ttf'))
+        ..addFont(rootBundle.load('assets/fonts/PlusJakartaSans-Bold.ttf')))
+      .load();
+}
+
+/// Expects every one of [labels] to show in full, without ellipsis or a missing line.
+void expectWhole(WidgetTester tester, Iterable<String> labels) {
+  for (final label in labels) {
+    final paragraph = tester.renderObject<RenderParagraph>(find.text(label));
+    expect(paragraph.didExceedMaxLines, isFalse, reason: label);
+  }
+}
+
+/// Shows the next pumped frame [width] logical pixels wide at [textScale].
+void phone(WidgetTester tester, {required double width, double textScale = 1}) {
+  tester.view
+    ..physicalSize = Size(width, 640)
+    ..devicePixelRatio = 1;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+}
+
+/// The phone widths every layout grid covers, in logical pixels.
+const phoneWidths = [320.0, 360.0, 393.0, 412.0];
+
+/// The text scales every layout grid covers.
+const textScales = [1.0, 1.15, 1.3, 1.5, 2.0];
+
+/// Expects no overflow, and every text [within] (default: the screen) whole: no lost line, no word broken across lines.
+void expectNothingCut(WidgetTester tester, {Finder? within}) {
+  expect(tester.takeException(), isNull);
+  final texts = within == null
+      ? find.byType(RichText)
+      : find.descendant(of: within, matching: find.byType(RichText));
+  for (final p in tester.renderObjectList<RenderParagraph>(texts)) {
+    final text = p.text.toPlainText();
+    expect(p.didExceedMaxLines, isFalse, reason: '"$text" lost a line');
+    for (final word in text.split(RegExp(r'\s+'))) {
+      final painter = TextPainter(
+        text: TextSpan(text: word, style: p.text.style),
+        textDirection: TextDirection.ltr,
+        textScaler: p.textScaler,
+      )..layout();
+      expect(
+        painter.width,
+        lessThanOrEqualTo(p.size.width + 0.5),
+        reason: '"$word" in "$text" is broken across lines',
+      );
+      painter.dispose();
+    }
+  }
+}

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/ui/theme/tokens.dart';
 import 'package:pagescan/ui/widgets/chip_selector.dart';
 
+import '../app_font.dart';
 import 'host.dart';
 
 enum _Size { auto, a4, letter }
@@ -135,7 +135,7 @@ void main() {
   testWidgets('every filter label shows in full at 320 wide, even selected', (
     tester,
   ) async {
-    await _loadAppFont();
+    await loadAppFont();
     for (final selected in _filterLabels) {
       await tester.pumpWidget(_filters(selected: selected));
 
@@ -147,13 +147,6 @@ void main() {
       }
     }
   });
-}
-
-Future<void> _loadAppFont() async {
-  await (FontLoader(AppType.fontFamily)
-        ..addFont(rootBundle.load('assets/fonts/PlusJakartaSans-Medium.ttf'))
-        ..addFont(rootBundle.load('assets/fonts/PlusJakartaSans-Bold.ttf')))
-      .load();
 }
 
 const _filterLabels = ['Original', 'Enhance', 'Gray', 'B&W'];
