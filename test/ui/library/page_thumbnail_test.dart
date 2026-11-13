@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -146,4 +147,44 @@ void main() {
     expect(find.byType(PaperPlaceholder), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  for (final (label, first, second, shown) in [
+    (
+      'a filter change',
+      (filter: ScanFilter.grayscale, turns: 0),
+      (filter: ScanFilter.blackWhite, turns: 0),
+      '_blackWhite_0_',
+    ),
+    (
+      'a turn change',
+      (filter: ScanFilter.grayscale, turns: 1),
+      (filter: ScanFilter.grayscale, turns: 2),
+      '_grayscale_2_',
+    ),
+  ]) {
+    testWidgets('$label during a render shows the new preview', (tester) async {
+      final gate = Completer<void>();
+      final flattener = WritingFlattener()..gate = gate;
+      final previews = PreviewCache(
+        flattener: flattener,
+        directory: Directory('${dir.path}/previews-$label'),
+      );
+      final flat = writePng(dir, 40, 60);
+      DocPage page(({ScanFilter filter, int turns}) look) =>
+          pageAt(flat, filter: look.filter, quarterTurns: look.turns);
+      await pumpThumbnail(tester, page(first), previews: previews);
+      await pumpThumbnail(tester, page(second), previews: previews);
+      await tester.runAsync(() async {
+        gate.complete();
+        await previews.render(page(second));
+      });
+      await tester.pump();
+
+      expect(shownPath(tester), contains(shown));
+      expect(
+        [for (final r in flattener.renders) (r.filter, r.quarterTurns)],
+        [(first.filter, first.turns), (second.filter, second.turns)],
+      );
+    });
+  }
 }
