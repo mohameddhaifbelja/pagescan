@@ -102,10 +102,22 @@ void main() {
 
     await tester.tap(tile('c'));
     await tester.pump();
+    await tester.tap(find.text('Turn right'));
+    final previewsOfC = Directory('${root.path}/previews/c');
+    for (var round = 0; round < 100 && !previewsOfC.existsSync(); round++) {
+      await settle(tester);
+    }
+    expect(previewsOfC.existsSync(), isTrue);
     await tester.tap(find.text('Delete'));
-    await settle(tester);
+    for (var round = 0; round < 10; round++) {
+      await settle(tester);
+    }
     final c = seeded.pages[2];
     expect(File(c.flatPath).existsSync(), isTrue);
+    final duringUndo = await tester.runAsync<ScanDocument?>(
+      () => FileDocumentStore(root).get(seeded.id),
+    );
+    expect(duringUndo!.pages, hasLength(3));
 
     await outlastUndo(tester);
     late ScanDocument reopened;
@@ -118,13 +130,15 @@ void main() {
         c.flatPath,
         c.originalPath!,
       ].any((path) => File(path).existsSync());
-      if (reopened.pages.length < 3 && filesGone) break;
+      final previewsGone = !previewsOfC.existsSync();
+      if (reopened.pages.length < 3 && filesGone && previewsGone) break;
     }
     expect([for (final p in reopened.pages) p.id], ['a', 'b']);
     expect(reopened.pages.first.filter, ScanFilter.enhance);
     expect(reopened.pages.first.quarterTurns, 1);
     expect(File(c.flatPath).existsSync(), isFalse);
     expect(File(c.originalPath!).existsSync(), isFalse);
+    expect(previewsOfC.existsSync(), isFalse);
     expect(find.text('2 pages · saved a moment ago'), findsOneWidget);
   });
 }

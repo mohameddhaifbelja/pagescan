@@ -17,6 +17,9 @@ class CheckingStore extends InMemoryDocumentStore {
 
   var staleSaves = 0;
 
+  /// The page ids of each document as last saved.
+  final savedIds = <String, List<String>>{};
+
   /// Runs once, after the next successful save and before it returns.
   Future<void> Function()? afterSave;
 
@@ -51,7 +54,7 @@ class CheckingStore extends InMemoryDocumentStore {
     if (failure != null) throw failure;
     try {
       if (staleEveryTime) throw StateError('stale save of ${document.id}');
-      final saved = await super.save(document);
+      final saved = _keep(await super.save(document));
       final after = afterSave;
       afterSave = null;
       await after?.call();
@@ -65,17 +68,24 @@ class CheckingStore extends InMemoryDocumentStore {
   /// Puts [document] in the store as it is, for test setup.
   Future<ScanDocument> seed(ScanDocument document) async {
     final created = await create(name: document.name);
-    return super.save(
-      ScanDocument(
-        id: created.id,
-        name: document.name,
-        createdAt: created.createdAt,
-        updatedAt: created.updatedAt,
-        pageSize: document.pageSize,
-        status: document.status,
-        pages: document.pages,
+    return _keep(
+      await super.save(
+        ScanDocument(
+          id: created.id,
+          name: document.name,
+          createdAt: created.createdAt,
+          updatedAt: created.updatedAt,
+          pageSize: document.pageSize,
+          status: document.status,
+          pages: document.pages,
+        ),
       ),
     );
+  }
+
+  ScanDocument _keep(ScanDocument saved) {
+    savedIds[saved.id] = [for (final p in saved.pages) p.id];
+    return saved;
   }
 }
 

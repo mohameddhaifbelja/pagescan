@@ -373,6 +373,93 @@ void main() {
     expect((await h.stored()).pages.single.filter, ScanFilter.enhance);
   });
 
+  for (final route in ['export', 'add 1', 'corners c', 'retake c', 'back']) {
+    testWidgets('$route during the undo window first saves the removal', (
+      tester,
+    ) async {
+      await h.pump(tester, ['a', 'b', 'c']);
+      await tester.tap(tile('b'));
+      await tester.pump();
+      await tester.tap(find.text('Delete'));
+      await tester.pump();
+      if (route.endsWith(' c')) {
+        await tester.tap(tile('c'));
+        await tester.pump();
+      }
+
+      await tester.tap(switch (route) {
+        'export' => find.text('Review and export'),
+        'add 1' => addTile,
+        'corners c' => find.text('Corners'),
+        'retake c' => find.text('Retake'),
+        _ => find.bySemanticsLabel('Back to library'),
+      });
+      await tester.pumpAndSettle();
+
+      expect(h.calls, [route]);
+      expect(h.idsAtCall, [
+        ['a', 'c'],
+      ]);
+      expect(find.text('Page 2 deleted'), findsNothing);
+    });
+  }
+
+  testWidgets(
+    'system back during the undo window saves the removal, then leaves',
+    (tester) async {
+      await h.pump(tester, ['a', 'b']);
+      await tester.tap(tile('b'));
+      await tester.pump();
+      await tester.tap(find.text('Delete'));
+      await tester.pump();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(h.calls, ['back']);
+      expect(h.idsAtCall, [
+        ['a'],
+      ]);
+    },
+  );
+
+  testWidgets('finish during the undo window saves the removal first', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b']);
+    await tester.tap(tile('b'));
+    await tester.pump();
+    await tester.tap(find.text('Delete'));
+    await tester.pump();
+
+    await tester.tap(find.text('Finish'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Finish'));
+    await tester.pumpAndSettle();
+
+    final stored = await h.stored();
+    expect(stored.status, DocumentStatus.finished);
+    expect([for (final p in stored.pages) p.id], ['a']);
+    expect(find.text('Page 2 deleted'), findsNothing);
+  });
+
+  testWidgets('a removal that cannot be saved shows the page again', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b']);
+    await tester.tap(tile('b'));
+    await tester.pump();
+    await tester.tap(find.text('Delete'));
+    await tester.pump();
+
+    h.store.failNextSave = const FileSystemException('disk full');
+    await outlastUndo(tester);
+
+    expect(tile('b'), findsOneWidget);
+    expect(await h.storedIds(), ['a', 'b']);
+    expect(find.text('Could not save the change. disk full'), findsOneWidget);
+  });
+
   testWidgets('deleting the last page shows the empty state', (tester) async {
     await h.pump(tester, ['a']);
     await tester.tap(tile('a'));

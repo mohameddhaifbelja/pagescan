@@ -20,6 +20,9 @@ class Harness {
   final store = CheckingStore();
   final flattener = WritingFlattener();
   final calls = <String>[];
+
+  /// The page ids stored when each of [calls] was made.
+  final idsAtCall = <List<String>>[];
   late ScanDocument doc;
 
   /// Seeds a document holding pages [ids] and shows its workspace.
@@ -54,15 +57,20 @@ class Harness {
           flattener: flattener,
           previewDirectory: Directory('${dir.path}/previews'),
           documentId: doc.id,
-          onBack: () => calls.add('back'),
-          onAddPage: (after) => calls.add('add $after'),
-          onRetake: (id) => calls.add('retake $id'),
-          onRedoCorners: (id) => calls.add('corners $id'),
-          onReviewExport: () => calls.add('export'),
+          onBack: () => _call('back'),
+          onAddPage: (after) => _call('add $after'),
+          onRetake: (id) => _call('retake $id'),
+          onRedoCorners: (id) => _call('corners $id'),
+          onReviewExport: () => _call('export'),
         ),
       ),
     );
     await tester.pump();
+  }
+
+  void _call(String call) {
+    calls.add(call);
+    idsAtCall.add(store.savedIds[doc.id]!);
   }
 
   /// What the store holds now.

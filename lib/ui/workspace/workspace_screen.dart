@@ -113,16 +113,18 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     widget.onBack();
   }
 
-  /// Shows [edit] at once and saves it on top of whatever the store holds, one save at a time; once all saves are done, shows what is stored.
-  Future<void> _apply(DocumentEdit edit) async {
+  /// Shows [edit] at once and saves it on top of whatever the store holds, one save at a time; once all saves are done, shows what is stored; true when [edit] was saved.
+  Future<bool> _apply(DocumentEdit edit) async {
     if (mounted) setState(() => _document = edit(_document!));
     _pendingSaves++;
     final save = _saves.then(
       (_) => saveEdit(widget.store, widget.documentId, edit),
     );
     _saves = save.then<void>((_) {}, onError: (Object _) {});
+    var saved = false;
     try {
       await save;
+      saved = true;
     } on StateError {
       if (mounted) _tell(saveFailed);
     } on FileSystemException catch (error) {
@@ -131,6 +133,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       _pendingSaves--;
     }
     if (mounted && _pendingSaves == 0) await _reload();
+    return saved;
   }
 
   void _tell(String message) {
@@ -162,18 +165,41 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         )
         .closed
         .then((reason) {
-          if (reason == SnackBarClosedReason.action) return;
-          _apply(onPage(page.id, (d) => d.removePage(page.id)));
+          if (reason != SnackBarClosedReason.action) _remove(page.id);
         });
+  }
+
+  /// Saves the removal of page [pageId] if it is still in its undo window; a failed save shows the page again.
+  Future<void> _remove(String pageId) async {
+    if (!_deleting.remove(pageId)) return;
+    if (await _apply(onPage(pageId, (d) => d.removePage(pageId)))) {
+      _previews.forget(pageId);
+    }
+  }
+
+  /// Closes every undo window, saves the removals and waits for all saves, so the next screen reads what this one shows.
+  Future<void> _saveRemovals() async {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    await Future.wait([
+      for (final id in [..._deleting]) _remove(id),
+    ]);
+    await _saves;
+  }
+
+  /// Runs [go] once every removal is saved.
+  Future<void> _leaveFor(VoidCallback go) async {
+    await _saveRemovals();
+    if (mounted) go();
   }
 
   void _select(String pageId) =>
       setState(() => _selectedId = _selectedId == pageId ? null : pageId);
 
-  void _addPage(ScanDocument document) {
-    final selected = document.pages.indexWhere((p) => p.id == _selectedId);
-    widget.onAddPage(selected == -1 ? document.pages.length - 1 : selected);
-  }
+  Future<void> _addPage() => _leaveFor(() {
+    final pages = _document!.pages;
+    final selected = pages.indexWhere((p) => p.id == _selectedId);
+    widget.onAddPage(selected == -1 ? pages.length - 1 : selected);
+  });
 
   Future<void> _rename(ScanDocument document) async {
     final name = await showRenameDialog(context, document.name);
@@ -183,19 +209,26 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
   Future<void> _finish() async {
     if (!await confirmFinish(context) || !mounted) return;
+    await _saveRemovals();
     await _apply((d) => d.finish());
   }
 
   @override
   Widget build(BuildContext context) {
     final document = _document;
-    return Scaffold(
-      backgroundColor: AppColors.ground,
-      resizeToAvoidBottomInset: false,
-      body: SafeArea(
-        child: document == null
-            ? const Center(child: CircularProgressIndicator())
-            : _workspace(document),
+    return PopScope(
+      canPop: _deleting.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leaveFor(widget.onBack);
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.ground,
+        resizeToAvoidBottomInset: false,
+        body: SafeArea(
+          child: document == null
+              ? const Center(child: CircularProgressIndicator())
+              : _workspace(document),
+        ),
       ),
     );
   }
@@ -211,7 +244,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     final header = WorkspaceHeader(
       document: document,
       pageCount: pages.length,
-      onBack: widget.onBack,
+      onBack: () => _leaveFor(widget.onBack),
       onRename: () => _rename(document),
     );
     final tools = _padded(
@@ -223,7 +256,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       children: [
         if (!large || pages.isEmpty) header,
         if (pages.isEmpty)
-          Expanded(child: EmptyWorkspace(onAdd: () => _addPage(document)))
+          Expanded(child: EmptyWorkspace(onAdd: _addPage))
         else ...[
           Expanded(
             child: ListView(
@@ -236,7 +269,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                     previews: _previews,
                     onTap: _select,
                     onMove: (id, before) => _apply(moveBefore(id, before)),
-                    onAdd: () => _addPage(document),
+                    onAdd: _addPage,
                   ),
                 ),
                 _padded(
@@ -264,8 +297,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   Widget _tools(DocPage page, int number) => PageTools(
     page: page,
     onFilter: (f) => _apply(onPage(page.id, (d) => d.setFilter(page.id, f))),
-    onCorners: () => widget.onRedoCorners(page.id),
-    onRetake: () => widget.onRetake(page.id),
+    onCorners: () => _leaveFor(() => widget.onRedoCorners(page.id)),
+    onRetake: () => _leaveFor(() => widget.onRetake(page.id)),
     onTurnLeft: () => _apply(onPage(page.id, (d) => d.rotatePageLeft(page.id))),
     onTurnRight: () =>
         _apply(onPage(page.id, (d) => d.rotatePageRight(page.id))),
@@ -276,7 +309,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   Widget _bottomBar(bool hasPages, DocumentStatus status) {
     final review = ArrowButton(
       label: 'Review and export',
-      onPressed: hasPages ? widget.onReviewExport : null,
+      onPressed: hasPages ? () => _leaveFor(widget.onReviewExport) : null,
     );
     final finish = status == DocumentStatus.draft
         ? TintButton(label: 'Finish', onPressed: hasPages ? _finish : null)
