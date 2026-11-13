@@ -88,6 +88,32 @@ void main() {
     }
   });
 
+  test('a decoder failure keeps the decoder stack trace', () {
+    final path = '${dir.path}/empty.jpg';
+    File(path).writeAsBytesSync(const []);
+    try {
+      readRgb(path);
+      fail('read an empty file');
+    } on FlattenException catch (_, stack) {
+      expect(stack.toString(), contains('package:image/'));
+    }
+  });
+
+  test('a header declaring over 50 MP is rejected without decoding', () {
+    final jpeg = img.encodeJpg(img.Image(width: 8, height: 8));
+    var sof = 2;
+    while (jpeg[sof] != 0xFF || jpeg[sof + 1] != 0xC0) {
+      sof++;
+    }
+    // Height then width, big-endian, after marker, length and precision.
+    jpeg.setAll(sof + 5, [6400 >> 8, 6400 & 0xFF, 8000 >> 8, 8000 & 0xFF]);
+    final path = '${dir.path}/huge.jpg';
+    File(path).writeAsBytesSync(jpeg);
+    final clock = Stopwatch()..start();
+    expect(() => readRgb(path), failsWith(FlattenFailure.sourceUndecodable));
+    expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
+  });
+
   test('writing leaves only the final file', () {
     final path = '${dir.path}/out.jpg';
     writeJpeg(Raster(4, 4, 3, Uint8List(48)), path);

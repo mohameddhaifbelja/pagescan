@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
@@ -19,6 +20,9 @@ final class FlattenException implements Exception {
 
 const _jpegQuality = 95;
 
+/// Larger photos are refused: a tiny file can declare a size that takes gigabytes to decode.
+const _maxPixels = 50000000;
+
 /// Decodes [path] upright to RGB; the decoder's own image is dropped before this returns.
 Raster readRgb(String path) {
   final file = File(path);
@@ -27,12 +31,20 @@ Raster readRgb(String path) {
   }
   final img.Image? decoded;
   try {
-    decoded = img.decodeImage(file.readAsBytesSync());
-  } on Exception catch (e) {
-    throw FlattenException(FlattenFailure.sourceUndecodable, '$path: $e');
-  } on Error catch (e) {
+    decoded = _decodeCapped(file.readAsBytesSync(), path);
+  } on FlattenException {
+    rethrow;
+  } on Exception catch (e, stack) {
+    Error.throwWithStackTrace(
+      FlattenException(FlattenFailure.sourceUndecodable, '$path: $e'),
+      stack,
+    );
+  } on Error catch (e, stack) {
     // image 4.10.2 throws RangeError, StateError, TypeError and LateError on corrupt bytes.
-    throw FlattenException(FlattenFailure.sourceUndecodable, '$path: $e');
+    Error.throwWithStackTrace(
+      FlattenException(FlattenFailure.sourceUndecodable, '$path: $e'),
+      stack,
+    );
   }
   if (decoded == null) {
     throw FlattenException(FlattenFailure.sourceUndecodable, path);
@@ -49,6 +61,20 @@ Raster readRgb(String path) {
     3,
     rgb8.getBytes(order: img.ChannelOrder.rgb),
   );
+}
+
+/// Checks the size the header declares against [_maxPixels] before decoding.
+img.Image? _decodeCapped(Uint8List bytes, String path) {
+  final decoder = img.findDecoderForData(bytes);
+  if (decoder == null) return null;
+  final info = decoder.startDecode(bytes);
+  if (info != null && info.width * info.height > _maxPixels) {
+    throw FlattenException(
+      FlattenFailure.sourceUndecodable,
+      '$path: ${info.width}x${info.height} is over $_maxPixels pixels',
+    );
+  }
+  return decoder.decode(bytes);
 }
 
 /// Encodes [raster] as a JPEG at [path], replacing it only once fully written.
