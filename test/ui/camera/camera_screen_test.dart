@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pagescan/ui/camera/camera_controls.dart';
 import 'package:pagescan/ui/camera/camera_screen.dart';
 import 'package:pagescan/ui/camera/photo_importer.dart';
 import 'package:pagescan/ui/camera/scan_camera.dart';
@@ -14,6 +16,7 @@ class FakeScanCamera implements ScanCamera {
   CameraFailure? failure;
   Completer<void>? gate;
   Completer<void>? pictureGate;
+  String shotPath = '/tmp/shot.jpg';
   int opens = 0;
   int closes = 0;
   bool isOpen = false;
@@ -46,7 +49,7 @@ class FakeScanCamera implements ScanCamera {
   @override
   Future<String> takePicture() async {
     await pictureGate?.future;
-    return '/tmp/shot.jpg';
+    return shotPath;
   }
 
   @override
@@ -75,6 +78,8 @@ class Harness {
   final captured = <String>[];
   final imported = <String>[];
   var done = 0;
+  var closed = 0;
+  var pops = 0;
 
   Future<void> pump(
     WidgetTester tester, {
@@ -96,6 +101,60 @@ class Harness {
     );
     await tester.pump();
   }
+
+  /// The camera pushed over a library route; Close and Done each pop it, as the app wires them.
+  Future<void> pumpOverLibrary(
+    WidgetTester tester, {
+    CaptureMode mode = CaptureMode.single,
+  }) async {
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: navigator,
+        navigatorObservers: [_PopCounter(() => pops++)],
+        home: const Text('library'),
+      ),
+    );
+    navigator.currentState!.push(
+      MaterialPageRoute<void>(
+        builder: (context) => CameraScreen(
+          camera: camera,
+          importer: importer,
+          onCaptured: captured.add,
+          onImported: imported.add,
+          onDone: () {
+            done++;
+            Navigator.pop(context);
+          },
+          onClose: () {
+            closed++;
+            Navigator.pop(context);
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    if (mode == CaptureMode.multiple) {
+      await tester.tap(find.text('Many pages'));
+      await tester.pump();
+    }
+  }
+}
+
+class _PopCounter extends NavigatorObserver {
+  _PopCounter(this.onPop);
+
+  final VoidCallback onPop;
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => onPop();
+}
+
+/// A real temp file standing in for a photo, so deletion can be checked.
+File tempPhoto() {
+  final dir = Directory.systemTemp.createTempSync('camera-screen');
+  addTearDown(() => dir.deleteSync(recursive: true));
+  return File('${dir.path}/photo.jpg')..writeAsBytesSync([1]);
 }
 
 Finder button(String label) => find.bySemanticsLabel(label);
@@ -213,6 +272,101 @@ void main() {
 
     expect(h.captured, hasLength(1));
     expect(h.done, 1);
+  });
+
+  for (final mode in CaptureMode.values) {
+    testWidgets('Close during a pending shot ends once, ${mode.name}', (
+      tester,
+    ) async {
+      final h = Harness();
+      final photo = tempPhoto();
+      h.camera
+        ..shotPath = photo.path
+        ..pictureGate = Completer();
+      await h.pumpOverLibrary(tester, mode: mode);
+
+      await tester.tap(button('Take photo'));
+      await tester.pump();
+      await tester.tap(button('Close camera'));
+      await tester.pump();
+      await tester.tap(button('Close camera'), warnIfMissed: false);
+      h.camera.pictureGate!.complete();
+      await tester.pumpAndSettle();
+
+      expect(h.closed, 1);
+      expect(h.pops, 1);
+      expect(find.text('library'), findsOneWidget);
+      expect(h.captured, isEmpty);
+      expect(h.done, 0);
+      expect(photo.existsSync(), isFalse);
+    });
+  }
+
+  testWidgets('system back during a pending shot drops the late photo', (
+    tester,
+  ) async {
+    final h = Harness();
+    final photo = tempPhoto();
+    h.camera
+      ..shotPath = photo.path
+      ..pictureGate = Completer();
+    await h.pumpOverLibrary(tester);
+
+    await tester.tap(button('Take photo'));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    h.camera.pictureGate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(h.pops, 1);
+    expect(find.text('library'), findsOneWidget);
+    expect(h.captured, isEmpty);
+    expect(h.done, 0);
+    expect(photo.existsSync(), isFalse);
+  });
+
+  testWidgets('a shot landing after the screen went away is deleted', (
+    tester,
+  ) async {
+    final h = Harness();
+    final photo = tempPhoto();
+    await h.pump(tester);
+    h.camera
+      ..shotPath = photo.path
+      ..pictureGate = Completer();
+
+    await tester.tap(button('Take photo'));
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    h.camera.pictureGate!.complete();
+    await tester.pump();
+
+    expect(h.captured, isEmpty);
+    expect(photo.existsSync(), isFalse);
+  });
+
+  testWidgets('a gallery pick returning after Close reports nothing', (
+    tester,
+  ) async {
+    final h = Harness();
+    final photo = tempPhoto();
+    h.importer
+      ..path = photo.path
+      ..gate = Completer();
+    await h.pumpOverLibrary(tester);
+
+    await tester.tap(button('Import from gallery'));
+    await tester.pump();
+    await tester.tap(button('Close camera'));
+    await tester.pump();
+    h.importer.gate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(h.pops, 1);
+    expect(h.imported, isEmpty);
+    expect(h.done, 0);
+    expect(photo.existsSync(), isFalse);
   });
 
   testWidgets('a second gallery tap while picking opens no second picker', (
