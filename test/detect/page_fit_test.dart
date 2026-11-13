@@ -28,6 +28,25 @@ EdgeMap _edges(Iterable<Pt> lit) {
   return EdgeMap(pixels, _w, _h);
 }
 
+/// A grey image of [ground], lit to [shade] inside each convex clockwise polygon in turn.
+Uint8List _gray(int ground, Map<List<Pt>, int> shades) {
+  final pixels = Uint8List(_w * _h)..fillRange(0, _w * _h, ground);
+  for (final MapEntry(key: quad, value: shade) in shades.entries) {
+    for (var y = 0; y < _h; y++) {
+      for (var x = 0; x < _w; x++) {
+        final p = Pt(x.toDouble(), y.toDouble());
+        final inside = [
+          for (var i = 0; i < quad.length; i++)
+            (quad[(i + 1) % quad.length] - quad[i]).x * (p - quad[i]).y -
+                (quad[(i + 1) % quad.length] - quad[i]).y * (p - quad[i]).x,
+        ].every((cross) => cross >= 0);
+        if (inside) pixels[y * _w + x] = shade;
+      }
+    }
+  }
+  return pixels;
+}
+
 double _worstCornerError(PageFit fit, List<Pt> truth) => [
   for (var i = 0; i < 4; i++) fit.corners[i].distanceTo(truth[i]),
 ].reduce(max);
@@ -110,11 +129,28 @@ void main() {
     }
   });
 
-  test('prefers the larger of two supported outlines', () {
+  group('bestPageFit', () {
     const inner = [Pt(120, 110), Pt(290, 125), Pt(275, 370), Pt(105, 350)];
     final edges = _edges([..._trace(_skewed), ..._trace(inner)]);
-    final fit = bestPageFit([_trace(inner), _trace(_skewed)], edges)!;
-    expect(_worstCornerError(fit, _skewed), lessThan(1));
+    final boundaries = [_trace(inner), _trace(_skewed)];
+
+    test('prefers the larger outline when both are as bright', () {
+      final gray = _gray(40, {_skewed: 245});
+      final fit = bestPageFit(boundaries, edges, gray)!;
+      expect(_worstCornerError(fit, _skewed), lessThan(1));
+    });
+
+    test('prefers a clearly brighter page lying on the larger outline', () {
+      final gray = _gray(40, {_skewed: 190, inner: 245});
+      final fit = bestPageFit(boundaries, edges, gray)!;
+      expect(_worstCornerError(fit, inner), lessThan(1));
+    });
+
+    test('keeps the larger outline when the inner one is barely brighter', () {
+      final gray = _gray(40, {_skewed: 220, inner: 245});
+      final fit = bestPageFit(boundaries, edges, gray)!;
+      expect(_worstCornerError(fit, _skewed), lessThan(1));
+    });
   });
 
   test('normalises the outline to the working image', () {

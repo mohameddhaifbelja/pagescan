@@ -29,6 +29,21 @@ const _onLinePx = 2.0;
 /// How far past the hull corner, as a share of the side, the straight run may extend.
 const _cornerSearchShare = 0.1;
 
+/// A nested page covers at most this share of the outer one, so the inner and outer trace of one edge do not count.
+const _maxNestedShare = 0.8;
+
+/// How much brighter, in grey levels, a nested page must be than the ring around it to count as a page on a desk.
+const _brighterBy = 30;
+
+/// A nested page keeps this share of the outer page's size away from its sides, so a lit part of the page is not taken for a page on it.
+const _nestedMarginShare = 0.05;
+
+/// Points sampled along the middle of each nested side.
+const _sideSamples = 13;
+
+/// How far either side of a nested page's side its brightness is sampled.
+const _sideProbePx = 6.0;
+
 /// The share of a side at each end left out of its support, where corners round off.
 const _cornerTrim = 0.08;
 
@@ -83,13 +98,65 @@ class PageFit {
 }
 
 /// The best-scoring page among traced [boundaries], or null when none looks like a page.
-PageFit? bestPageFit(Iterable<List<Pt>> boundaries, EdgeMap edges) {
-  PageFit? best;
-  for (final boundary in boundaries) {
-    final fit = fitPage(boundary, edges);
-    if (fit != null && (best == null || fit.score > best.score)) best = fit;
+///
+/// A page lying inside it and clearly brighter than the ring around it wins instead: a page on a desk.
+PageFit? bestPageFit(
+  Iterable<List<Pt>> boundaries,
+  EdgeMap edges,
+  Uint8List gray,
+) {
+  final fits = [for (final boundary in boundaries) ?fitPage(boundary, edges)]
+    ..sort((a, b) => b.score.compareTo(a.score));
+  if (fits.isEmpty) return null;
+  var best = fits.first;
+  for (final inner in fits.skip(1)) {
+    if (_liesOn(inner, best, gray, edges.width)) best = inner;
   }
   return best;
+}
+
+/// True when [inner] sits well inside [outer], covers at most [_maxNestedShare] of it, and every side of it is [_brighterBy] brighter within than without.
+bool _liesOn(PageFit inner, PageFit outer, Uint8List gray, int width) {
+  final (a, b) = (inner.corners, outer.corners);
+  if (polygonArea(a) > _maxNestedShare * polygonArea(b)) return false;
+  final margin = _nestedMarginShare * sqrt(polygonArea(b));
+  final rim = [...b, b.first];
+  if (!a.every((p) => _inside(p, b) && distanceToPolyline(p, rim) > margin)) {
+    return false;
+  }
+  final centre = a.reduce((p, q) => p + q) * (1 / a.length);
+  for (var i = 0; i < a.length; i++) {
+    final (from, to) = (a[i], a[(i + 1) % a.length]);
+    final d = to - from;
+    var normal = Pt(-d.y, d.x) * (_sideProbePx / d.magnitude);
+    if ((centre - from).x * normal.x + (centre - from).y * normal.y < 0) {
+      normal = normal * -1.0;
+    }
+    var contrast = 0;
+    for (var k = 0; k < _sideSamples; k++) {
+      final p = from + d * (0.2 + 0.6 * k / (_sideSamples - 1));
+      contrast +=
+          _grayAt(gray, width, p + normal) - _grayAt(gray, width, p - normal);
+    }
+    if (contrast < _brighterBy * _sideSamples) return false;
+  }
+  return true;
+}
+
+/// The grey level of the pixel nearest [p], held inside the image.
+int _grayAt(Uint8List gray, int width, Pt p) {
+  final x = p.x.round().clamp(0, width - 1);
+  final y = p.y.round().clamp(0, gray.length ~/ width - 1);
+  return gray[y * width + x];
+}
+
+/// True when [p] lies inside the clockwise convex [quad].
+bool _inside(Pt p, List<Pt> quad) {
+  for (var i = 0; i < quad.length; i++) {
+    final (a, b) = (quad[i], quad[(i + 1) % quad.length]);
+    if ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) < 0) return false;
+  }
+  return true;
 }
 
 /// Fits a page to one traced [boundary]: a large, convex, page-shaped quad whose sides the [edges] support.

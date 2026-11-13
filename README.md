@@ -102,6 +102,62 @@ adb install -r build/app/outputs/flutter-apk/app-debug.apk
 first, which wipes the app's data, including exported PDFs. Add `-d <device>` to either `flutter`
 command to choose a device. Emulators work too.
 
+## Page detector
+
+`OpenCvPageDetector` (`lib/detect/`) finds the page with `opencv_dart` 2.2.2
+(OpenCV 4.13, imgproc and imgcodecs only). OpenCV calls stay in
+`cv_trace.dart`: decode at reduced size, median blur, Canny at two threshold
+pairs, dilate, contours. The decisions are plain Dart and unit-tested:
+`page_fit.dart` scores each traced boundary (area, corner angles, edge pixels
+along each side against clutter beside it, at most one side on the frame
+border) and returns null when nothing qualifies; `side_fit.dart` adds one to
+three control points to a side that bows. Calls run on a background isolate.
+
+The package compiles OpenCV from source on the first build of each target,
+including the Linux host build that `flutter test` needs. Measured on this
+laptop: first arm64 release build 912 s, rebuild 47 s; first host test run
+about 18 minutes. `libdartcv.so` adds 11.5 MB to the arm64 APK.
+
+dartcv4 2.2.2 has the use-after-free of opencv_dart issue #464 (fixed on its
+main branch, not yet released). `cv_trace.dart` avoids the affected calls
+(`GaussianBlur`, `resize`, `getStructuringElement`) and holds the struct
+arguments it passes to `dilate` until the call returns. Upgrade once a
+release carries the fix.
+
+When one candidate lies well inside another and every one of its sides is
+clearly brighter within than without, the inner one wins: a white page on a
+light desk that is itself fully in frame. Known limits, from the synthetic
+scenes: a page with a folded (dog-eared) corner gives null; corners are found
+on the decoded image (about 1000 px tall for a camera photo), not refined at
+full resolution. It has not yet seen a real photo or run on a phone.
+
+### Measuring it on real photos
+
+Put the photos in one folder with a `truth.json` beside them:
+
+```json
+{
+  "tolerance_px": 30,
+  "photos": [
+    {"file": "IMG_001.jpg", "width": 3072, "height": 4080,
+     "corners": [[412, 380], [2650, 455], [2700, 3720], [350, 3650]]},
+    {"file": "IMG_002.jpg", "width": 3072, "height": 4080, "corners": null}
+  ]
+}
+```
+
+`width`, `height` and `corners` are pixels of the photo as it is viewed
+(EXIF rotation applied), corners in any order; `null` means the photo shows
+no page and passes only when nothing is found. Then run:
+
+```sh
+tool/flutter.sh test tool/eval_photos_test.dart --dart-define=truth=/abs/path/truth.json
+```
+
+It prints PASS or FAIL per photo with the worst corner miss in pixels, then
+the hit rate, and fails below the 90% bar. `test/detect/fixtures/eval/` is a
+three-photo example.
+
 ## Known limits
 
 - Tested on an Android 14 emulator only, never on a real Pixel 7.

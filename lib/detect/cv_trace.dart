@@ -15,8 +15,8 @@ const _minBoundaryShare = 1.0;
 /// Below this longest side a photo is read at full size; above, at the largest reduction that keeps it.
 const _minWorkingSide = 640;
 
-/// The edges and boundaries one OpenCV pass finds in a grayscale image.
-typedef Trace = ({List<List<Pt>> boundaries, EdgeMap edges});
+/// The edges and boundaries one OpenCV pass finds in a grayscale image, and a copy of its pixels.
+typedef Trace = ({List<List<Pt>> boundaries, EdgeMap edges, Uint8List gray});
 
 /// Reads the photo at [path] as grayscale, upright per its EXIF tag, shrunk by the JPEG decoder; null when unreadable.
 cv.Mat? readGray(String path) {
@@ -80,7 +80,11 @@ Trace traceGray(cv.Mat gray) {
     smooth.dispose();
     kernel.dispose();
   }
-  return (boundaries: boundaries, edges: EdgeMap(union, width, height));
+  return (
+    boundaries: boundaries,
+    edges: EdgeMap(union, width, height),
+    gray: Uint8List.fromList(gray.data),
+  );
 }
 
 /// Dilates by [kernel], holding the anchor and border value until the native call is done (opencv_dart issue #464).
