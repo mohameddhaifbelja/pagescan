@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/testing/fakes.dart';
 import 'package:pagescan/ui/library/library_screen.dart';
 import 'package:pagescan/ui/theme/app_theme.dart';
+import 'package:pagescan/ui/workspace/preview_cache.dart';
 
 import 'seed.dart';
 
@@ -22,6 +23,7 @@ Future<Calls> pumpLibrary(
   double textScale = 1,
   bool settings = true,
   bool settle = true,
+  PreviewCache? previews,
 }) async {
   tester.view.physicalSize = Size(width, height) * tester.view.devicePixelRatio;
   addTearDown(tester.view.reset);
@@ -42,6 +44,7 @@ Future<Calls> pumpLibrary(
         onImport: () => calls.log.add('import'),
         onOpenDocument: (id) => calls.log.add('open $id'),
         onSettings: settings ? () => calls.log.add('settings') : null,
+        previews: previews,
       ),
     ),
   );
