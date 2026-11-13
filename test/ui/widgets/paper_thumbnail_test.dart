@@ -44,4 +44,17 @@ void main() {
     );
     expect(shadows, containsAll(AppShadows.raised));
   });
+
+  testWidgets('a selected thumbnail is announced as selected', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      host(const PaperThumbnail(selected: true, child: _page)),
+    );
+
+    expect(
+      tester.getSemantics(find.byType(PaperThumbnail)),
+      isSemantics(isSelected: true),
+    );
+    semantics.dispose();
+  });
 }
