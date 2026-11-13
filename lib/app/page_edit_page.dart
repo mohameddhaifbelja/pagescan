@@ -70,8 +70,8 @@ class _PageEditPageState extends State<PageEditPage> {
   Future<PageOutline?> _detect() async {
     try {
       return await widget.detector.detect(widget.photoPath);
-    } on UnreadableImageException catch (e) {
-      debugPrint('Detection could not read the photo: $e');
+    } on UnreadableImageException {
+      debugPrint('Detection could not read the photo.');
       _tell(
         'Could not look for the page in this photo. Drag the corners yourself.',
       );
@@ -101,7 +101,7 @@ class _PageEditPageState extends State<PageEditPage> {
     try {
       await widget.onConfirm(outline, pageSize);
     } on FlattenException catch (e) {
-      debugPrint('Flatten failed: $e');
+      debugPrint('Flatten failed: ${e.reason.name}');
       _tell(switch (e.reason) {
         FlattenFailure.sourceMissing => 'The photo is gone. Retake the page.',
         FlattenFailure.sourceUndecodable || FlattenFailure.sourceTooLarge =>

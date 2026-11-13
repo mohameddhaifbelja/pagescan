@@ -95,6 +95,19 @@ void main() {
     expect(find.byType(OutlineEditorScreen), findsOneWidget);
   });
 
+  testWidgets('an unreadable photo is logged without its path', (tester) async {
+    final logged = <String?>[];
+    final original = debugPrint;
+    debugPrint = (m, {wrapWidth}) => logged.add(m);
+    detector.failure = UnreadableImageException('/secret/shot.jpg');
+
+    await pump(tester);
+
+    debugPrint = original;
+    expect(logged, isNotEmpty);
+    expect(logged.join(), isNot(contains('/secret')));
+  });
+
   testWidgets('a detector that breaks is reported and the editor opens', (
     tester,
   ) async {
@@ -160,6 +173,25 @@ void main() {
     await flatten(tester);
 
     expect(find.text('The photo is gone. Retake the page.'), findsOneWidget);
+  });
+
+  testWidgets('a flatten failure is logged by its reason, not its path', (
+    tester,
+  ) async {
+    await pump(tester);
+    final logged = <String?>[];
+    final original = debugPrint;
+    debugPrint = (m, {wrapWidth}) => logged.add(m);
+    confirm = () async => throw const FlattenException(
+      FlattenFailure.sourceMissing,
+      'cannot open /secret/shot.jpg',
+    );
+
+    await flatten(tester);
+
+    debugPrint = original;
+    expect(logged.join(), contains('sourceMissing'));
+    expect(logged.join(), isNot(contains('/secret')));
   });
 
   testWidgets('any other save failure is reported and says try again', (

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/app/app_services.dart';
 import 'package:pagescan/store/file_document_store.dart';
@@ -58,13 +59,22 @@ void main() {
     expect(services.exportPreviews.existsSync(), isTrue);
   });
 
-  test('a sweep that fails still opens the scans', () async {
+  test('a sweep that fails is logged without paths and opens', () async {
     final kept = await FileDocumentStore(documents).create(name: 'Kept');
-    await Process.run('chmod', ['000', '${documents.path}/${kept.id}']);
+    final folder = '${documents.path}/${kept.id}';
+    write('support/documents/${kept.id}/flat-orphan.jpg');
+    await Process.run('chmod', ['555', folder]);
+    final logged = <String?>[];
+    final original = debugPrint;
+    debugPrint = (m, {wrapWidth}) => logged.add(m);
 
     final services = await AppServices.open();
 
-    expect(services.store, isA<FileDocumentStore>());
+    debugPrint = original;
+    expect((await services.store.list()).single.name, 'Kept');
+    expect(File('$folder/flat-orphan.jpg').existsSync(), isTrue);
+    expect(logged, hasLength(1));
+    expect(logged.single, isNot(contains(dir.path)));
   });
 
   test('an old photo that cannot be deleted still opens the scans', () async {
