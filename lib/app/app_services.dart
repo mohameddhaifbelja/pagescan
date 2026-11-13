@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../core/document_store.dart';
@@ -33,9 +34,12 @@ class AppServices {
   /// The real app: documents under app support, previews and exports under the cache.
   static Future<AppServices> open() async {
     final support = await getApplicationSupportDirectory();
-    await _deleteV1Leftovers(support);
     final store = FileDocumentStore(Directory('${support.path}/documents'));
-    await store.sweepOrphans();
+    await _tidy(
+      'Deleting the first version\'s files',
+      _deleteV1Leftovers(support),
+    );
+    await _tidy('Sweeping unused files', store.sweepOrphans());
     final cache = await getApplicationCacheDirectory();
     final workspacePreviews = Directory('${cache.path}/previews');
     final exportPreviews = Directory('${cache.path}/export-previews');
@@ -73,6 +77,15 @@ class AppServices {
   final Directory workspacePreviews;
   final Directory exportPreviews;
   final DateTime Function() clock;
+}
+
+/// Housekeeping that may fail without stopping the app: the failure is logged.
+Future<void> _tidy(String what, Future<void> work) async {
+  try {
+    await work;
+  } on FileSystemException catch (e) {
+    debugPrint('$what failed: ${e.message} ${e.path}');
+  }
 }
 
 /// The first app kept photos and pages of an in-memory document here; nothing reads them any more.
