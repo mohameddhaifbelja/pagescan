@@ -336,6 +336,26 @@ void main() {
     );
   });
 
+  testWidgets('a failed save is logged by its errno, not its text', (
+    tester,
+  ) async {
+    await pump(tester);
+    final logged = <String?>[];
+    final original = debugPrint;
+    debugPrint = (m, {wrapWidth}) => logged.add(m);
+    confirm = () async => throw const FileSystemException(
+      'cannot write /secret/flat.jpg',
+      '/secret/flat.jpg',
+      OSError('No space left on device', 28),
+    );
+
+    await flatten(tester);
+
+    debugPrint = original;
+    expect(logged.join(), contains('(errno 28)'));
+    expect(logged.join(), isNot(contains('/secret')));
+  });
+
   testWidgets('taps and back while a page saves are ignored', (tester) async {
     await pump(tester);
     final saving = Completer<void>();

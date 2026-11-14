@@ -137,6 +137,28 @@ void main() {
       expect(shots.any((s) => File(s).existsSync()), isFalse);
     });
 
+    testWidgets('a dropped photo that stays is logged by its errno', (
+      tester,
+    ) async {
+      final shots = await shootMany(tester, ['a', 'b']);
+      final logged = <String?>[];
+      final printer = debugPrint;
+      Process.runSync('chmod', ['555', dir.path]);
+      try {
+        debugPrint = (m, {wrapWidth}) => logged.add(m);
+        await h.tapLabel(tester, 'Close camera');
+        await h.tapText(tester, 'Discard');
+      } finally {
+        debugPrint = printer;
+        Process.runSync('chmod', ['755', dir.path]);
+      }
+
+      expect(shots.every((s) => File(s).existsSync()), isTrue);
+      expect(logged, hasLength(2));
+      expect(logged, everyElement(contains('(errno 13)')));
+      expect(logged, everyElement(isNot(contains(dir.path))));
+    });
+
     testWidgets('back from an editor with photos waiting asks', (tester) async {
       final shots = await shootMany(tester, ['a', 'b']);
       await h.tap(tester, done(2));
@@ -391,8 +413,10 @@ void main() {
         debugPrint = printer;
       }
 
-      expect(logged, isNotEmpty);
-      expect(logged.join(), isNot(contains('/some/user/path')));
+      expect(logged, hasLength(1));
+      expect(logged.single, contains('FileSystemException (errno 13)'));
+      expect(logged.single, isNot(contains('Permission denied')));
+      expect(logged.single, isNot(contains('/some/user/path')));
     });
 
     testWidgets('on a document deleted meanwhile says it is gone', (
@@ -504,6 +528,25 @@ void main() {
     expect(find.text('Could not import the photo.'), findsOneWidget);
   });
 
+  testWidgets('a failed import is logged by its code, not its text', (
+    tester,
+  ) async {
+    await h.pump(tester);
+    h.importer.next = () => throw const _PathError();
+    final logged = <String?>[];
+    final printer = debugPrint;
+    try {
+      debugPrint = (m, {wrapWidth}) => logged.add(m);
+      await h.tapText(tester, 'Or import a photo from your gallery');
+    } finally {
+      debugPrint = printer;
+    }
+
+    expect(logged, hasLength(1));
+    expect(logged.single, contains('photo_access_denied'));
+    expect(logged.single, isNot(contains('/secret')));
+  });
+
   testWidgets('the library shows page previews from its own cache', (
     tester,
   ) async {
@@ -526,4 +569,12 @@ void main() {
     );
     expect(theme.colorScheme.primary, AppTheme.light.colorScheme.primary);
   });
+}
+
+/// An import error whose text holds a path, as a platform message might.
+class _PathError extends PhotoImportError {
+  const _PathError() : super('photo_access_denied');
+
+  @override
+  String toString() => 'PhotoImportError at /secret/pick.jpg';
 }

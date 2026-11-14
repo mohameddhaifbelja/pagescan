@@ -9,6 +9,7 @@ import '../core/model/page_size_choice.dart';
 import '../core/model/scan_document.dart';
 import '../core/page_flattener.dart';
 import '../flatten/image_page_flattener.dart';
+import 'error_text.dart';
 import 'page_slot.dart';
 
 const _months = [
@@ -170,8 +171,6 @@ void _deleteTemp(String path) {
   try {
     File(path).deleteSync();
   } on FileSystemException catch (e) {
-    debugPrint(
-      'Could not delete a temp photo: ${e.osError?.message ?? e.message}',
-    );
+    debugPrint('Could not delete a temp photo: ${describeError(e)}');
   }
 }

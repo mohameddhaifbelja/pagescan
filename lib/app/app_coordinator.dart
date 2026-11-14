@@ -18,6 +18,7 @@ import '../ui/workspace/preview_cache.dart';
 import '../ui/workspace/workspace_screen.dart';
 import 'app_services.dart';
 import 'discard_dialog.dart';
+import 'error_text.dart';
 import 'page_edit_page.dart';
 import 'page_saver.dart';
 import 'page_slot.dart';
@@ -98,7 +99,7 @@ class AppCoordinator {
     try {
       path = await services.importer.pickPhoto();
     } on PhotoImportError catch (e) {
-      debugPrint('Import failed: $e');
+      debugPrint('Import failed: ${describeError(e)}');
       return _tell('Could not import the photo.');
     } finally {
       _opening = false;
@@ -283,9 +284,7 @@ class AppCoordinator {
       final doc = await services.store.get(documentId);
       doc == null ? _tell('This document is gone.') : go(doc);
     } on FileSystemException catch (e) {
-      debugPrint(
-        'Reading a document failed: ${e.osError?.message ?? e.message}',
-      );
+      debugPrint('Reading a document failed: ${describeError(e)}');
       _tell('Could not open this document. Try again.');
     } finally {
       _opening = false;
@@ -356,7 +355,7 @@ class AppCoordinator {
       try {
         File(photo.path).deleteSync();
       } on FileSystemException catch (e) {
-        debugPrint('Dropped photo not deleted: ${e.message}');
+        debugPrint('Dropped photo not deleted: ${describeError(e)}');
       }
     }
   }

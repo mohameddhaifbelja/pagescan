@@ -10,6 +10,7 @@ import '../ui/editor/outline_canvas.dart';
 import '../ui/editor/outline_editor_screen.dart';
 import '../ui/theme/tokens.dart';
 import '../ui/widgets/square_icon_button.dart';
+import 'error_text.dart';
 
 /// Finds the page on [photoPath] unless [outline] is given, then shows the editor; one flatten runs at a time.
 class PageEditPage extends StatefulWidget {
@@ -115,7 +116,7 @@ class _PageEditPageState extends State<PageEditPage> {
           'This photo is too large to flatten. Retake the page.',
       });
     } on FileSystemException catch (e) {
-      debugPrint('Saving the page failed: ${e.message}');
+      debugPrint('Saving the page failed: ${describeError(e)}');
       _tell(
         'Could not save the page. Check there is free space and try again.',
       );

@@ -171,6 +171,7 @@ void main() {
 
       expect((await only()).pages, hasLength(2));
       expect(logged, hasLength(1));
+      expect(logged.single, contains('(errno 13)'));
       expect(logged.single, isNot(contains(temp.path)));
     },
   );
