@@ -96,11 +96,12 @@ Future<void> _tidy(String what, Future<void> work) async {
   }
 }
 
-/// Deletes preview folders under [previews] for pages that no longer lead a document; links are not followed.
+/// Deletes preview folders under [previews] for pages that no longer lead a document; links, [previews] included, are never followed.
 Future<void> _pruneLibraryPreviews(
   Directory previews,
   DocumentStore store,
 ) async {
+  if (await FileSystemEntity.isLink(previews.path)) return;
   final leading = {
     for (final doc in await store.list())
       if (doc.pages.isNotEmpty) doc.pages.first.id,

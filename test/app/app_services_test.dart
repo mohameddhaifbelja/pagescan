@@ -157,4 +157,19 @@ void main() {
     expect(logged, hasLength(1));
     expect(logged.single, isNot(contains(dir.path)));
   });
+
+  test('a previews folder that is a link is left alone', () async {
+    final victim = Directory('${dir.path}/support/outside/victimdir')
+      ..createSync(recursive: true);
+    write('support/outside/victimdir/photo.jpg');
+    Directory('${dir.path}/cache').createSync();
+    Link(
+      '${dir.path}/cache/library-previews',
+    ).createSync('${dir.path}/support/outside');
+
+    final services = await AppServices.open();
+
+    expect(victim.existsSync(), isTrue);
+    expect(services.libraryPreviews.path, '${dir.path}/cache/library-previews');
+  });
 }
