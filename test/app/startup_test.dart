@@ -1,10 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/app/startup.dart';
 import 'package:pagescan/flatten/raster_io.dart';
 import 'package:pagescan/ui/library/library_screen.dart';
+import 'package:pagescan/ui/theme/tokens.dart';
 
 import 'app_harness.dart';
 
@@ -131,6 +133,11 @@ void main() {
       find.text('pagescan could not open its storage on this phone.'),
       findsOneWidget,
     );
+    expect(
+      SystemChrome.latestStyle?.systemNavigationBarColor,
+      AppColors.ground,
+    );
+    expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
   });
 
   testWidgets('storage that opens shows the library', (tester) async {

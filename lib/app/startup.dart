@@ -8,6 +8,7 @@ import 'app_coordinator.dart';
 import 'app_services.dart';
 import 'error_text.dart';
 import 'pagescan_app.dart';
+import 'system_bars.dart';
 
 /// Logs every uncaught error by type, code, context and stack, never its message, which can hold file paths; debug builds also present framework errors.
 void installErrorReporting({void Function(String message)? log}) {
@@ -55,26 +56,29 @@ class _StorageFailed extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'pagescan',
     theme: AppTheme.light,
-    home: Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpace.s24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'pagescan could not open its storage on this phone.',
-                  style: AppType.title,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: AppSpace.s12),
-                Text(
-                  'Check there is free space, then close pagescan and open it again.',
-                  style: AppType.body,
-                  textAlign: TextAlign.center,
-                ),
-              ],
+    home: withBars(
+      onLightScreen,
+      Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpace.s24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'pagescan could not open its storage on this phone.',
+                    style: AppType.title,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: AppSpace.s12),
+                  Text(
+                    'Check there is free space, then close pagescan and open it again.',
+                    style: AppType.body,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

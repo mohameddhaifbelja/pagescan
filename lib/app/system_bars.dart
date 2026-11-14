@@ -1,17 +1,19 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-/// Light status and navigation bar icons, for the dark camera and editor.
+import '../ui/theme/tokens.dart';
+
+/// Light bar icons on a dark navigation bar, for the camera and editor.
 const onDarkScreen = SystemUiOverlayStyle(
   statusBarIconBrightness: Brightness.light,
-  statusBarBrightness: Brightness.dark,
+  systemNavigationBarColor: AppColors.darkGround,
   systemNavigationBarIconBrightness: Brightness.light,
 );
 
-/// Dark status and navigation bar icons, for every light screen.
+/// Dark bar icons on a light navigation bar, for every light screen.
 const onLightScreen = SystemUiOverlayStyle(
   statusBarIconBrightness: Brightness.dark,
-  statusBarBrightness: Brightness.light,
+  systemNavigationBarColor: AppColors.ground,
   systemNavigationBarIconBrightness: Brightness.dark,
 );
 
