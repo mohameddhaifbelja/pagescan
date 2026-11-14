@@ -58,9 +58,6 @@ class RenderFitOrScroll extends RenderBox
     markNeedsLayout();
   }
 
-  /// Whether the last layout fitted [height], so nothing around this scrolls.
-  bool get fits => size.height <= _height;
-
   @override
   void setupParentData(RenderBox child) {
     if (child.parentData is! _Slot) child.parentData = _Slot();

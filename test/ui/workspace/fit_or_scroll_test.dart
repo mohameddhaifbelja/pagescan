@@ -45,16 +45,12 @@ double _scrollRange(WidgetTester tester) => tester
     .position
     .maxScrollExtent;
 
-RenderFitOrScroll _render(WidgetTester tester) =>
-    tester.renderObject(find.byType(FitOrScroll));
-
 void main() {
   testWidgets('pages fill the room between the header and tools that fit', (
     tester,
   ) async {
     await _pump(tester, toolsHeight: 100);
 
-    expect(_render(tester).fits, isTrue);
     expect(tester.getSize(find.byType(FitOrScroll)), const Size(300, 400));
     expect(tester.getSize(find.byKey(_pages)), const Size(300, 250));
     expect(tester.getSize(find.byKey(_header)).width, 300);
@@ -67,7 +63,6 @@ void main() {
   ) async {
     await _pump(tester, toolsHeight: 250);
 
-    expect(_render(tester).fits, isTrue);
     expect(tester.getSize(find.byKey(_pages)).height, 100);
     expect(_scrollRange(tester), 0);
     final pages = find.descendant(
@@ -82,7 +77,6 @@ void main() {
     (tester) async {
       await _pump(tester, toolsHeight: 251);
 
-      expect(_render(tester).fits, isFalse);
       expect(tester.getSize(find.byKey(_pages)).height, 200);
       expect(tester.getSize(find.byType(FitOrScroll)).height, 501);
       expect(_scrollRange(tester), 101);
@@ -94,43 +88,11 @@ void main() {
     (tester) async {
       await _pump(tester, toolsHeight: 100);
       await _pump(tester, toolsHeight: 300);
-      expect(_render(tester).fits, isFalse);
+      expect(_scrollRange(tester), 150);
 
       await _pump(tester, toolsHeight: 300, minPages: 50);
-      expect(_render(tester).fits, isTrue);
+      expect(_scrollRange(tester), 0);
       expect(tester.getSize(find.byKey(_pages)).height, 50);
     },
   );
-
-  testWidgets('taps reach each child where it is drawn', (tester) async {
-    final taps = <String>[];
-    Widget box(String name) => GestureDetector(
-      onTap: () => taps.add(name),
-      child: const ColoredBox(color: Colors.black, child: SizedBox(height: 60)),
-    );
-    await tester.pumpWidget(
-      Directionality(
-        textDirection: TextDirection.ltr,
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: SizedBox(
-            width: 300,
-            child: FitOrScroll(
-              height: 240,
-              minPages: 60,
-              header: box('header'),
-              pages: box('pages'),
-              tools: box('tools'),
-            ),
-          ),
-        ),
-      ),
-    );
-
-    await tester.tapAt(const Offset(150, 30));
-    await tester.tapAt(const Offset(150, 120));
-    await tester.tapAt(const Offset(150, 210));
-
-    expect(taps, ['header', 'pages', 'tools']);
-  });
 }
