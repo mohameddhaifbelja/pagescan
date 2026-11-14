@@ -180,6 +180,83 @@ void main() {
       expect(find.text('Discard 1 photo?'), findsOneWidget);
     });
 
+    testWidgets('photos shot in Many pages ask even after a switch to One', (
+      tester,
+    ) async {
+      final shots = await shootMany(tester, ['a', 'b']);
+      await h.tap(tester, find.text('One page').last);
+      await h.tap(tester, done(2));
+      await h.tapText(tester, 'Flatten page');
+
+      await h.back(tester);
+
+      expect(find.text('Discard 1 photo?'), findsOneWidget);
+      expect(File(shots[1]).existsSync(), isTrue);
+    });
+
+    testWidgets('one Many pages shot asks after a switch to One', (
+      tester,
+    ) async {
+      await shootMany(tester, ['a']);
+      await h.tap(tester, find.text('One page').last);
+      await h.tap(tester, done(1));
+
+      await h.back(tester);
+
+      expect(find.text('Discard 1 photo?'), findsOneWidget);
+    });
+
+    testWidgets('a photo imported on the camera in Many pages asks', (
+      tester,
+    ) async {
+      await h.pump(tester);
+      final picked = await h.photo(tester, 'picked');
+      h.importer.next = () => picked;
+      await h.tapText(tester, 'Scan a page');
+      await h.tap(tester, find.text('Many pages').last);
+      await h.tapLabel(tester, 'Import from gallery');
+      await h.tap(tester, done(1));
+
+      await h.back(tester);
+
+      expect(find.text('Discard 1 photo?'), findsOneWidget);
+    });
+
+    testWidgets('a One page retake in a Many pages batch still asks', (
+      tester,
+    ) async {
+      final shots = await shootMany(tester, ['a', 'b']);
+      await h.nextShot(tester, 'x');
+      await h.tap(tester, done(2));
+      await h.tapText(tester, 'Retake');
+      await h.shoot(tester);
+      await h.tapText(tester, 'Flatten page');
+
+      await h.back(tester);
+
+      expect(find.text('Discard 1 photo?'), findsOneWidget);
+      expect(File(shots[1]).existsSync(), isTrue);
+    });
+
+    testWidgets('a retake shot in Many pages asks', (tester) async {
+      await h.pump(tester);
+      for (final n in ['a', 'x', 'y']) {
+        await h.nextShot(tester, n);
+      }
+      await h.tapText(tester, 'Scan a page');
+      await h.shoot(tester);
+      await h.tapText(tester, 'Retake');
+      await h.tap(tester, find.text('Many pages').last);
+      await h.shoot(tester);
+      await h.shoot(tester);
+      await h.tap(tester, done(2));
+      await h.tapText(tester, 'Flatten page');
+
+      await h.back(tester);
+
+      expect(find.text('Discard 1 photo?'), findsOneWidget);
+    });
+
     testWidgets('back from a One page shot leaves without asking', (
       tester,
     ) async {
