@@ -360,6 +360,18 @@ void main() {
     expect(find.text('Could not import the photo.'), findsOneWidget);
   });
 
+  testWidgets('the library shows page previews from its own cache', (
+    tester,
+  ) async {
+    await h.pump(tester);
+
+    final previews = tester
+        .widget<LibraryScreen>(find.byType(LibraryScreen))
+        .previews!;
+    expect(previews.directory.path, '${dir.path}/library-previews');
+    expect(previews.flattener, same(h.flattener));
+  });
+
   testWidgets('the app wears the app theme', (tester) async {
     await h.pump(tester);
 

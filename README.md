@@ -10,8 +10,9 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
 
 ## Using the app
 
-1. **Library.** The start screen lists your documents, newest first. Tap
-   **Scan a page** to take a photo, or **Or import a photo from your gallery**.
+1. **Library.** The start screen lists your documents, newest first, each
+   with a preview of its first page. Tap **Scan a page** to take a photo, or
+   **Or import a photo from your gallery**.
    Tap a document to open it; long-press it to rename or delete it.
 2. **Camera.** Point the camera at the page. The outline shows when a page is
    found. **One page** saves after one photo; **Many pages** keeps the camera
@@ -22,8 +23,10 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    ("Edges found for you"), or a default outline when it finds none. Drag the
    corners onto the page. Tap a side to add a handle and drag it to follow a
    curled edge. **Find edges again** repeats the search. Pick the page size,
-   then tap **Flatten page**. **Retake** goes back to the camera. Back from
-   the editor with more photos waiting asks the same question first.
+   then tap **Flatten page**; a photo too large to flatten says so, and
+   **Retake** goes back to the camera. Back from the editor asks the same
+   question first when photos shot in Many pages would be dropped, even the
+   last one.
 4. **Document.** The flattened pages show in a grid, three to a row. Tap a
    page to filter, turn, retake or delete it, and hold and drag to reorder.
    **Add page** adds a page after the selected one. **Corners** opens the
@@ -44,7 +47,8 @@ The app runs in portrait only.
   photos. They survive a restart. Files no document refers to are deleted at
   the next start.
 - Page previews and export files are in the app cache (`cache/previews`,
-  `cache/export-previews` and the exporter's folder). Android may clear them;
+  `cache/library-previews`, `cache/export-previews` and the exporter's
+  folder). Android may clear them;
   the app rebuilds them.
 - A copy saved with **Save** goes to the public Downloads folder.
 - The first version kept photos in `files/photos` and `files/pages`. The app

@@ -57,6 +57,8 @@ void main() {
     expect(services.exportPreviews.path, '${dir.path}/cache/export-previews');
     expect(services.workspacePreviews.existsSync(), isTrue);
     expect(services.exportPreviews.existsSync(), isTrue);
+    expect(services.libraryPreviews.path, '${dir.path}/cache/library-previews');
+    expect(services.libraryPreviews.existsSync(), isTrue);
   });
 
   test('a sweep that fails is logged without paths and opens', () async {

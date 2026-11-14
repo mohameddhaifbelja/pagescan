@@ -14,6 +14,7 @@ import '../ui/export/export_done_screen.dart';
 import '../ui/export/export_flow.dart';
 import '../ui/export/review_export_screen.dart';
 import '../ui/library/library_screen.dart';
+import '../ui/workspace/preview_cache.dart';
 import '../ui/workspace/workspace_screen.dart';
 import 'app_services.dart';
 import 'discard_dialog.dart';
@@ -68,8 +69,14 @@ class AppCoordinator {
   /// A workspace action or a gallery pick is under way; further taps are ignored.
   var _opening = false;
 
+  late final _libraryPreviews = PreviewCache(
+    flattener: services.flattener,
+    directory: services.libraryPreviews,
+  );
+
   Widget library() => LibraryScreen(
     store: services.store,
+    previews: _libraryPreviews,
     clock: services.clock,
     onScan: () => _scan(_newScan(fromLibrary: true)),
     onImport: _import,

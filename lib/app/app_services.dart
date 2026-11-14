@@ -28,6 +28,7 @@ class AppServices {
     required this.saver,
     required this.workspacePreviews,
     required this.exportPreviews,
+    required this.libraryPreviews,
     this.clock = DateTime.now,
   });
 
@@ -43,7 +44,8 @@ class AppServices {
     final cache = await getApplicationCacheDirectory();
     final workspacePreviews = Directory('${cache.path}/previews');
     final exportPreviews = Directory('${cache.path}/export-previews');
-    for (final folder in [workspacePreviews, exportPreviews]) {
+    final libraryPreviews = Directory('${cache.path}/library-previews');
+    for (final folder in [workspacePreviews, exportPreviews, libraryPreviews]) {
       await folder.create(recursive: true);
     }
     const flattener = ImagePageFlattener();
@@ -59,6 +61,7 @@ class AppServices {
       saver: const MediaStoreDownloadsSaver(),
       workspacePreviews: workspacePreviews,
       exportPreviews: exportPreviews,
+      libraryPreviews: libraryPreviews,
     );
   }
 
@@ -76,6 +79,7 @@ class AppServices {
   /// Existing cache folders: their previews are rebuilt when the system clears them.
   final Directory workspacePreviews;
   final Directory exportPreviews;
+  final Directory libraryPreviews;
   final DateTime Function() clock;
 }
 

@@ -60,6 +60,7 @@ class AppHarness {
       saver: saver,
       workspacePreviews: Directory('${dir.path}/previews')..createSync(),
       exportPreviews: Directory('${dir.path}/export-previews')..createSync(),
+      libraryPreviews: Directory('${dir.path}/library-previews')..createSync(),
     ),
   );
 
