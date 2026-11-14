@@ -23,6 +23,7 @@ class FakeScanCamera implements ScanCamera {
   Completer<void>? gate;
   bool flashThrows = false;
   bool framesThrow = false;
+  bool pictureThrows = false;
   Completer<void>? pictureGate;
   String shotPath = '/tmp/shot.jpg';
   int opens = 0;
@@ -77,6 +78,7 @@ class FakeScanCamera implements ScanCamera {
   Future<String> takePicture() async {
     shots++;
     await pictureGate?.future;
+    if (pictureThrows) throw const CameraError(CameraFailure.failed);
     return shotPath;
   }
 
@@ -525,6 +527,26 @@ void main() {
     h.camera.pictureGate!.complete();
     await tester.pump();
     expect(button('Take photo'), findsOneWidget);
+  });
+
+  testWidgets('a failed capture tells the user and leaves the shutter ready', (
+    tester,
+  ) async {
+    final h = Harness();
+    await h.pump(tester);
+    h.camera.pictureThrows = true;
+
+    await tester.tap(button('Take photo'));
+    await tester.pump();
+
+    expect(find.text('Could not take the picture.'), findsOneWidget);
+    expect(button('Take photo'), findsOneWidget);
+    expect(h.captured, isEmpty);
+
+    h.camera.pictureThrows = false;
+    await tester.tap(button('Take photo'));
+    await tester.pump();
+    expect(h.captured, ['/tmp/shot.jpg']);
   });
 
   testWidgets('two taps before the next frame take one photo', (tester) async {
