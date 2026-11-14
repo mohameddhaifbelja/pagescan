@@ -6,8 +6,8 @@ import 'package:flutter/material.dart';
 import '../../export/document_exporter.dart';
 import '../theme/tokens.dart';
 import '../widgets/buttons.dart';
+import '../widgets/paper_lines.dart';
 import '../widgets/tap_surface.dart';
-import 'paper_lines.dart';
 
 /// Where the exported files went.
 enum ExportDestination { shared, downloads }
@@ -141,7 +141,7 @@ class ExportDoneScreen extends StatelessWidget {
       children: [
         Text(
           title,
-          maxLines: 1,
+          maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: AppType.title.copyWith(color: AppColors.ink),
         ),

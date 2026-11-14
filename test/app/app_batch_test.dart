@@ -14,7 +14,7 @@ import 'package:pagescan/ui/library/library_screen.dart';
 import 'package:pagescan/ui/theme/app_theme.dart';
 import 'package:pagescan/ui/workspace/workspace_screen.dart';
 
-import '../ui/workspace/app_font.dart';
+import '../ui/app_font.dart';
 import '../ui/workspace/finders.dart';
 import 'app_fakes.dart';
 import 'app_harness.dart';
@@ -111,6 +111,17 @@ void main() {
       expect(shots.every((s) => File(s).existsSync()), isTrue);
     });
 
+    testWidgets('system back on the question keeps the photos', (tester) async {
+      final shots = await shootMany(tester, ['a', 'b']);
+
+      await h.tapLabel(tester, 'Close camera');
+      await h.back(tester);
+
+      expect(find.text('Discard 2 photos?'), findsNothing);
+      expect(find.byType(CameraScreen), findsOneWidget);
+      expect(shots.every((s) => File(s).existsSync()), isTrue);
+    });
+
     testWidgets('Close then Discard deletes them and leaves the camera', (
       tester,
     ) async {
@@ -138,6 +149,50 @@ void main() {
       await h.tapText(tester, 'Discard');
       expect(find.byType(LibraryScreen), findsOneWidget);
       expect(shots.any((s) => File(s).existsSync()), isFalse);
+    });
+
+    testWidgets('back on the last page of many asks about that photo', (
+      tester,
+    ) async {
+      final shots = await shootMany(tester, ['a', 'b']);
+      await h.tap(tester, done(2));
+      await h.tapText(tester, 'Flatten page');
+
+      await h.back(tester);
+      expect(find.text('Discard 1 photo?'), findsOneWidget);
+      await h.tapText(tester, 'Keep');
+      expect(find.text('Adjust page 2'), findsOneWidget);
+      expect(File(shots[1]).existsSync(), isTrue);
+
+      await h.back(tester);
+      await h.tapText(tester, 'Discard');
+      expect(find.byType(WorkspaceScreen), findsOneWidget);
+      expect((await h.store.list()).single.pages, hasLength(1));
+      expect(File(shots[1]).existsSync(), isFalse);
+    });
+
+    testWidgets('back from one shot in Many pages asks', (tester) async {
+      await shootMany(tester, ['a']);
+      await h.tap(tester, done(1));
+
+      await h.back(tester);
+
+      expect(find.text('Discard 1 photo?'), findsOneWidget);
+    });
+
+    testWidgets('back from a One page shot leaves without asking', (
+      tester,
+    ) async {
+      await h.pump(tester);
+      await h.nextShot(tester, 'a');
+      await h.tapText(tester, 'Scan a page');
+      await h.shoot(tester);
+      expect(find.text('Adjust page 1'), findsOneWidget);
+
+      await h.back(tester);
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(LibraryScreen), findsOneWidget);
     });
 
     testWidgets('the question fits a narrow phone with large text', (
@@ -200,6 +255,23 @@ void main() {
       expect(h.routes.depth, 3);
     });
 
+    testWidgets('a read that fails lets the next tap open', (tester) async {
+      await open(tester);
+      store()
+        ..getGate = null
+        ..failNextGet(const FileSystemException('read failed'));
+
+      await h.tapText(tester, 'Review and export');
+      expect(
+        find.text('Could not open this document. Try again.'),
+        findsOneWidget,
+      );
+      await h.dismissMessages(tester);
+      await h.tapText(tester, 'Review and export');
+
+      expect(find.byType(ReviewExportScreen), findsOneWidget);
+    });
+
     testWidgets('on a document deleted meanwhile says it is gone', (
       tester,
     ) async {
@@ -259,6 +331,24 @@ void main() {
       expect(find.byType(PageEditPage, skipOffstage: false), findsNothing);
       expect(find.byType(WorkspaceScreen, skipOffstage: false), findsOneWidget);
     });
+  });
+
+  testWidgets('import tapped twice picks once', (tester) async {
+    await h.pump(tester);
+    final photo = photoIn(dir, 'picked');
+    await tester.runAsync(() => precache(photo));
+    final picking = Completer<void>();
+    h.importer
+      ..gate = picking
+      ..next = () => photo;
+
+    await h.tapText(tester, 'Or import a photo from your gallery');
+    await h.tapText(tester, 'Or import a photo from your gallery');
+    picking.complete();
+    await tester.pumpAndSettle();
+
+    expect(h.importer.calls, 1);
+    expect(h.routes.depth, 2);
   });
 
   testWidgets('a failed import says so', (tester) async {

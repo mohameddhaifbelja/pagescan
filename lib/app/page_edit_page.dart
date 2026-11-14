@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../core/model/page_outline.dart';
 import '../core/model/page_size_choice.dart';
 import '../core/page_detector.dart';
-import '../detect/opencv_page_detector.dart';
 import '../flatten/raster_io.dart';
 import '../ui/editor/outline_canvas.dart';
 import '../ui/editor/outline_editor_screen.dart';
@@ -71,8 +70,8 @@ class _PageEditPageState extends State<PageEditPage> {
   Future<PageOutline?> _detect() async {
     try {
       return await widget.detector.detect(widget.photoPath);
-    } on UnreadableImageException catch (e) {
-      debugPrint('Detection could not read the photo: $e');
+    } on UnreadableImageException {
+      debugPrint('Detection could not read the photo.');
       _tell(
         'Could not look for the page in this photo. Drag the corners yourself.',
       );
@@ -102,10 +101,10 @@ class _PageEditPageState extends State<PageEditPage> {
     try {
       await widget.onConfirm(outline, pageSize);
     } on FlattenException catch (e) {
-      debugPrint('Flatten failed: $e');
+      debugPrint('Flatten failed: ${e.reason.name}');
       _tell(switch (e.reason) {
         FlattenFailure.sourceMissing => 'The photo is gone. Retake the page.',
-        FlattenFailure.sourceUndecodable =>
+        FlattenFailure.sourceUndecodable || FlattenFailure.sourceTooLarge =>
           'This photo is too large or cannot be read. Retake the page.',
       });
     } on FileSystemException catch (e) {
@@ -235,33 +234,51 @@ class _MessageStrip extends StatelessWidget {
   final VoidCallback onClose;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: AppColors.darkGround,
-    borderRadius: AppRadius.r12,
-    child: Padding(
-      padding: const EdgeInsets.only(left: AppSpace.s16),
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                message,
-                style: AppType.bodySmall.copyWith(color: AppColors.onDark),
-              ),
+  Widget build(BuildContext context) => Stack(
+    children: [
+      // Only the close button takes touches; drags elsewhere reach the corner handles underneath.
+      const Positioned.fill(
+        child: IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppColors.darkGround,
+              borderRadius: AppRadius.r12,
             ),
           ),
-          IconButton(
-            icon: const Icon(
-              Icons.close,
-              color: AppColors.onDark,
-              semanticLabel: 'Close message',
-            ),
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            onPressed: onClose,
-          ),
-        ],
+        ),
       ),
-    ),
+      Material(
+        type: MaterialType.transparency,
+        child: Padding(
+          padding: const EdgeInsets.only(left: AppSpace.s16),
+          child: Row(
+            children: [
+              Expanded(
+                child: IgnorePointer(
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      message,
+                      style: AppType.bodySmall.copyWith(
+                        color: AppColors.onDark,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              IconButton(
+                icon: const Icon(
+                  Icons.close,
+                  color: AppColors.onDark,
+                  semanticLabel: 'Close message',
+                ),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                onPressed: onClose,
+              ),
+            ],
+          ),
+        ),
+      ),
+    ],
   );
 }

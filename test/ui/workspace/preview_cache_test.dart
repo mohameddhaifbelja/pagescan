@@ -41,6 +41,7 @@ void main() {
       expect(flattener.renders.single.filter, ScanFilter.grayscale);
       expect(flattener.renders.single.quarterTurns, 1);
       expect(flattener.renders.single.flatPath, page.flatPath);
+      expect(flattener.renders.single.maxDimension, 720);
       await cache.render(page);
       expect(flattener.renders, hasLength(1));
     },

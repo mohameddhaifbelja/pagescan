@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:pagescan/core/model/corners.dart';
@@ -15,8 +14,9 @@ import 'package:pagescan/core/model/page_size_choice.dart';
 import 'package:pagescan/ui/editor/outline_canvas.dart';
 import 'package:pagescan/ui/editor/outline_editor_screen.dart';
 import 'package:pagescan/ui/editor/outline_geometry.dart';
-import 'package:pagescan/ui/theme/tokens.dart';
 import 'package:pagescan/ui/widgets/buttons.dart';
+
+import '../app_font.dart';
 
 class Harness {
   final confirmed = <(PageOutline, PageSizeChoice)>[];
@@ -99,14 +99,6 @@ Future<Harness> pumpEditor(
   );
   await tester.pump();
   return h;
-}
-
-/// Loads Plus Jakarta Sans, so layout tests measure the widths the app draws.
-Future<void> loadAppFont() async {
-  await (FontLoader(AppType.fontFamily)
-        ..addFont(rootBundle.load('assets/fonts/PlusJakartaSans-Medium.ttf'))
-        ..addFont(rootBundle.load('assets/fonts/PlusJakartaSans-Bold.ttf')))
-      .load();
 }
 
 Finder handle(EditorHandle h) => find.byKey(handleKey(h));

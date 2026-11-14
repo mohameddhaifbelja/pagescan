@@ -52,6 +52,9 @@ class TempStore extends InMemoryDocumentStore {
   /// While set, gets wait for it.
   Completer<void>? getGate;
 
+  /// The next get throws [failure].
+  void failNextGet(FileSystemException failure) => _getFailure = failure;
+
   @override
   Future<ScanDocument?> get(String id) async {
     await getGate?.future;
@@ -109,6 +112,7 @@ class FileFlattener implements PageFlattener {
     required ScanFilter filter,
     required int quarterTurns,
     required String outputPath,
+    int? maxDimension,
   }) async => writePng(outputPath);
 }
 
@@ -153,8 +157,16 @@ class FakeCamera implements ScanCamera {
 class FakeImporter implements PhotoImporter {
   String? Function() next = () => null;
 
+  /// While set, picks wait for it.
+  Completer<void>? gate;
+  var calls = 0;
+
   @override
-  Future<String?> pickPhoto() async => next();
+  Future<String?> pickPhoto() async {
+    calls++;
+    await gate?.future;
+    return next();
+  }
 }
 
 /// Writes a small photo under [dir].

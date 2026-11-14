@@ -25,6 +25,7 @@ class CameraScreen extends StatefulWidget {
     required this.onClose,
     this.initialPageCount = 0,
     this.confirmLeave,
+    this.onModeChanged,
   });
 
   final PageDetector detector;
@@ -48,6 +49,9 @@ class CameraScreen extends StatefulWidget {
 
   /// Asked before Close or system back leaves with photos taken here; false keeps the camera open.
   final Future<bool> Function(int photos)? confirmLeave;
+
+  /// The user switched between One page and Many pages.
+  final ValueChanged<CaptureMode>? onModeChanged;
 
   @override
   State<CameraScreen> createState() => _CameraScreenState();
@@ -374,7 +378,10 @@ class _CameraScreenState extends State<CameraScreen>
         Flexible(
           child: CaptureModeSwitch(
             mode: _mode,
-            onChanged: (mode) => setState(() => _mode = mode),
+            onChanged: (mode) {
+              setState(() => _mode = mode);
+              widget.onModeChanged?.call(mode);
+            },
           ),
         ),
         SquareIconButton(

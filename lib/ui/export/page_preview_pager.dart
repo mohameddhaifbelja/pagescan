@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/model/doc_page.dart';
 import '../../core/page_flattener.dart';
 import '../theme/tokens.dart';
-import 'paper_lines.dart';
+import '../widgets/paper_lines.dart';
 
 /// A swipeable row of the pages as they will be exported, with page dots.
 class PagePreviewPager extends StatefulWidget {
@@ -60,6 +60,7 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
           filter: page.filter,
           quarterTurns: page.quarterTurns,
           outputPath: path,
+          maxDimension: 1600,
         );
       } on Exception catch (e) {
         // Boundary guard: each PageFlattener fails with its own exception types; the card keeps its placeholder.

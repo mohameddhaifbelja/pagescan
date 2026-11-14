@@ -96,18 +96,26 @@ PhotoResult _judge(PhotoTruth truth, Corners? found, double tolerance) {
       note: 'no page found',
     );
   }
-  final ordered = [
-    for (final p in convexHull([
-      for (final p in expected) Pt(p.x.toDouble(), p.y.toDouble()),
-    ]))
-      NormPoint(p.x / truth.width, p.y / truth.height),
-  ];
-  if (ordered.length != 4) {
+  final hull = convexHull([
+    for (final p in expected) Pt(p.x.toDouble(), p.y.toDouble()),
+  ]);
+  if (hull.length != 4) {
     throw FormatException('${truth.file}: corners must form a convex quad');
   }
-  // Both run clockwise; the best of the four starts settles which corner is top-left near 45 degrees.
-  final worst = [
+  final pixels = startAtTopLeft(hull);
+  final ordered = [
+    for (final p in pixels) NormPoint(p.x / truth.width, p.y / truth.height),
+  ];
+  final allowed = tolerance * sqrt(pow(truth.width, 2) + pow(truth.height, 2));
+  // Another start counts only where its corner ties with the top-left one, as on a page near 45 degrees: corners within tolerance move x+y by up to sqrt2 x allowed each.
+  final starts = [
     for (var shift = 0; shift < 4; shift++)
+      if (pixels[shift].x + pixels[shift].y <=
+          pixels[0].x + pixels[0].y + 2 * sqrt2 * allowed)
+        shift,
+  ];
+  final worst = [
+    for (final shift in starts)
       [
         for (var i = 0; i < 4; i++)
           Point(
@@ -118,7 +126,7 @@ PhotoResult _judge(PhotoTruth truth, Corners? found, double tolerance) {
   ].reduce(min);
   return (
     file: truth.file,
-    pass: worst <= tolerance * sqrt(pow(truth.width, 2) + pow(truth.height, 2)),
+    pass: worst <= allowed,
     found: true,
     worstPx: worst,
     note: 'worst corner ${worst.toStringAsFixed(1)} px',
