@@ -65,7 +65,7 @@ class AppCoordinator {
 
   NavigatorState get _nav => navigatorKey.currentState!;
 
-  /// A workspace action is reading its document; further taps wait for it.
+  /// A workspace action or a gallery pick is under way; further taps are ignored.
   var _opening = false;
 
   Widget library() => LibraryScreen(
@@ -83,13 +83,18 @@ class AppCoordinator {
     fromLibrary: fromLibrary,
   );
 
+  /// One pick at a time, so a double tap opens one editor.
   Future<void> _import() async {
+    if (_opening) return;
+    _opening = true;
     final String? path;
     try {
       path = await services.importer.pickPhoto();
     } on PhotoImportError catch (e) {
       debugPrint('Import failed: $e');
       return _tell('Could not import the photo.');
+    } finally {
+      _opening = false;
     }
     if (path == null) return;
     final batch = _newScan(fromLibrary: true)

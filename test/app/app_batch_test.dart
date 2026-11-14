@@ -305,6 +305,24 @@ void main() {
     });
   });
 
+  testWidgets('import tapped twice picks once', (tester) async {
+    await h.pump(tester);
+    final photo = photoIn(dir, 'picked');
+    await tester.runAsync(() => precache(photo));
+    final picking = Completer<void>();
+    h.importer
+      ..gate = picking
+      ..next = () => photo;
+
+    await h.tapText(tester, 'Or import a photo from your gallery');
+    await h.tapText(tester, 'Or import a photo from your gallery');
+    picking.complete();
+    await tester.pumpAndSettle();
+
+    expect(h.importer.calls, 1);
+    expect(h.routes.depth, 2);
+  });
+
   testWidgets('a failed import says so', (tester) async {
     await h.pump(tester);
     h.importer.next = () => throw const PhotoImportError('denied');

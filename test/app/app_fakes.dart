@@ -154,8 +154,16 @@ class FakeCamera implements ScanCamera {
 class FakeImporter implements PhotoImporter {
   String? Function() next = () => null;
 
+  /// While set, picks wait for it.
+  Completer<void>? gate;
+  var calls = 0;
+
   @override
-  Future<String?> pickPhoto() async => next();
+  Future<String?> pickPhoto() async {
+    calls++;
+    await gate?.future;
+    return next();
+  }
 }
 
 /// Writes a small photo under [dir].
