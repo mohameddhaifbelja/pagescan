@@ -8,12 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/scan_document.dart';
 import 'package:pagescan/core/model/scan_filter.dart';
 
-import 'package:pagescan/ui/workspace/arrow_button.dart';
+import 'package:pagescan/ui/widgets/buttons.dart';
 import 'package:pagescan/ui/workspace/page_grid.dart';
 import 'package:pagescan/ui/workspace/workspace_header.dart';
 import 'package:pagescan/ui/workspace/workspace_screen.dart';
 
-import 'app_font.dart';
+import '../app_font.dart';
 import 'checking_store.dart';
 import 'fakes.dart';
 import 'workspace_harness.dart';
@@ -533,7 +533,7 @@ void main() {
       await tester.tap(find.text('Enhance'));
       await tester.pump();
 
-      tester.widget<ArrowButton>(find.byType(ArrowButton)).onPressed!();
+      tester.widget<PrimaryButton>(find.byType(PrimaryButton)).onPressed!();
       await tester.pumpAndSettle();
 
       expect(h.calls, ['export']);
@@ -556,7 +556,7 @@ void main() {
 
     await tester.tap(find.text('Delete'));
     await tester.pump();
-    tester.widget<ArrowButton>(find.byType(ArrowButton)).onPressed!();
+    tester.widget<PrimaryButton>(find.byType(PrimaryButton)).onPressed!();
     await tester.pumpAndSettle();
 
     expect(h.calls, ['export']);

@@ -18,7 +18,7 @@ import 'package:pagescan/ui/export/review_export_screen.dart';
 import 'package:pagescan/ui/theme/app_theme.dart';
 import 'package:pagescan/ui/widgets/buttons.dart';
 
-import 'app_font.dart';
+import '../app_font.dart';
 import 'export_fakes.dart';
 
 late Directory tmp;
@@ -331,6 +331,51 @@ void main() {
       }
     }
 
+    for (final width in phoneWidths) {
+      for (final scale in fineTextScales) {
+        testWidgets(
+          'at $width px, text scale $scale, Save and Share read in full',
+          (tester) async {
+            await pump(tester, screen: Size(width, 640), textScale: scale);
+            await expectNothingCut(tester, within: find.byType(PrimaryButton));
+            await expectNothingCut(tester, within: find.byType(TintButton));
+
+            await tester.tap(find.text('Images'));
+            await tester.pump();
+            await expectNothingCut(tester, within: find.byType(PrimaryButton));
+          },
+        );
+      }
+    }
+
+    for (final width in phoneWidths) {
+      for (final scale in textScales) {
+        testWidgets(
+          'at $width px, text scale $scale, the file name hint reads in full',
+          (tester) async {
+            await pump(tester, screen: Size(width, 640), textScale: scale);
+            await tester.enterText(find.byType(TextField), '');
+            await tester.pump();
+
+            expect(find.text('File name'), findsWidgets);
+            await expectNothingCut(tester, within: find.byType(TextField));
+          },
+        );
+      }
+    }
+
+    testWidgets('a typed name drops the two-line hint height', (tester) async {
+      await pump(tester, screen: const Size(320, 640), textScale: 2);
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pump();
+      final empty = tester.getSize(find.byType(TextField)).height;
+
+      await tester.enterText(find.byType(TextField), 'Rent contract');
+      await tester.pump();
+
+      expect(tester.getSize(find.byType(TextField)).height, lessThan(empty));
+    });
+
     testWidgets('with the keyboard up the file name stays in view', (
       tester,
     ) async {
@@ -346,6 +391,22 @@ void main() {
       expect(viewport.bottom, greaterThanOrEqualTo(field.bottom));
       expect(tester.takeException(), isNull);
     });
+  });
+
+  testWidgets('a share that throws a plain exception shows the error', (
+    tester,
+  ) async {
+    sharer.failure = Exception('channel gone');
+    await pump(tester);
+
+    await tapText(tester, 'Share PDF');
+
+    expect(find.text('Opening the share sheet'), findsNothing);
+    expect(
+      find.text('Something went wrong while exporting. Try again.'),
+      findsOneWidget,
+    );
+    expect(shareButton(tester), isNotNull);
   });
 
   testWidgets('while the share sheet is open there is no Cancel', (

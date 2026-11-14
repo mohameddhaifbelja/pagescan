@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/ui/library/library_bottom_bar.dart';
 
+import '../app_font.dart';
 import '../widgets/host.dart';
 
 Future<List<String>> pumpBar(
@@ -60,5 +61,37 @@ void main() {
       tester.getTopLeft(find.text('Import')).dy,
       greaterThan(tester.getTopLeft(find.text('Scan a page')).dy),
     );
+  });
+
+  group('with the real font', () {
+    setUpAll(loadAppFont);
+
+    for (final width in phoneWidths) {
+      for (final scale in fineTextScales) {
+        testWidgets(
+          'at $width px, text scale $scale, both buttons read in full',
+          (tester) async {
+            phone(tester, width: width, textScale: scale);
+            await tester.pumpWidget(
+              host(
+                SizedBox(
+                  width: width,
+                  child: LibraryBottomBar(onScan: () {}, onImport: () {}),
+                ),
+              ),
+            );
+
+            await expectNothingCut(tester);
+            for (final label in ['Scan a page', 'Import']) {
+              final button = find.ancestor(
+                of: find.text(label),
+                matching: find.byType(InkWell),
+              );
+              expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+            }
+          },
+        );
+      }
+    }
   });
 }
