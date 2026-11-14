@@ -34,13 +34,18 @@ void main() {
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
-  Future<void> pump(WidgetTester tester, {PageOutline? outline}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    PageOutline? outline,
+    bool decoded = true,
+    bool settle = true,
+  }) async {
     tester.view
       ..physicalSize = const Size(390, 844)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final photo = photoIn(dir, 'shot');
-    await tester.runAsync(() => precache(photo));
+    if (decoded) await tester.runAsync(() => precache(photo));
     await tester.pumpWidget(
       MaterialApp(
         home: PageEditPage(
@@ -58,7 +63,7 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    settle ? await tester.pumpAndSettle() : await tester.pump();
   }
 
   Future<void> flatten(WidgetTester tester) async {
@@ -184,6 +189,86 @@ void main() {
       expect(find.text(message), findsOneWidget);
       expect(find.text(noPage), findsOneWidget);
     });
+  });
+
+  for (final size in const [Size(320, 568), Size(360, 780), Size(480, 960)]) {
+    for (final scale in const [1.0, 2.0]) {
+      // The editor itself overflows at 320x568 x2.0 on v2 (lib/ui/editor).
+      if (size.height == 568 && scale == 2.0) continue;
+      testWidgets('a message for a photo decoded late sits at its top, '
+          '${size.width.round()}x${size.height.round()} x$scale', (
+        tester,
+      ) async {
+        const message =
+            'Could not look for the page in this photo. '
+            'Drag the corners yourself.';
+        detector.failure = UnreadableImageException('shot');
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pump(tester, decoded: false, settle: false);
+        const bars = FakeViewPadding(top: 24, bottom: 48);
+        tester.view
+          ..physicalSize = size
+          ..padding = bars
+          ..viewPadding = bars;
+        await tester.pump();
+        expect(find.byType(OutlineCanvas), findsNothing);
+
+        for (
+          var i = 0;
+          i < 100 && find.byType(OutlineCanvas).evaluate().isEmpty;
+          i++
+        ) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pump();
+        }
+        await tester.pump();
+
+        final strip = find
+            .ancestor(of: find.text(message), matching: find.byType(Positioned))
+            .first;
+        expect(
+          tester.getTopLeft(strip).dy,
+          tester.getTopLeft(find.byType(OutlineCanvas)).dy,
+        );
+      });
+    }
+  }
+
+  testWidgets('a page rebuilt while finding edges again keeps its shape', (
+    tester,
+  ) async {
+    final shaped = PageOutline(
+      Corners.inset(0.2),
+      right: const [NormPoint(0.85, 0.5)],
+    );
+    await pump(tester, outline: shaped);
+    await tester.drag(
+      find.bySemanticsLabel('Top left corner'),
+      const Offset(20, 20),
+    );
+    await tester.pump();
+    final before = tester
+        .widget<OutlineCanvas>(find.byType(OutlineCanvas))
+        .outline;
+    final gate = Completer<void>();
+    detector
+      ..gate = gate
+      ..none = true;
+
+    await tester.tap(find.bySemanticsLabel('Find edges again'));
+    await tester.pump();
+    await pump(tester, outline: shaped, settle: false);
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    final after = tester
+        .widget<OutlineCanvas>(find.byType(OutlineCanvas))
+        .outline;
+    expect(after.corners, before.corners);
+    expect(after.pointsOn(Side.right), before.pointsOn(Side.right));
   });
 
   group('finding no page again keeps the side handles', () {
@@ -391,9 +476,11 @@ void main() {
       OSError('No space left on device', 28),
     );
 
-    await flatten(tester);
-
-    debugPrint = original;
+    try {
+      await flatten(tester);
+    } finally {
+      debugPrint = original;
+    }
     expect(logged.join(), contains('(errno 28)'));
     expect(logged.join(), isNot(contains('/secret')));
   });

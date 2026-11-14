@@ -159,6 +159,11 @@ class _PageEditPageState extends State<PageEditPage> {
     }
 
     context.visitChildElements(visit);
+    if (canvas == null) {
+      // The photo is still decoding: look again after the next frame.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _placeMessage());
+      return;
+    }
     final top = canvas?.localToGlobal(Offset.zero, ancestor: page).dy;
     if (top != null && top != _messageTop) setState(() => _messageTop = top);
   }
@@ -212,7 +217,7 @@ class _PageEditPageState extends State<PageEditPage> {
               ),
               if (_message case final message?)
                 Positioned(
-                  // Until the photo is laid out: just under a one-line header.
+                  // Until the photo is laid out: below the status bar and header.
                   top:
                       _messageTop ??
                       MediaQuery.paddingOf(context).top + 3 * AppSpace.s24,
