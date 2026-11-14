@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/app/page_edit_page.dart';
 import 'package:pagescan/app/startup.dart';
 import 'package:pagescan/core/model/corners.dart';
+import 'package:pagescan/core/model/norm_point.dart';
 import 'package:pagescan/core/model/page_outline.dart';
 import 'package:pagescan/core/model/page_size_choice.dart';
 import 'package:pagescan/detect/opencv_page_detector.dart';
@@ -182,6 +183,47 @@ void main() {
 
       expect(find.text(message), findsOneWidget);
       expect(find.text(noPage), findsOneWidget);
+    });
+  });
+
+  group('finding no page again keeps the side handles', () {
+    final curled = PageOutline(
+      Corners.inset(0.2),
+      right: const [NormPoint(0.85, 0.5)],
+    );
+
+    PageOutline shown(WidgetTester tester) =>
+        tester.widget<OutlineCanvas>(find.byType(OutlineCanvas)).outline;
+
+    Future<void> findAgain(WidgetTester tester) async {
+      detector.none = true;
+      await tester.tap(find.bySemanticsLabel('Find edges again'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    testWidgets('on an untouched outline', (tester) async {
+      await pump(tester, outline: curled);
+
+      await findAgain(tester);
+
+      expect(shown(tester).pointsOn(Side.right), hasLength(1));
+      expect(find.bySemanticsLabel('Right side handle 1'), findsOneWidget);
+    });
+
+    testWidgets('after a corner was dragged', (tester) async {
+      await pump(tester, outline: curled);
+      await tester.drag(
+        find.bySemanticsLabel('Top left corner'),
+        const Offset(20, 20),
+      );
+      await tester.pump();
+      final dragged = shown(tester);
+
+      await findAgain(tester);
+
+      expect(shown(tester).corners, dragged.corners);
+      expect(shown(tester).pointsOn(Side.right), hasLength(1));
     });
   });
 
