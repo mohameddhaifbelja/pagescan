@@ -9,9 +9,9 @@ import '../../core/model/scan_document.dart';
 import '../../core/page_flattener.dart';
 import '../theme/tokens.dart';
 import '../widgets/buttons.dart';
-import '../widgets/large_text.dart';
 import 'document_edits.dart';
 import 'empty_workspace.dart';
+import 'fit_or_scroll.dart';
 import 'page_grid.dart';
 import 'page_tools.dart';
 import 'preview_cache.dart';
@@ -69,6 +69,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
   ScanDocument? _document;
   String? _selectedId;
+  final _toolsKey = GlobalKey();
   Future<void> _saves = Future.value();
   var _pendingSaves = 0;
   var _left = false;
@@ -210,8 +211,20 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     }
   }
 
-  void _select(String pageId) =>
-      setState(() => _selectedId = _selectedId == pageId ? null : pageId);
+  /// Selects or unselects page [pageId]; where the body scrolls, the tools then scroll into view.
+  void _select(String pageId) {
+    setState(() => _selectedId = _selectedId == pageId ? null : pageId);
+    if (_selectedId == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final tools = _toolsKey.currentContext;
+      if (tools == null) return;
+      Scrollable.ensureVisible(
+        tools,
+        duration: const Duration(milliseconds: 250),
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
+  }
 
   Future<void> _addPage() => _leaveFor(() {
     final pages = _document!.pages;
@@ -250,63 +263,81 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                 : _workspace(document),
           ),
         ),
+        bottomNavigationBar: document == null
+            ? null
+            : IgnorePointer(
+                ignoring: _leaving,
+                child: SafeArea(
+                  top: false,
+                  child: _bottomBar(
+                    document.pages.any((p) => !_deleting.contains(p.id)),
+                    document.status,
+                  ),
+                ),
+              ),
       ),
     );
   }
 
-  /// Header, pages and tools over the bottom bar; at large text the header and tools scroll with the pages.
+  /// Header, pages and tools; the tools stay over the bottom bar while a row of pages fits above them, else all three scroll.
   Widget _workspace(ScanDocument document) {
     final pages = [
       for (final p in document.pages)
         if (!_deleting.contains(p.id)) p,
     ];
     final selected = pageOf(document, _selectedId);
-    final large = isLargeText(context);
     final header = WorkspaceHeader(
       document: document,
       pageCount: pages.length,
       onBack: () => _leaveFor(widget.onBack),
       onRename: () => _rename(document),
     );
-    final tools = _padded(
-      selected == null
-          ? _hint('Tap a page to filter, turn, retake or delete it.')
-          : _tools(selected, pages.indexOf(selected) + 1),
-    );
-    return Column(
-      children: [
-        if (!large || pages.isEmpty) header,
-        if (pages.isEmpty)
-          Expanded(child: EmptyWorkspace(onAdd: _addPage))
-        else ...[
-          Expanded(
-            child: ListView(
-              children: [
-                if (large) header,
-                _padded(
-                  PageGrid(
-                    pages: pages,
-                    selectedId: selected?.id,
-                    previews: _previews,
-                    onTap: _select,
-                    onMove: (id, before) => _apply(moveBefore(id, before)),
-                    onAdd: _addPage,
-                  ),
-                ),
-                _padded(
-                  _hint(
-                    'Hold and drag to reorder. '
-                    'A new page lands after the selected one.',
-                  ),
-                ),
-                if (large) tools,
-              ],
-            ),
-          ),
-          if (!large) tools,
+    if (pages.isEmpty) {
+      return Column(
+        children: [
+          header,
+          Expanded(child: EmptyWorkspace(onAdd: _addPage)),
         ],
-        _bottomBar(pages.isNotEmpty, document.status),
+      );
+    }
+    final grid = Column(
+      children: [
+        _padded(
+          PageGrid(
+            pages: pages,
+            selectedId: selected?.id,
+            previews: _previews,
+            onTap: _select,
+            onMove: (id, before) => _apply(moveBefore(id, before)),
+            onAdd: _addPage,
+          ),
+        ),
+        _padded(
+          _hint(
+            'Hold and drag to reorder. '
+            'A new page lands after the selected one.',
+          ),
+        ),
       ],
+    );
+    final tools = KeyedSubtree(
+      key: _toolsKey,
+      child: _padded(
+        selected == null
+            ? _hint('Tap a page to filter, turn, retake or delete it.')
+            : _tools(selected, pages.indexOf(selected) + 1),
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: FitOrScroll(
+          height: box.maxHeight,
+          minPages: tileHeight(context, box.maxWidth - 2 * AppSpace.s16),
+          header: header,
+          pages: SingleChildScrollView(primary: false, child: grid),
+          tools: tools,
+        ),
+      ),
     );
   }
 
@@ -351,6 +382,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             );
           }
           return Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpace.s12,
             children: [finish, review],

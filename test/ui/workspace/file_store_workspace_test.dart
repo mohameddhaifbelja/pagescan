@@ -14,6 +14,9 @@ import 'package:pagescan/ui/workspace/workspace_screen.dart';
 import 'fakes.dart';
 import 'workspace_harness.dart';
 
+/// Settle rounds to wait for real disk IO: about 30 s on a busy machine, ended early once the files are there.
+const _diskRounds = 400;
+
 void main() {
   late Directory root;
 
@@ -84,7 +87,12 @@ void main() {
         ),
       ),
     );
-    await settle(tester);
+    final loading = find.byType(CircularProgressIndicator);
+    for (var round = 0; round < _diskRounds; round++) {
+      await settle(tester);
+      if (loading.evaluate().isEmpty) break;
+    }
+    expect(loading, findsNothing);
   }
 
   testWidgets('edits made in the workspace are on disk for the next launch', (
@@ -111,7 +119,7 @@ void main() {
       return stored!.pages.last.quarterTurns;
     }
 
-    for (var round = 0; round < 100; round++) {
+    for (var round = 0; round < _diskRounds; round++) {
       await settle(tester);
       if (previewsOfC.existsSync() && await storedTurnsOfC() == 1) break;
     }
@@ -130,7 +138,7 @@ void main() {
 
     await outlastUndo(tester);
     late ScanDocument reopened;
-    for (var round = 0; round < 100; round++) {
+    for (var round = 0; round < _diskRounds; round++) {
       await settle(tester);
       reopened = (await tester.runAsync<ScanDocument?>(
         () => FileDocumentStore(root).get(seeded.id),
