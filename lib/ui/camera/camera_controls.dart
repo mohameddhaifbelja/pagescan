@@ -80,14 +80,17 @@ class CaptureModeSwitch extends StatelessWidget {
 
 /// The 80 white shutter disc with its dark gap, white ring and blue glow.
 class ShutterButton extends StatelessWidget {
-  const ShutterButton({super.key, required this.onPressed});
+  const ShutterButton({super.key, required this.onPressed, this.busy = false});
 
   final VoidCallback? onPressed;
+
+  /// A shot is in flight: the shutter spins at full strength and ignores taps.
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
     return Opacity(
-      opacity: onPressed == null ? 0.48 : 1,
+      opacity: onPressed == null && !busy ? 0.48 : 1,
       child: SizedBox.square(
         dimension: 80,
         child: TapSurface(
@@ -103,9 +106,14 @@ class ShutterButton extends StatelessWidget {
               const BoxShadow(color: AppColors.darkGround, spreadRadius: 4),
             ],
           ),
-          semanticLabel: 'Take photo',
-          onPressed: onPressed,
-          child: const SizedBox.expand(),
+          semanticLabel: busy ? 'Taking photo' : 'Take photo',
+          onPressed: busy ? null : onPressed,
+          child: busy
+              ? const Padding(
+                  padding: EdgeInsets.all(AppSpace.s24),
+                  child: CircularProgressIndicator(color: AppColors.darkGround),
+                )
+              : const SizedBox.expand(),
         ),
       ),
     );
@@ -175,8 +183,7 @@ class _Badge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(minWidth: 24),
-      height: 24,
+      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
       alignment: Alignment.center,
       decoration: const BoxDecoration(

@@ -188,6 +188,30 @@ void main() {
     expect(tester.getSize(find.byType(ShutterButton)), const Size(80, 80));
   });
 
+  testWidgets('a busy shutter spins at full strength and ignores taps', (
+    tester,
+  ) async {
+    var shots = 0;
+    await tester.pumpWidget(
+      app(ShutterButton(onPressed: () => shots++, busy: true)),
+    );
+    await tester.tap(find.bySemanticsLabel('Taking photo'));
+
+    expect(shots, 0);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 1);
+  });
+
+  testWidgets('a busy shutter the screen has disabled is not dimmed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(const ShutterButton(onPressed: null, busy: true)),
+    );
+
+    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 1);
+  });
+
   testWidgets('Done shows the page count and is off with no pages', (
     tester,
   ) async {
