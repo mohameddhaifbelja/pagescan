@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/app/page_edit_page.dart';
 import 'package:pagescan/app/startup.dart';
 import 'package:pagescan/core/model/corners.dart';
+import 'package:pagescan/core/model/norm_point.dart';
 import 'package:pagescan/core/model/page_outline.dart';
 import 'package:pagescan/core/model/page_size_choice.dart';
 import 'package:pagescan/detect/opencv_page_detector.dart';
@@ -13,6 +14,7 @@ import 'package:pagescan/flatten/raster_io.dart';
 import 'package:pagescan/ui/editor/outline_canvas.dart';
 import 'package:pagescan/ui/editor/outline_editor_screen.dart';
 import 'package:pagescan/ui/editor/outline_geometry.dart';
+import 'package:pagescan/ui/theme/tokens.dart';
 
 import '../ui/app_font.dart';
 import 'app_fakes.dart';
@@ -33,13 +35,23 @@ void main() {
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
-  Future<void> pump(WidgetTester tester, {PageOutline? outline}) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    PageOutline? outline,
+    String? photoPath,
+    bool decoded = true,
+    bool settle = true,
+    Size size = const Size(390, 844),
+    FakeViewPadding bars = FakeViewPadding.zero,
+  }) async {
     tester.view
-      ..physicalSize = const Size(390, 844)
-      ..devicePixelRatio = 1;
+      ..physicalSize = size
+      ..devicePixelRatio = 1
+      ..padding = bars
+      ..viewPadding = bars;
     addTearDown(tester.view.reset);
-    final photo = photoIn(dir, 'shot');
-    await tester.runAsync(() => precache(photo));
+    final photo = photoPath ?? photoIn(dir, 'shot');
+    if (decoded) await tester.runAsync(() => precache(photo));
     await tester.pumpWidget(
       MaterialApp(
         home: PageEditPage(
@@ -57,8 +69,40 @@ void main() {
         ),
       ),
     );
-    await tester.pumpAndSettle();
+    settle ? await tester.pumpAndSettle() : await tester.pump();
   }
+
+  const message =
+      'Could not look for the page in this photo. Drag the corners yourself.';
+  const caption = 'Drag the corners to the page edges';
+
+  /// Waits for real time until [ready] finds something, then settles the frame.
+  Future<void> decodeWait(WidgetTester tester, Finder Function() ready) async {
+    for (var i = 0; i < 100 && ready().evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    await tester.pump();
+    await tester.pump();
+  }
+
+  double stripTop(WidgetTester tester) => tester
+      .getTopLeft(
+        find
+            .ancestor(of: find.text(message), matching: find.byType(Positioned))
+            .first,
+      )
+      .dy;
+
+  double photoAreaTop(WidgetTester tester) => tester
+      .getTopLeft(
+        find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == AppColors.onDarkSurface,
+        ),
+      )
+      .dy;
 
   Future<void> flatten(WidgetTester tester) async {
     await tester.tap(find.text('Flatten page'));
@@ -182,6 +226,199 @@ void main() {
 
       expect(find.text(message), findsOneWidget);
       expect(find.text(noPage), findsOneWidget);
+    });
+  });
+
+  for (final size in const [Size(320, 568), Size(360, 780), Size(480, 960)]) {
+    for (final scale in const [1.0, 2.0]) {
+      testWidgets('a message for a photo decoded late sits at its top, '
+          '${size.width.round()}x${size.height.round()} x$scale', (
+        tester,
+      ) async {
+        detector.failure = UnreadableImageException('shot');
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.runAsync(loadAppFont);
+        await pump(
+          tester,
+          decoded: false,
+          settle: false,
+          size: size,
+          bars: const FakeViewPadding(top: 24, bottom: 48),
+        );
+        expect(find.byType(OutlineCanvas), findsNothing);
+
+        await decodeWait(tester, () => find.byType(OutlineCanvas));
+
+        expect(stripTop(tester), photoAreaTop(tester));
+      });
+    }
+  }
+
+  group('the message strip at the photo top and clear of the caption', () {
+    const widths = [320.0, 360.0, 393.0, 412.0, 430.0, 480.0];
+    const heights = [568.0, 640.0, 780.0, 960.0];
+    const scales = [1.0, 1.3, 1.5, 2.0];
+
+    for (final state in ['decoded before', 'decoded late', 'never decodes']) {
+      testWidgets(state, (tester) async {
+        await tester.runAsync(loadAppFont);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        var n = 0;
+        var shown = 0;
+        for (final width in widths) {
+          for (final height in heights) {
+            for (final top in const [24.0, 48.0]) {
+              for (final scale in scales) {
+                n++;
+                final photo = state == 'never decodes'
+                    ? (File(
+                        '${dir.path}/bad$n.png',
+                      )..writeAsStringSync('not a png')).path
+                    : photoIn(dir, 'p$n');
+                detector.failure = UnreadableImageException('shot');
+                tester.platformDispatcher.textScaleFactorTestValue = scale;
+                await tester.pumpWidget(const SizedBox());
+                await pump(
+                  tester,
+                  photoPath: photo,
+                  decoded: state == 'decoded before',
+                  settle: false,
+                  size: Size(width, height),
+                  bars: FakeViewPadding(top: top, bottom: 48),
+                );
+                await decodeWait(
+                  tester,
+                  () => find.byWidgetPredicate(
+                    (w) =>
+                        w is OutlineCanvas ||
+                        (w is Text && w.data == 'Could not open the photo.'),
+                  ),
+                );
+
+                final why = '$state ${width}x$height top $top x$scale';
+                expect(tester.takeException(), isNull, reason: why);
+                expect(stripTop(tester), photoAreaTop(tester), reason: why);
+                // The editor drops its caption where a usable photo would not fit.
+                if (find.text(caption).evaluate().isEmpty) continue;
+                shown++;
+                expect(
+                  tester.getBottomLeft(find.text(caption)).dy,
+                  lessThanOrEqualTo(stripTop(tester)),
+                  reason: why,
+                );
+              }
+            }
+          }
+        }
+        expect(shown, greaterThan(n ~/ 2));
+      }, timeout: const Timeout(Duration(minutes: 10)));
+    }
+  });
+
+  testWidgets('leaving in the frame that follows the message is safe', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    detector
+      ..gate = gate
+      ..failure = UnreadableImageException('shot');
+    await pump(tester, decoded: false, settle: false);
+
+    gate.complete();
+    await tester.idle();
+    await tester.pumpWidget(const SizedBox());
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('leaving before the photo decodes schedules nothing', (
+    tester,
+  ) async {
+    detector.failure = UnreadableImageException('shot');
+    await pump(tester, decoded: false, settle: false);
+    await tester.pump();
+    expect(find.text(message), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('a page rebuilt while finding edges again keeps its shape', (
+    tester,
+  ) async {
+    final shaped = PageOutline(
+      Corners.inset(0.2),
+      right: const [NormPoint(0.85, 0.5)],
+    );
+    await pump(tester, outline: shaped);
+    await tester.drag(
+      find.bySemanticsLabel('Top left corner'),
+      const Offset(20, 20),
+    );
+    await tester.pump();
+    final before = tester
+        .widget<OutlineCanvas>(find.byType(OutlineCanvas))
+        .outline;
+    final gate = Completer<void>();
+    detector
+      ..gate = gate
+      ..none = true;
+
+    await tester.tap(find.bySemanticsLabel('Find edges again'));
+    await tester.pump();
+    await pump(tester, outline: shaped, settle: false);
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    final after = tester
+        .widget<OutlineCanvas>(find.byType(OutlineCanvas))
+        .outline;
+    expect(after.corners, before.corners);
+    expect(after.pointsOn(Side.right), before.pointsOn(Side.right));
+  });
+
+  group('finding no page again keeps the side handles', () {
+    final curled = PageOutline(
+      Corners.inset(0.2),
+      right: const [NormPoint(0.85, 0.5)],
+    );
+
+    PageOutline shown(WidgetTester tester) =>
+        tester.widget<OutlineCanvas>(find.byType(OutlineCanvas)).outline;
+
+    Future<void> findAgain(WidgetTester tester) async {
+      detector.none = true;
+      await tester.tap(find.bySemanticsLabel('Find edges again'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    testWidgets('on an untouched outline', (tester) async {
+      await pump(tester, outline: curled);
+
+      await findAgain(tester);
+
+      expect(shown(tester).pointsOn(Side.right), hasLength(1));
+      expect(find.bySemanticsLabel('Right side handle 1'), findsOneWidget);
+    });
+
+    testWidgets('after a corner was dragged', (tester) async {
+      await pump(tester, outline: curled);
+      await tester.drag(
+        find.bySemanticsLabel('Top left corner'),
+        const Offset(20, 20),
+      );
+      await tester.pump();
+      final dragged = shown(tester);
+
+      await findAgain(tester);
+
+      expect(shown(tester).corners, dragged.corners);
+      expect(shown(tester).pointsOn(Side.right), hasLength(1));
     });
   });
 
@@ -334,6 +571,28 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a failed save is logged by its errno, not its text', (
+    tester,
+  ) async {
+    await pump(tester);
+    final logged = <String?>[];
+    final original = debugPrint;
+    debugPrint = (m, {wrapWidth}) => logged.add(m);
+    confirm = () async => throw const FileSystemException(
+      'cannot write /secret/flat.jpg',
+      '/secret/flat.jpg',
+      OSError('No space left on device', 28),
+    );
+
+    try {
+      await flatten(tester);
+    } finally {
+      debugPrint = original;
+    }
+    expect(logged.join(), contains('(errno 28)'));
+    expect(logged.join(), isNot(contains('/secret')));
   });
 
   testWidgets('taps and back while a page saves are ignored', (tester) async {

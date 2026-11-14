@@ -80,6 +80,7 @@ void main() {
     expect((await services.store.list()).single.name, 'Kept');
     expect(File('$folder/flat-orphan.jpg').existsSync(), isTrue);
     expect(logged, hasLength(1));
+    expect(logged.single, contains('(errno 13)'));
     expect(logged.single, isNot(contains(dir.path)));
   });
 
@@ -155,6 +156,7 @@ void main() {
     expect(await services.store.list(), isEmpty);
     expect(Directory('$folder/gone').existsSync(), isTrue);
     expect(logged, hasLength(1));
+    expect(logged.single, contains('(errno 13)'));
     expect(logged.single, isNot(contains(dir.path)));
   });
 
@@ -192,6 +194,7 @@ void main() {
 
     expect([for (final e in previews.listSync()) e.path], [stuck]);
     expect(logged, hasLength(1));
+    expect(logged.single, contains('(errno 13)'));
     expect(logged.single, isNot(contains(dir.path)));
   });
 

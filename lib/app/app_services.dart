@@ -14,6 +14,7 @@ import '../store/file_document_store.dart';
 import '../ui/camera/photo_importer.dart';
 import '../ui/camera/scan_camera.dart';
 import '../ui/export/export_flow.dart';
+import 'error_text.dart';
 
 /// Everything the screens need from the device; tests pass fakes.
 class AppServices {
@@ -92,7 +93,7 @@ Future<void> _tidy(String what, Future<void> work) async {
   try {
     await work;
   } on FileSystemException catch (e) {
-    debugPrint('$what failed: ${e.osError?.message ?? e.message}');
+    debugPrint('$what failed: ${describeError(e)}');
   }
 }
 
@@ -117,8 +118,9 @@ Future<void> _pruneLibraryPreviews(
     }
   }
   if (failure != null) {
-    final reason = failure.osError?.message ?? failure.message;
-    debugPrint('Some old library previews could not be deleted: $reason');
+    debugPrint(
+      'Some old library previews could not be deleted: ${describeError(failure)}',
+    );
   }
 }
 

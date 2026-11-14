@@ -6,10 +6,10 @@ import '../core/model/page_outline.dart';
 import '../core/model/page_size_choice.dart';
 import '../core/page_detector.dart';
 import '../flatten/raster_io.dart';
-import '../ui/editor/outline_canvas.dart';
 import '../ui/editor/outline_editor_screen.dart';
 import '../ui/theme/tokens.dart';
 import '../ui/widgets/square_icon_button.dart';
+import 'error_text.dart';
 
 /// Finds the page on [photoPath] unless [outline] is given, then shows the editor; one flatten runs at a time.
 class PageEditPage extends StatefulWidget {
@@ -115,7 +115,7 @@ class _PageEditPageState extends State<PageEditPage> {
           'This photo is too large to flatten. Retake the page.',
       });
     } on FileSystemException catch (e) {
-      debugPrint('Saving the page failed: ${e.message}');
+      debugPrint('Saving the page failed: ${describeError(e)}');
       _tell(
         'Could not save the page. Check there is free space and try again.',
       );
@@ -143,22 +143,24 @@ class _PageEditPageState extends State<PageEditPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _placeMessage());
   }
 
-  /// Puts the message at the top of the photo, below the editor's header.
+  /// Puts the message at the top of the editor's photo area, below its header.
   void _placeMessage() {
     if (!mounted) return;
-    final page = context.findRenderObject();
-    RenderBox? canvas;
+    RenderBox? area;
     void visit(Element e) {
-      if (canvas != null) return;
-      if (e.widget is OutlineCanvas) {
-        canvas = e.renderObject as RenderBox?;
+      if (area != null) return;
+      if (e.widget case final ColoredBox box
+          when box.color == AppColors.onDarkSurface) {
+        area = e.renderObject as RenderBox?;
         return;
       }
       e.visitChildren(visit);
     }
 
     context.visitChildElements(visit);
-    final top = canvas?.localToGlobal(Offset.zero, ancestor: page).dy;
+    final top = area
+        ?.localToGlobal(Offset.zero, ancestor: context.findRenderObject())
+        .dy;
     if (top != null && top != _messageTop) setState(() => _messageTop = top);
   }
 
@@ -211,10 +213,7 @@ class _PageEditPageState extends State<PageEditPage> {
               ),
               if (_message case final message?)
                 Positioned(
-                  // Until the photo is laid out: just under a one-line header.
-                  top:
-                      _messageTop ??
-                      MediaQuery.paddingOf(context).top + 3 * AppSpace.s24,
+                  top: _messageTop ?? 0,
                   left: AppSpace.s24,
                   right: AppSpace.s24,
                   child: _MessageStrip(

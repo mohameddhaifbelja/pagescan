@@ -18,6 +18,8 @@ import '../ui/workspace/preview_cache.dart';
 import '../ui/workspace/workspace_screen.dart';
 import 'app_services.dart';
 import 'discard_dialog.dart';
+import 'error_text.dart';
+import 'system_bars.dart';
 import 'page_edit_page.dart';
 import 'page_saver.dart';
 import 'page_slot.dart';
@@ -98,7 +100,7 @@ class AppCoordinator {
     try {
       path = await services.importer.pickPhoto();
     } on PhotoImportError catch (e) {
-      debugPrint('Import failed: $e');
+      debugPrint('Import failed: ${describeError(e)}');
       return _tell('Could not import the photo.');
     } finally {
       _opening = false;
@@ -128,26 +130,29 @@ class AppCoordinator {
     final camera = services.newCamera();
     late final Route<void> route;
     route = MaterialPageRoute(
-      builder: (_) => CameraScreen(
-        detector: services.detector,
-        camera: camera,
-        importer: services.importer,
-        onCaptured: (path) {
-          taken.add((path: path, owned: true));
-          many |= mode == CaptureMode.multiple;
-        },
-        onImported: (path) {
-          taken.add((path: path, owned: true));
-          many |= mode == CaptureMode.multiple;
-        },
-        onDone: () {
-          if (handed || !route.isActive) return;
-          handed = true;
-          taken.isEmpty ? _close(route) : onDone([...taken], route, many);
-        },
-        onClose: () => _close(route),
-        confirmLeave: (photos) => confirmDiscard(_nav.context, photos),
-        onModeChanged: (m) => mode = m,
+      builder: (_) => withBars(
+        onDarkScreen,
+        CameraScreen(
+          detector: services.detector,
+          camera: camera,
+          importer: services.importer,
+          onCaptured: (path) {
+            taken.add((path: path, owned: true));
+            many |= mode == CaptureMode.multiple;
+          },
+          onImported: (path) {
+            taken.add((path: path, owned: true));
+            many |= mode == CaptureMode.multiple;
+          },
+          onDone: () {
+            if (handed || !route.isActive) return;
+            handed = true;
+            taken.isEmpty ? _close(route) : onDone([...taken], route, many);
+          },
+          onClose: () => _close(route),
+          confirmLeave: (photos) => confirmDiscard(_nav.context, photos),
+          onModeChanged: (m) => mode = m,
+        ),
       ),
     );
     _nav.push(route).whenComplete(() {
@@ -159,22 +164,25 @@ class AppCoordinator {
     final photo = batch.photos.first;
     late final Route<void> route;
     route = MaterialPageRoute(
-      builder: (_) => PageEditPage(
-        photoPath: photo.path,
-        detector: services.detector,
-        outline: photo.owned ? null : batch.redoOutline,
-        pageSize: batch.pageSize,
-        pageLabel: 'Adjust page ${batch.pageNumber}',
-        onConfirm: (outline, pageSize) =>
-            _confirm(batch, route, outline, pageSize),
-        onRetake: () => _openCamera((photos, camera, many) {
-          batch.manyPages |= many;
-          _discard([batch.photos.first]);
-          batch.photos.replaceRange(0, 1, photos);
-          _nav.removeRoute(route);
-          _swap(camera, _editRoute(batch));
-        }),
-        onBack: () => _leave(batch, route),
+      builder: (_) => withBars(
+        onDarkScreen,
+        PageEditPage(
+          photoPath: photo.path,
+          detector: services.detector,
+          outline: photo.owned ? null : batch.redoOutline,
+          pageSize: batch.pageSize,
+          pageLabel: 'Adjust page ${batch.pageNumber}',
+          onConfirm: (outline, pageSize) =>
+              _confirm(batch, route, outline, pageSize),
+          onRetake: () => _openCamera((photos, camera, many) {
+            batch.manyPages |= many;
+            _discard([batch.photos.first]);
+            batch.photos.replaceRange(0, 1, photos);
+            _nav.removeRoute(route);
+            _swap(camera, _editRoute(batch));
+          }),
+          onBack: () => _leave(batch, route),
+        ),
       ),
     );
     return route;
@@ -283,9 +291,7 @@ class AppCoordinator {
       final doc = await services.store.get(documentId);
       doc == null ? _tell('This document is gone.') : go(doc);
     } on FileSystemException catch (e) {
-      debugPrint(
-        'Reading a document failed: ${e.osError?.message ?? e.message}',
-      );
+      debugPrint('Reading a document failed: ${describeError(e)}');
       _tell('Could not open this document. Try again.');
     } finally {
       _opening = false;
@@ -356,7 +362,7 @@ class AppCoordinator {
       try {
         File(photo.path).deleteSync();
       } on FileSystemException catch (e) {
-        debugPrint('Dropped photo not deleted: ${e.message}');
+        debugPrint('Dropped photo not deleted: ${describeError(e)}');
       }
     }
   }
