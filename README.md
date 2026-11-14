@@ -67,7 +67,7 @@ The app runs in portrait only.
   and `cache/exports` (files being shared). Android may clear them.
 - A copy saved with **Save** goes to the public Downloads folder.
 - The first version kept photos in `files/photos` and `files/pages`. The app
-  deletes those folders after the library first shows.
+  deletes those folders at start.
 
 ## What is logged
 

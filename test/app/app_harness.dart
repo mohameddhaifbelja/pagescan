@@ -48,7 +48,6 @@ class AppHarness {
   final export = FakeExport();
   final routes = RouteCount();
   final shots = <String>[];
-  var tidied = 0;
   late final AppCoordinator coordinator = AppCoordinator(
     AppServices(
       store: store,
@@ -62,7 +61,6 @@ class AppHarness {
       workspacePreviews: Directory('${dir.path}/previews')..createSync(),
       exportPreviews: Directory('${dir.path}/export-previews')..createSync(),
       libraryPreviews: Directory('${dir.path}/library-previews')..createSync(),
-      tidyUp: () async => tidied++,
     ),
   );
 

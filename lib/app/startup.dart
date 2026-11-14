@@ -34,9 +34,7 @@ void registerFontLicence() => LicenseRegistry.addLicense(() async* {
 /// The app on the services [open] gives; when they cannot be opened, the failure is reported and a screen says so.
 Future<Widget> startApp(Future<AppServices> Function() open) async {
   try {
-    final services = await open();
-    WidgetsBinding.instance.addPostFrameCallback((_) => services.tidyUp());
-    return PagescanApp(coordinator: AppCoordinator(services));
+    return PagescanApp(coordinator: AppCoordinator(await open()));
   } catch (e, stack) {
     FlutterError.reportError(
       FlutterErrorDetails(
