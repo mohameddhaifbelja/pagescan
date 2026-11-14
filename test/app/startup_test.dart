@@ -1,0 +1,78 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pagescan/app/startup.dart';
+import 'package:pagescan/ui/library/library_screen.dart';
+
+import 'app_harness.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('uncaught framework and async errors are logged', () {
+    final flutterHandler = FlutterError.onError;
+    final asyncHandler = PlatformDispatcher.instance.onError;
+    final presenter = FlutterError.presentError;
+    addTearDown(() {
+      FlutterError.onError = flutterHandler;
+      PlatformDispatcher.instance.onError = asyncHandler;
+      FlutterError.presentError = presenter;
+    });
+    final logged = <String>[];
+    final presented = <FlutterErrorDetails>[];
+    FlutterError.presentError = presented.add;
+
+    installErrorReporting(log: logged.add);
+    FlutterError.onError!(
+      FlutterErrorDetails(exception: StateError('layout broke')),
+    );
+    final handled = PlatformDispatcher.instance.onError!(
+      const FormatException('bad save'),
+      StackTrace.empty,
+    );
+
+    expect(handled, isTrue);
+    expect(presented, hasLength(1));
+    expect(logged, [contains('layout broke'), contains('bad save')]);
+  });
+
+  test('the bundled font licence is listed', () async {
+    registerFontLicence();
+
+    final entries = await LicenseRegistry.licenses.toList();
+
+    final font = entries.where((e) => e.packages.contains('Plus Jakarta Sans'));
+    expect(font, hasLength(1));
+    expect(
+      font.single.paragraphs.map((p) => p.text).join(' '),
+      contains('SIL Open Font License'),
+    );
+  });
+
+  testWidgets('storage that cannot be opened says so instead of hanging', (
+    tester,
+  ) async {
+    final app = await startApp(
+      () async => throw const FileSystemException('Read-only file system'),
+    );
+    await tester.pumpWidget(app);
+
+    expect(tester.takeException(), isA<FileSystemException>());
+    expect(
+      find.text('pagescan could not open its storage on this phone.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('storage that opens shows the library', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('startup');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final services = AppHarness(dir).coordinator.services;
+
+    await tester.pumpWidget(await startApp(() async => services));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LibraryScreen), findsOneWidget);
+  });
+}

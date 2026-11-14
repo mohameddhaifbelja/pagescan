@@ -137,10 +137,12 @@ class Harness {
     WidgetTester tester, {
     FakeScanCamera? camera,
     int initialPageCount = 0,
+    Future<bool> Function(int photos)? confirmLeave,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
         home: CameraScreen(
+          confirmLeave: confirmLeave,
           detector: detector,
           camera: camera ?? this.camera,
           importer: importer,
@@ -660,6 +662,82 @@ void main() {
     await tester.tap(button('Close camera'));
     await tester.pump();
 
+    expect(h.closed, 1);
+  });
+
+  testWidgets('Close with photos taken asks first; Keep stays usable', (
+    tester,
+  ) async {
+    final h = Harness();
+    final asked = <int>[];
+    var answer = false;
+    await h.pump(
+      tester,
+      initialPageCount: 2,
+      confirmLeave: (photos) async {
+        asked.add(photos);
+        return answer;
+      },
+    );
+    await tester.tap(find.text('Many pages'));
+    await tester.pump();
+    await tester.tap(button('Take photo'));
+    await tester.pump();
+
+    await tester.tap(button('Close camera'));
+    await tester.pump();
+    expect(asked, [1]);
+    expect(h.closed, 0);
+    await tester.tap(button('Take photo'));
+    await tester.pump();
+    expect(h.captured, hasLength(2));
+
+    answer = true;
+    await tester.tap(button('Close camera'));
+    await tester.pump();
+    expect(asked, [1, 2]);
+    expect(h.closed, 1);
+  });
+
+  testWidgets('system back with photos taken asks first', (tester) async {
+    final h = Harness();
+    final asked = <int>[];
+    await h.pump(
+      tester,
+      confirmLeave: (photos) async {
+        asked.add(photos);
+        return false;
+      },
+    );
+    await tester.tap(find.text('Many pages'));
+    await tester.pump();
+    await tester.tap(button('Take photo'));
+    await tester.pump();
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+
+    expect(asked, [1]);
+    expect(h.closed, 0);
+    expect(find.byType(CameraScreen), findsOneWidget);
+  });
+
+  testWidgets('Close with no photos taken does not ask', (tester) async {
+    final h = Harness();
+    final asked = <int>[];
+    await h.pump(
+      tester,
+      initialPageCount: 3,
+      confirmLeave: (photos) async {
+        asked.add(photos);
+        return false;
+      },
+    );
+
+    await tester.tap(button('Close camera'));
+    await tester.pump();
+
+    expect(asked, isEmpty);
     expect(h.closed, 1);
   });
 

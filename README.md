@@ -1,6 +1,8 @@
 # pagescan
 
-Offline Android document scanner: adjustable corners, fixed page size, PDF export.
+Offline Android document scanner. It finds the page in a photo, lets you fix
+the corners and curled edges, flattens the page, keeps your documents on the
+phone, and exports them as a PDF or as images.
 
 It runs on Android only. Package id: `com.pagescan.pagescan`. It has no accounts
 and no cloud, and the release build cannot reach the network: its manifest
@@ -8,61 +10,83 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
 
 ## Using the app
 
-1. Tap **Scan**, aim the camera at the page and tap the shutter. The close
-   button at the top left, or Android back, returns to the page list.
-2. Adjust the corners. The app guesses them; drag each handle onto a page
-   corner. A magnifier shows the area under your finger while you drag. If the
-   corners cross, Confirm turns off and a short message says why. **Retake**
-   drops the photo.
-3. Choose the page size: A4, Letter, or Custom (width and height in mm, 1 to
-   1000). A document has one page size. Choosing another one re-renders every
-   earlier page at the new size.
-4. Choose a filter (Color, Gray, B&W) and tap **Confirm**.
-5. On the page list, drag a page to reorder it. Delete a page with its bin
-   icon; **Undo** in the message brings it back for a few seconds.
-6. Tap the PDF icon to export. Pick the JPEG quality (10 to 100, default 80)
-   and the file name. Characters that are not safe in a file name become `_`;
-   the cleaned name shows under the field. The app refuses to overwrite an
-   existing PDF of the same name. After saving it opens the Android share
-   sheet.
+1. **Library.** The start screen lists your documents, newest first, each
+   with a preview of its first page. Tap **Scan a page** to take a photo, or
+   **Or import a photo from your gallery**.
+   Tap a document to open it; long-press it to rename or delete it.
+2. **Camera.** Point the camera at the page. The outline shows when a page is
+   found. **One page** saves after one photo; **Many pages** keeps the camera
+   open for more, and **Done** edits them one after another. The close button,
+   or Android back, leaves the camera; with photos taken in Many pages it first
+   asks "Discard N photos?", and **Keep** stays on the camera.
+3. **Corners.** The app looks for the page and shows the corners it found
+   ("Edges found for you"), or a default outline when it finds none. Drag the
+   corners onto the page. Tap a side to add a handle and drag it to follow a
+   curled edge. **Find edges again** repeats the search. Pick the page size,
+   then tap **Flatten page**; a photo too large to flatten says so, and
+   **Retake** goes back to the camera. Back from the editor asks the same
+   question first when photos shot in Many pages would be dropped, even the
+   last one.
+4. **Document.** The flattened pages show in a grid, three to a row. Tap a
+   page to filter, turn, retake or delete it, and hold and drag to reorder.
+   **Add page** adds a page after the selected one. **Corners** opens the
+   original photo again to redo the outline. **Finish** deletes the original
+   photos to save space; after that the corners cannot be redone.
+5. **Review and export.** Choose **Share PDF** or **Share images**, the file
+   name and the page size, then send it through the Android share sheet, or
+   tap **Save** to put it in Downloads.
+6. **Done.** **Share again** reopens the share sheet, **Scan something else**
+   starts a new document, **Back to your scans** returns to the library.
 
 The app runs in portrait only.
 
 ## Where things are stored
 
-- The document (the page list) lives in memory only. It is lost when the app
-  is closed or killed. Android back on a page list with pages asks
-  "Discard N pages?" first; back on an empty list closes the app at once.
-- Working photos and rendered pages are in the app support directory
-  (`files/photos`, `files/pages`). A deleted page's files are removed once its
-  Undo is gone. Anything left over is deleted at the next start.
-- Exported PDFs are in the app's private documents directory. Other apps
-  cannot see it; the only way out is the share sheet.
+- Documents live in the app support directory (`files/documents`): one
+  manifest per document, the flat pages and, until **Finish**, the original
+  photos. They survive a restart. Files no document refers to are deleted at
+  the next start.
+- Page previews and export files are in the app cache (`cache/previews`,
+  `cache/library-previews`, `cache/export-previews` and the exporter's
+  folder). Android may clear them;
+  the app rebuilds them.
+- A copy saved with **Save** goes to the public Downloads folder.
+- The first version kept photos in `files/photos` and `files/pages`. The app
+  deletes those folders at start.
 
 ## Permissions
 
-Measured from the release APK: `CAMERA`, `WRITE_EXTERNAL_STORAGE` (maxSdk 28),
-`READ_EXTERNAL_STORAGE` and `ACCESS_NETWORK_STATE`. There is no `INTERNET` and
-no `RECORD_AUDIO` in release. The debug build adds `INTERNET`, which the
-Flutter tooling needs.
+Measured with `aapt2 dump permissions` on the debug APK: `INTERNET`, `CAMERA`,
+`WRITE_EXTERNAL_STORAGE` (maxSdk 28), `READ_EXTERNAL_STORAGE`,
+`ACCESS_NETWORK_STATE`, and the app's own `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
+`INTERNET` is added by the debug build for the Flutter tooling; the main
+manifest does not declare it, and `test/android_manifest_test.dart` keeps it
+out. The release APK was not measured for this version.
 
 ## Build
 
-Requires Flutter 3.41 or newer and the Android SDK.
+Requires Flutter 3.41 or newer and the Android SDK. `tool/flutter.sh` finds
+Flutter through `FLUTTER_ROOT`, then `PATH`, then `~/flutter`.
 
 ```sh
-flutter pub get
-flutter build apk --debug     # build/app/outputs/flutter-apk/app-debug.apk
-flutter build apk --release   # build/app/outputs/flutter-apk/app-release.apk
+tool/flutter.sh pub get
+tool/flutter.sh build apk --debug     # build/app/outputs/flutter-apk/app-debug.apk
+tool/flutter.sh build apk --release   # build/app/outputs/flutter-apk/app-release.apk
 ```
 
 The release build is signed with the debug key until a release key is set up.
 
-The release APK measured 55,181,435 bytes. It holds three ABIs: arm64-v8a,
-armeabi-v7a and x86_64. `flutter build apk --split-per-abi` builds one smaller
-APK per ABI instead (`app-arm64-v8a-release.apk` is the one for a Pixel 7).
+The debug APK measured 195,853,732 bytes. It holds three ABIs, each with the
+OpenCV library `libdartcv.so`: arm64-v8a, armeabi-v7a and x86_64. The first
+build compiles OpenCV from source for each ABI; on the build machine it took
+30 minutes.
 
-## Gates
+## Test
+
+```sh
+tool/flutter.sh test                  # every unit and widget test
+tool/flutter.sh test test/app         # the whole app on fakes: navigation, saving, export, restart
+```
 
 Every commit runs these hooks through pre-commit: whitespace and YAML hygiene,
 `dart format`, `flutter analyze --fatal-infos` and `flutter test`.
@@ -71,23 +95,6 @@ Every commit runs these hooks through pre-commit: whitespace and YAML hygiene,
 pre-commit install            # once per clone
 pre-commit run --all-files    # run every gate by hand
 ```
-
-The hooks call `tool/flutter.sh`, which finds Flutter through `FLUTTER_ROOT`,
-then `PATH`, then `~/flutter`, so they work when Flutter is not on `PATH`.
-
-## On-device test
-
-`integration_test/pipeline_test.dart` runs detection, warping and PDF export on
-a device:
-
-```sh
-flutter test integration_test -d <device>
-```
-
-It replaces `build/app/outputs/flutter-apk/app-debug.apk` with a test build,
-installs it on the device, runs it, then uninstalls the app. Uninstalling
-deletes the app's data, including every exported PDF. Reinstall the app
-afterwards.
 
 ## Install on a device
 
@@ -98,9 +105,8 @@ adb devices                   # lists phones and running emulators
 adb install -r build/app/outputs/flutter-apk/app-debug.apk
 ```
 
-`flutter install` installs the release APK, but it uninstalls the existing app
-first, which wipes the app's data, including exported PDFs. Add `-d <device>` to either `flutter`
-command to choose a device. Emulators work too.
+`flutter install` uninstalls the existing app first, which deletes every
+stored document. `adb install -r` keeps them.
 
 ## Page detector
 
@@ -199,17 +205,13 @@ three-photo example.
 
 ## Known limits
 
-- Tested on an Android 14 emulator only, never on a real Pixel 7.
-- Automatic corner detection was tuned on synthetic images and has never seen
-  a real photo. When it finds no page it shows a default quad to drag.
-- A white page on a light-grey desk (darker than the page, lighter than the
-  floor around it) may be outlined as the desk (drag the corners onto the
-  page), or not found at all (the default quad is shown).
-- A page whose edges bow outward by about 3% of their length is found with its
-  corners slightly off (measured 0.016 of the image size, beyond the suite's
-  0.01 tolerance). Edges bowed 5% to 8% are not found and the default quad is
-  shown.
-- There are no landscape pages except through a Custom size.
+- Tested on an Android 14 x86_64 emulator only, never on a real phone. A cold
+  start of the debug build showed the library after about 12.5 s, measured
+  twice on a heavily loaded host.
+- On the first frame the empty library logs "BoxConstraints has a negative
+  minimum height" once; the screen then draws normally.
+- Automatic page detection was tuned on synthetic images and has seen few real
+  photos. When it finds no page it shows a default outline to drag.
+- App errors go to the device log only; there is no crash report.
 - Dependency versions are held back by the Dart 3.11 that ships with Flutter
-  3.41.2: `image` 4.10.x, `pdf` 3.12, `camera` 0.12.0. Because of that `image`
-  version, detection decodes the photo at full size.
+  3.41.2: `image` 4.10.x, `pdf` 3.12, `camera` 0.12.0.
