@@ -14,7 +14,7 @@ import 'package:pagescan/ui/library/library_screen.dart';
 import 'package:pagescan/ui/theme/app_theme.dart';
 import 'package:pagescan/ui/workspace/workspace_screen.dart';
 
-import '../ui/workspace/app_font.dart';
+import '../ui/app_font.dart';
 import '../ui/workspace/finders.dart';
 import 'app_fakes.dart';
 import 'app_harness.dart';

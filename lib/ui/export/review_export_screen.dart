@@ -18,6 +18,9 @@ import 'page_preview_pager.dart';
 import 'page_size_field.dart';
 import 'segmented_track.dart';
 
+/// Bar width, in unscaled text pixels, below which Save stacks over Share; with the app font 180 breaks "Share PDF" mid-word.
+const _barOneRowWidth = 186;
+
 /// "Looks good?": swipe the pages, name the file, pick PDF or images and the page size, then save or share.
 class ReviewExportScreen extends StatefulWidget {
   const ReviewExportScreen({
@@ -154,32 +157,45 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
                   AppSpace.s16,
                   AppSpace.s32,
                 ),
-                child: Row(
-                  spacing: AppSpace.s12,
-                  children: [
-                    TintButton(
-                      label: 'Save',
-                      icon: Icons.download_rounded,
-                      onPressed: _busy
-                          ? null
-                          : () => _run(ExportDestination.downloads),
-                    ),
-                    Expanded(
-                      child: PrimaryButton(
-                        label: pdf ? 'Share PDF' : 'Share images',
-                        icon: Icons.share_outlined,
-                        onPressed: _busy
-                            ? null
-                            : () => _run(ExportDestination.shared),
-                      ),
-                    ),
-                  ],
-                ),
+                child: _actions(pdf),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  /// Save beside Share, stacked when the bar is too narrow for the text size.
+  Widget _actions(bool pdf) {
+    final save = TintButton(
+      label: 'Save',
+      icon: Icons.download_rounded,
+      onPressed: _busy ? null : () => _run(ExportDestination.downloads),
+    );
+    final share = PrimaryButton(
+      label: pdf ? 'Share PDF' : 'Share images',
+      icon: Icons.share_outlined,
+      onPressed: _busy ? null : () => _run(ExportDestination.shared),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        if (box.maxWidth / scale >= _barOneRowWidth) {
+          return Row(
+            spacing: AppSpace.s12,
+            children: [
+              save,
+              Expanded(child: share),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: AppSpace.s12,
+          children: [save, share],
+        );
+      },
     );
   }
 
@@ -303,7 +319,7 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
 
   Widget _fileName() {
     return Container(
-      height: 48,
+      constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
       decoration: const BoxDecoration(
         color: AppColors.ground,
@@ -319,8 +335,13 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
                 enabled: !_busy,
                 onChanged: (_) => _flow.dismissFailure(),
                 style: AppType.title.copyWith(color: AppColors.ink),
-                decoration: const InputDecoration.collapsed(
+                decoration: const InputDecoration(
                   hintText: 'File name',
+                  hintMaxLines: 2,
+                  maintainHintSize: false,
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.symmetric(vertical: AppSpace.s12),
                 ),
               ),
             ),

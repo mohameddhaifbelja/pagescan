@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/ui/theme/tokens.dart';
 import 'package:pagescan/ui/widgets/chip_selector.dart';
 
+import '../app_font.dart';
 import 'host.dart';
 
 enum _Size { auto, a4, letter }
@@ -64,6 +63,17 @@ void main() {
     ];
     expect(sizes.map((s) => s.width).toSet().length, 1);
     expect(sizes.every((s) => s.height >= 48), isTrue);
+  });
+
+  testWidgets('chips sit 8 px apart on a 393 px phone', (tester) async {
+    phone(tester, width: 393);
+    await tester.pumpWidget(_selector(selected: _Size.auto));
+
+    Rect chip(String label) => tester.getRect(
+      find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
+    );
+    expect(chip('A4').left - chip('Auto').right, 8);
+    expect(chip('Letter').left - chip('A4').right, 8);
   });
 
   testWidgets('the selected chip is announced as selected', (tester) async {
@@ -132,36 +142,68 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('every filter label shows in full at 320 wide, even selected', (
+  testWidgets('chips that do not fit side by side wrap to even rows', (
     tester,
   ) async {
-    await _loadAppFont();
-    for (final selected in _filterLabels) {
-      await tester.pumpWidget(_filters(selected: selected));
+    await loadAppFont();
+    phone(tester, width: 320, textScale: 2);
+    await tester.pumpWidget(_filters(selected: 'Original', width: 288));
 
-      for (final label in _filterLabels) {
-        final paragraph = tester.renderObject<RenderParagraph>(
-          find.text(label),
+    double y(String label) => tester.getCenter(find.text(label)).dy;
+    expect(y('Enhance'), y('Original'));
+    expect(y('Gray'), greaterThan(y('Original')));
+    expect(y('B&W'), y('Gray'));
+    await expectNothingCut(tester);
+  });
+
+  group('with the real font', () {
+    setUpAll(loadAppFont);
+
+    for (final width in phoneWidths) {
+      for (final scale in fineTextScales) {
+        testWidgets(
+          'at $width px, text scale $scale, every chip reads in full',
+          (tester) async {
+            phone(tester, width: width, textScale: scale);
+            for (final labels in _labelSets) {
+              for (final selected in labels) {
+                await tester.pumpWidget(
+                  host(
+                    SizedBox(
+                      width: width - 32,
+                      child: ChipSelector<String>(
+                        options: labels,
+                        selected: selected,
+                        labelOf: (label) => label,
+                        onSelected: (_) {},
+                      ),
+                    ),
+                  ),
+                );
+
+                await expectNothingCut(tester);
+                for (final label in labels) {
+                  final chip = find.ancestor(
+                    of: find.text(label),
+                    matching: find.byType(InkWell),
+                  );
+                  expect(tester.getSize(chip).height, greaterThanOrEqualTo(48));
+                }
+              }
+            }
+          },
         );
-        expect(paragraph.didExceedMaxLines, isFalse, reason: label);
       }
     }
   });
 }
 
-Future<void> _loadAppFont() async {
-  await (FontLoader(AppType.fontFamily)
-        ..addFont(rootBundle.load('assets/fonts/PlusJakartaSans-Medium.ttf'))
-        ..addFont(rootBundle.load('assets/fonts/PlusJakartaSans-Bold.ttf')))
-      .load();
-}
-
 const _filterLabels = ['Original', 'Enhance', 'Gray', 'B&W'];
 
-Widget _filters({required String selected}) {
+Widget _filters({required String selected, double width = 320}) {
   return host(
     SizedBox(
-      width: 320,
+      width: width,
       child: ChipSelector<String>(
         options: _filterLabels,
         selected: selected,
@@ -171,3 +213,8 @@ Widget _filters({required String selected}) {
     ),
   );
 }
+
+const _labelSets = [
+  _filterLabels,
+  ['Auto', 'A4', 'Letter', 'Custom'],
+];

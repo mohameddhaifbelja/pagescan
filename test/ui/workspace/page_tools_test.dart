@@ -7,7 +7,7 @@ import 'package:pagescan/core/model/scan_filter.dart';
 import 'package:pagescan/ui/workspace/page_tools.dart';
 
 import '../widgets/host.dart';
-import 'app_font.dart';
+import '../app_font.dart';
 import 'fakes.dart';
 
 void main() {

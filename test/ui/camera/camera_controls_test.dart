@@ -7,7 +7,7 @@ import 'package:pagescan/ui/theme/tokens.dart';
 import 'package:pagescan/ui/widgets/square_icon_button.dart';
 import 'package:pagescan/ui/widgets/tap_surface.dart';
 
-import 'app_font.dart';
+import '../app_font.dart';
 
 Widget app(Widget child) => MaterialApp(
   home: Scaffold(body: Center(child: child)),

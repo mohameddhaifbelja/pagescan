@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/model/doc_page.dart';
 import '../../core/page_flattener.dart';
 import '../theme/tokens.dart';
-import 'paper_lines.dart';
+import '../widgets/paper_lines.dart';
 
 /// A swipeable row of the pages as they will be exported, with page dots.
 class PagePreviewPager extends StatefulWidget {
