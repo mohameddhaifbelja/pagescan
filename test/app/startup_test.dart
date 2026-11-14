@@ -143,4 +143,21 @@ void main() {
 
     expect(find.byType(LibraryScreen), findsOneWidget);
   });
+
+  testWidgets('housekeeping waits for the first frame and runs once', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('startup');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final h = AppHarness(dir);
+
+    final app = await startApp(() async => h.coordinator.services);
+    expect(h.tidied, 0);
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(app);
+    await tester.pumpAndSettle();
+
+    expect(h.tidied, 1);
+  });
 }

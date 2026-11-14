@@ -31,16 +31,13 @@ class AppServices {
     required this.exportPreviews,
     required this.libraryPreviews,
     this.clock = DateTime.now,
+    this.tidyUp = _nothing,
   });
 
   /// The real app: documents under app support, previews and exports under the cache.
   static Future<AppServices> open() async {
     final support = await getApplicationSupportDirectory();
     final store = FileDocumentStore(Directory('${support.path}/documents'));
-    await _tidy(
-      'Deleting the first version\'s files',
-      _deleteV1Leftovers(support),
-    );
     await _tidy('Sweeping unused files', store.sweepOrphans());
     final cache = await getApplicationCacheDirectory();
     final workspacePreviews = Directory('${cache.path}/previews');
@@ -49,10 +46,6 @@ class AppServices {
     for (final folder in [workspacePreviews, exportPreviews, libraryPreviews]) {
       await folder.create(recursive: true);
     }
-    await _tidy(
-      'Clearing old library previews',
-      _pruneLibraryPreviews(libraryPreviews, store),
-    );
     const flattener = ImagePageFlattener();
     final exporter = await DocumentExporter.inAppCache(flattener);
     return AppServices(
@@ -67,6 +60,16 @@ class AppServices {
       workspacePreviews: workspacePreviews,
       exportPreviews: exportPreviews,
       libraryPreviews: libraryPreviews,
+      tidyUp: () async {
+        await _tidy(
+          'Deleting the first version\'s files',
+          _deleteV1Leftovers(support),
+        );
+        await _tidy(
+          'Clearing old library previews',
+          _pruneLibraryPreviews(libraryPreviews, store),
+        );
+      },
     );
   }
 
@@ -86,7 +89,12 @@ class AppServices {
   final Directory exportPreviews;
   final Directory libraryPreviews;
   final DateTime Function() clock;
+
+  /// Housekeeping that can wait until the library shows; failures are logged.
+  final Future<void> Function() tidyUp;
 }
+
+Future<void> _nothing() async {}
 
 /// Housekeeping that may fail without stopping the app: the failure is logged.
 Future<void> _tidy(String what, Future<void> work) async {

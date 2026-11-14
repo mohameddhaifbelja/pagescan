@@ -51,6 +51,7 @@ void main() {
     write('support/pages/old.jpg');
 
     final services = await AppServices.open();
+    await services.tidyUp();
 
     expect((await services.store.list()).single.name, 'Kept');
     expect(orphan.existsSync(), isFalse);
@@ -89,8 +90,22 @@ void main() {
     await Process.run('chmod', ['555', '${dir.path}/support/photos']);
 
     final services = await AppServices.open();
+    await services.tidyUp();
 
     expect(await services.store.list(), isEmpty);
+  });
+
+  test('open leaves old files and previews to tidyUp', () async {
+    write('support/photos/old.jpg');
+    final gone = write('cache/library-previews/gone/preview.jpg');
+
+    final services = await AppServices.open();
+
+    expect(Directory('${dir.path}/support/photos').existsSync(), isTrue);
+    expect(gone.existsSync(), isTrue);
+    await services.tidyUp();
+    expect(Directory('${dir.path}/support/photos').existsSync(), isFalse);
+    expect(gone.existsSync(), isFalse);
   });
 
   Future<ScanDocument> withPage(String pageId) async {
@@ -117,6 +132,7 @@ void main() {
     final outside = write('cache/notes.txt');
 
     final services = await AppServices.open();
+    await services.tidyUp();
 
     expect(gone.existsSync(), isFalse);
     expect(
@@ -134,7 +150,7 @@ void main() {
       '${dir.path}/cache/library-previews/gone',
     ).createSync('${dir.path}/support/keep');
 
-    await AppServices.open();
+    await (await AppServices.open()).tidyUp();
 
     expect(target.existsSync(), isTrue);
   });
@@ -149,6 +165,7 @@ void main() {
     try {
       debugPrint = (m, {wrapWidth}) => logged.add(m);
       services = await AppServices.open();
+      await services.tidyUp();
     } finally {
       debugPrint = printer;
     }
@@ -170,6 +187,7 @@ void main() {
     ).createSync('${dir.path}/support/outside');
 
     final services = await AppServices.open();
+    await services.tidyUp();
 
     expect(victim.existsSync(), isTrue);
     expect(services.libraryPreviews.path, '${dir.path}/cache/library-previews');
@@ -187,7 +205,7 @@ void main() {
     final printer = debugPrint;
     try {
       debugPrint = (m, {wrapWidth}) => logged.add(m);
-      await AppServices.open();
+      await (await AppServices.open()).tidyUp();
     } finally {
       debugPrint = printer;
     }
@@ -216,7 +234,7 @@ void main() {
     final first = write('cache/library-previews/first/preview.jpg');
     final second = write('cache/library-previews/second/preview.jpg');
 
-    await AppServices.open();
+    await (await AppServices.open()).tidyUp();
 
     expect(first.existsSync(), isTrue);
     expect(second.existsSync(), isFalse);
