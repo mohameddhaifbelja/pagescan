@@ -178,11 +178,15 @@ class SwitchDetector implements PageDetector {
   Completer<void>? gate;
   var calls = 0;
 
+  /// Finds no page instead.
+  var none = false;
+
   @override
   Future<PageOutline?> detect(String imagePath) async {
     calls++;
     await gate?.future;
     if (failure case final f?) throw f;
+    if (none) return null;
     return PageOutline(Corners.inset());
   }
 

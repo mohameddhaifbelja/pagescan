@@ -150,6 +150,41 @@ void main() {
     expect(find.text(message), findsNothing);
   });
 
+  group('after a detection message, finding edges again', () {
+    const message =
+        'Could not look for the page in this photo. Drag the corners yourself.';
+    const noPage = 'No page found. Drag the corners yourself.';
+
+    testWidgets('with no page clears it and says none was found', (
+      tester,
+    ) async {
+      detector.failure = UnreadableImageException('shot');
+      await pump(tester);
+      detector
+        ..failure = null
+        ..none = true;
+
+      await tester.tap(find.bySemanticsLabel('Find edges again'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text(message), findsNothing);
+      expect(find.text(noPage), findsOneWidget);
+    });
+
+    testWidgets('failing again keeps it', (tester) async {
+      detector.failure = UnreadableImageException('shot');
+      await pump(tester);
+
+      await tester.tap(find.bySemanticsLabel('Find edges again'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text(message), findsOneWidget);
+      expect(find.text(noPage), findsOneWidget);
+    });
+  });
+
   testWidgets('a detector that breaks is reported and the editor opens', (
     tester,
   ) async {

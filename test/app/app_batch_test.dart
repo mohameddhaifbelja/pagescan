@@ -259,6 +259,26 @@ void main() {
       expect(find.text('Discard 1 photo?'), findsOneWidget);
     });
 
+    testWidgets('a mixed batch asks about 2, then about the last 1', (
+      tester,
+    ) async {
+      final shots = await shootMany(tester, ['a']);
+      shots.add(await h.nextShot(tester, 'b'));
+      await h.tap(tester, find.text('One page').last);
+      await h.shoot(tester);
+
+      await h.back(tester);
+      expect(find.text('Discard 2 photos?'), findsOneWidget);
+      await h.tapText(tester, 'Keep');
+      await h.tapText(tester, 'Flatten page');
+      await h.back(tester);
+      expect(find.text('Discard 1 photo?'), findsOneWidget);
+      await h.tapText(tester, 'Keep');
+
+      expect(find.text('Adjust page 2'), findsOneWidget);
+      expect(File(shots[1]).existsSync(), isTrue);
+    });
+
     testWidgets('back from a One page shot leaves without asking', (
       tester,
     ) async {

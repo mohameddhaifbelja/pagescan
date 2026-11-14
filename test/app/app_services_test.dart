@@ -194,4 +194,28 @@ void main() {
     expect(logged, hasLength(1));
     expect(logged.single, isNot(contains(dir.path)));
   });
+
+  test('the preview of a page no longer first is cleared', () async {
+    final doc = await withPage('second');
+    final store = FileDocumentStore(documents);
+    final flat = write('support/documents/${doc.id}/flat-first.jpg');
+    await store.save(
+      doc.insertPageAfter(
+        -1,
+        DocPage(
+          id: 'first',
+          originalPath: null,
+          flatPath: flat.path,
+          outline: PageOutline(Corners.inset()),
+        ),
+      ),
+    );
+    final first = write('cache/library-previews/first/preview.jpg');
+    final second = write('cache/library-previews/second/preview.jpg');
+
+    await AppServices.open();
+
+    expect(first.existsSync(), isTrue);
+    expect(second.existsSync(), isFalse);
+  });
 }
