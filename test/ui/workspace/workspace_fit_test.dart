@@ -13,15 +13,25 @@ const _density = 2.625;
 const _statusBar = 48.0;
 const _navigationBar = 24.0;
 
-/// Shows the next frame as a 20:9 phone [width] logical pixels wide at [textScale], with its status and navigation bars.
-void realPhone(WidgetTester tester, double width, double textScale) {
+/// Phone screens in logical pixels, 320 to 480 wide and 568 to 960 tall; 320 x 568 waits on a short-screen layout.
+const _phones = [
+  Size(320, 960),
+  Size(360, 640),
+  Size(393, 852),
+  Size(412, 915),
+  Size(480, 568),
+  Size(480, 960),
+];
+
+/// Shows the next frame on a phone of [screen] logical pixels at [textScale], with its status and navigation bars.
+void realPhone(WidgetTester tester, Size screen, double textScale) {
   const bars = FakeViewPadding(
     top: _statusBar * _density,
     bottom: _navigationBar * _density,
   );
   tester.view
     ..devicePixelRatio = _density
-    ..physicalSize = Size(width * _density, width * 20 / 9 * _density)
+    ..physicalSize = screen * _density
     ..padding = bars
     ..viewPadding = bars;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -56,14 +66,14 @@ void main() {
 
   tearDown(() => h.dir.deleteSync(recursive: true));
 
-  for (final width in phoneWidths) {
+  for (final screen in _phones) {
     for (final scale in textScales) {
       testWidgets(
-        'on a $width px phone at text scale $scale a selected page shows its tools in full',
+        'on a ${screen.width} x ${screen.height} phone at text scale $scale a selected page shows its tools in full',
         (tester) async {
           await loadAppFont();
           await h.pump(tester, ['a', 'b', 'c']);
-          realPhone(tester, width, scale);
+          realPhone(tester, screen, scale);
           await tester.pumpAndSettle();
           await expectNothingCut(tester);
 
@@ -88,32 +98,34 @@ void main() {
     }
   }
 
-  for (final scale in [1.0, 2.0]) {
-    testWidgets(
-      'at text scale $scale the undo message sits above Finish and Review and export',
-      (tester) async {
-        await loadAppFont();
-        await h.pump(tester, ['a', 'b', 'c']);
-        realPhone(tester, 393, scale);
-        await tester.pumpAndSettle();
-        await tester.tap(tile('b'));
-        await tester.pumpAndSettle();
+  for (final screen in _phones) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets(
+        'on a ${screen.width} x ${screen.height} phone at text scale $scale the undo message sits above Finish and Review and export',
+        (tester) async {
+          await loadAppFont();
+          await h.pump(tester, ['a', 'b', 'c']);
+          realPhone(tester, screen, scale);
+          await tester.pumpAndSettle();
+          await tester.tap(tile('b'));
+          await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Delete'));
-        await tester.pumpAndSettle();
+          await tester.tap(find.text('Delete'));
+          await tester.pumpAndSettle();
 
-        final message = tester.getRect(find.byType(SnackBar));
-        for (final button in [
-          find.widgetWithText(TintButton, 'Finish'),
-          find.widgetWithText(PrimaryButton, 'Review and export'),
-        ]) {
-          expect(
-            message.bottom,
-            lessThanOrEqualTo(tester.getRect(button).top + 0.5),
-          );
-        }
-        await outlastUndo(tester);
-      },
-    );
+          final message = tester.getRect(find.byType(SnackBar));
+          for (final button in [
+            find.widgetWithText(TintButton, 'Finish'),
+            find.widgetWithText(PrimaryButton, 'Review and export'),
+          ]) {
+            expect(
+              message.bottom,
+              lessThanOrEqualTo(tester.getRect(button).top + 0.5),
+            );
+          }
+          await outlastUndo(tester);
+        },
+      );
+    }
   }
 }
