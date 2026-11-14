@@ -39,6 +39,21 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
   var _current = 0;
 
   @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_follow);
+  }
+
+  /// Without end padding the last page never scrolls to the leading edge, so the end of the row counts as the last page.
+  void _follow() {
+    final position = _controller.position;
+    final current = position.pixels >= position.maxScrollExtent - 1
+        ? widget.pages.length - 1
+        : _controller.page!.round();
+    if (current != _current) setState(() => _current = current);
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     try {
@@ -88,7 +103,6 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
               padEnds: false,
               clipBehavior: Clip.none,
               itemCount: pages.length,
-              onPageChanged: (i) => setState(() => _current = i),
               itemBuilder: (_, i) => Padding(
                 padding: const EdgeInsets.only(right: AppSpace.s16),
                 child: Semantics(

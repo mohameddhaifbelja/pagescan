@@ -141,6 +141,22 @@ void main() {
     expect(dotWidth(tester, 1) + dotWidth(tester, 2), 32);
   });
 
+  for (final count in [2, 3]) {
+    testWidgets('swiping to the end of $count pages widens the last dot', (
+      tester,
+    ) async {
+      await pump(tester, count);
+
+      for (var i = 1; i < count; i++) {
+        await tester.fling(find.byType(PageView), const Offset(-300, 0), 1000);
+        await tester.pumpAndSettle();
+      }
+
+      expect(dotWidth(tester, count - 1), 24);
+      expect(dotWidth(tester, count - 2), 8);
+    });
+  }
+
   testWidgets('a long document counts pages in words instead of dots', (
     tester,
   ) async {
