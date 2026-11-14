@@ -19,6 +19,7 @@ import '../ui/workspace/workspace_screen.dart';
 import 'app_services.dart';
 import 'discard_dialog.dart';
 import 'error_text.dart';
+import 'system_bars.dart';
 import 'page_edit_page.dart';
 import 'page_saver.dart';
 import 'page_slot.dart';
@@ -129,26 +130,29 @@ class AppCoordinator {
     final camera = services.newCamera();
     late final Route<void> route;
     route = MaterialPageRoute(
-      builder: (_) => CameraScreen(
-        detector: services.detector,
-        camera: camera,
-        importer: services.importer,
-        onCaptured: (path) {
-          taken.add((path: path, owned: true));
-          many |= mode == CaptureMode.multiple;
-        },
-        onImported: (path) {
-          taken.add((path: path, owned: true));
-          many |= mode == CaptureMode.multiple;
-        },
-        onDone: () {
-          if (handed || !route.isActive) return;
-          handed = true;
-          taken.isEmpty ? _close(route) : onDone([...taken], route, many);
-        },
-        onClose: () => _close(route),
-        confirmLeave: (photos) => confirmDiscard(_nav.context, photos),
-        onModeChanged: (m) => mode = m,
+      builder: (_) => withBars(
+        onDarkScreen,
+        CameraScreen(
+          detector: services.detector,
+          camera: camera,
+          importer: services.importer,
+          onCaptured: (path) {
+            taken.add((path: path, owned: true));
+            many |= mode == CaptureMode.multiple;
+          },
+          onImported: (path) {
+            taken.add((path: path, owned: true));
+            many |= mode == CaptureMode.multiple;
+          },
+          onDone: () {
+            if (handed || !route.isActive) return;
+            handed = true;
+            taken.isEmpty ? _close(route) : onDone([...taken], route, many);
+          },
+          onClose: () => _close(route),
+          confirmLeave: (photos) => confirmDiscard(_nav.context, photos),
+          onModeChanged: (m) => mode = m,
+        ),
       ),
     );
     _nav.push(route).whenComplete(() {
@@ -160,22 +164,25 @@ class AppCoordinator {
     final photo = batch.photos.first;
     late final Route<void> route;
     route = MaterialPageRoute(
-      builder: (_) => PageEditPage(
-        photoPath: photo.path,
-        detector: services.detector,
-        outline: photo.owned ? null : batch.redoOutline,
-        pageSize: batch.pageSize,
-        pageLabel: 'Adjust page ${batch.pageNumber}',
-        onConfirm: (outline, pageSize) =>
-            _confirm(batch, route, outline, pageSize),
-        onRetake: () => _openCamera((photos, camera, many) {
-          batch.manyPages |= many;
-          _discard([batch.photos.first]);
-          batch.photos.replaceRange(0, 1, photos);
-          _nav.removeRoute(route);
-          _swap(camera, _editRoute(batch));
-        }),
-        onBack: () => _leave(batch, route),
+      builder: (_) => withBars(
+        onDarkScreen,
+        PageEditPage(
+          photoPath: photo.path,
+          detector: services.detector,
+          outline: photo.owned ? null : batch.redoOutline,
+          pageSize: batch.pageSize,
+          pageLabel: 'Adjust page ${batch.pageNumber}',
+          onConfirm: (outline, pageSize) =>
+              _confirm(batch, route, outline, pageSize),
+          onRetake: () => _openCamera((photos, camera, many) {
+            batch.manyPages |= many;
+            _discard([batch.photos.first]);
+            batch.photos.replaceRange(0, 1, photos);
+            _nav.removeRoute(route);
+            _swap(camera, _editRoute(batch));
+          }),
+          onBack: () => _leave(batch, route),
+        ),
       ),
     );
     return route;

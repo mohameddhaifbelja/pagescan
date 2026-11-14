@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../ui/theme/app_theme.dart';
 import 'app_coordinator.dart';
+import 'system_bars.dart';
 
 class PagescanApp extends StatelessWidget {
   const PagescanApp({
@@ -20,6 +21,7 @@ class PagescanApp extends StatelessWidget {
     navigatorKey: coordinator.navigatorKey,
     scaffoldMessengerKey: coordinator.messengerKey,
     navigatorObservers: navigatorObservers,
+    builder: (_, child) => withBars(onLightScreen, child!),
     home: coordinator.library(),
   );
 }
