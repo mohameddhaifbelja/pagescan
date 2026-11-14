@@ -122,19 +122,35 @@ void main() {
     expect(find.bySemanticsLabel('Page 1 of 5'), findsOneWidget);
   });
 
-  testWidgets('renders previews at the card size in device pixels', (
-    tester,
-  ) async {
+  for (final width in [412.0, 915.0]) {
+    testWidgets('renders previews at the card height on a $width dp window', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 2.625;
+      tester.view.physicalSize = Size(width * 2.625, 412 * 2.625);
+      addTearDown(tester.view.reset);
+      final flattener = await pump(tester, 2);
+
+      final card = tester.getSize(find.byType(FutureBuilder<String>).first);
+      expect(card.height, 256);
+      final sizes = [for (final r in flattener.renders) r.maxDimension];
+      expect(sizes, [672, 672]);
+    });
+  }
+
+  testWidgets('a wider window renders nothing new', (tester) async {
     tester.view.devicePixelRatio = 2.625;
     tester.view.physicalSize = const Size(412 * 2.625, 915 * 2.625);
     addTearDown(tester.view.reset);
     final flattener = await pump(tester, 2);
+    final before = flattener.renders.length;
 
-    final card = tester.getSize(find.byType(FutureBuilder<String>).first);
-    expect(card.longestSide, 256);
-    final sizes = [for (final r in flattener.renders) r.maxDimension];
-    expect(sizes, isNotEmpty);
-    expect(sizes, everyElement(672));
+    for (var width = 420; width <= 915; width += 20) {
+      tester.view.physicalSize = Size(width * 2.625, 412 * 2.625);
+      await tester.pump();
+    }
+
+    expect(flattener.renders.length, before);
   });
 
   testWidgets('swiping moves the wide dot to the next page', (tester) async {

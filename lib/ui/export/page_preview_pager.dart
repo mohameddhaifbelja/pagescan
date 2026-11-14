@@ -65,10 +65,9 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
     super.dispose();
   }
 
-  /// One render per page, filter, rotation and size, kept while the pager lives.
+  /// One render per page, filter and rotation, kept while the pager lives.
   Future<String> _render(DocPage page, int maxDimension) {
-    final key =
-        '${page.id}-${page.filter.name}-${page.quarterTurns}-$maxDimension';
+    final key = '${page.id}-${page.filter.name}-${page.quarterTurns}';
     return _renders.putIfAbsent(key, () async {
       final path = '${_folder.path}/$key.jpg';
       try {
@@ -139,8 +138,8 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
           builder: (context, box) => FutureBuilder(
             future: _render(
               page,
-              (box.biggest.longestSide * MediaQuery.devicePixelRatioOf(context))
-                  .ceil(),
+              // The card's height is fixed; its width follows the window, so it must not set the size.
+              (box.maxHeight * MediaQuery.devicePixelRatioOf(context)).ceil(),
             ),
             builder: (_, render) => switch (render.data) {
               final path? => Image.file(
