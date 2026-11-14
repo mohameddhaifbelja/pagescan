@@ -349,6 +349,30 @@ void main() {
       expect(find.byType(ReviewExportScreen), findsOneWidget);
     });
 
+    testWidgets('a read failure is logged without its path', (tester) async {
+      await open(tester);
+      store()
+        ..getGate = null
+        ..failNextGet(
+          const FileSystemException(
+            'x',
+            '/some/user/path',
+            OSError('Permission denied', 13),
+          ),
+        );
+      final printer = debugPrint;
+      final logged = <String?>[];
+      try {
+        debugPrint = (m, {wrapWidth}) => logged.add(m);
+        await h.tapText(tester, 'Review and export');
+      } finally {
+        debugPrint = printer;
+      }
+
+      expect(logged, isNotEmpty);
+      expect(logged.join(), isNot(contains('/some/user/path')));
+    });
+
     testWidgets('on a document deleted meanwhile says it is gone', (
       tester,
     ) async {
@@ -426,6 +450,27 @@ void main() {
 
     expect(h.importer.calls, 1);
     expect(h.routes.depth, 2);
+  });
+
+  group('a pick that ends without a photo lets the next tap open', () {
+    for (final (name, first) in [
+      ('a failed pick', () => throw const PhotoImportError('denied')),
+      ('a cancelled pick', () => null),
+    ]) {
+      testWidgets(name, (tester) async {
+        await h.pump(tester);
+        final photo = await h.photo(tester, 'picked');
+        var picks = 0;
+        h.importer.next = () => picks++ == 0 ? first() : photo;
+
+        await h.tapText(tester, 'Or import a photo from your gallery');
+        await h.dismissMessages(tester);
+        await h.tapText(tester, 'Or import a photo from your gallery');
+
+        expect(find.byType(OutlineEditorScreen), findsOneWidget);
+        expect(h.routes.depth, 2);
+      });
+    }
   });
 
   testWidgets('a failed import says so', (tester) async {
