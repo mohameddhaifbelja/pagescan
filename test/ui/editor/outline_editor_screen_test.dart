@@ -29,6 +29,7 @@ Future<String> writePng(int width, int height) async {
   final image = await createTestImage(width: width, height: height);
   final png = await image.toByteData(format: ui.ImageByteFormat.png);
   final dir = await Directory.systemTemp.createTemp('editor_test');
+  addTearDown(() => dir.deleteSync(recursive: true));
   final file = File('${dir.path}/page.png');
   await file.writeAsBytes(png!.buffer.asUint8List());
   return file.path;
@@ -40,6 +41,7 @@ Future<String> writeRotatedJpeg(int width, int height) async {
   final stored = img.copyRotate(upright, angle: -90)
     ..exif.imageIfd.orientation = 6;
   final dir = await Directory.systemTemp.createTemp('editor_test');
+  addTearDown(() => dir.deleteSync(recursive: true));
   final file = File('${dir.path}/page.jpg');
   await file.writeAsBytes(img.encodeJpg(stored));
   return file.path;
@@ -66,6 +68,7 @@ Future<Harness> pumpEditor(
   double textScale = 1,
   EdgeInsets insets = EdgeInsets.zero,
   Future<String> Function()? photo,
+  String pageLabel = 'Adjust page 4',
 }) async {
   tester.view.physicalSize = surface;
   tester.view.devicePixelRatio = 1;
@@ -88,7 +91,7 @@ Future<Harness> pumpEditor(
         photoPath: path,
         initialOutline: outline,
         initialPageSize: const AutoPageSize(),
-        pageLabel: 'Adjust page 4',
+        pageLabel: pageLabel,
         autoDetected: autoDetected,
         onConfirm: (o, s) => h.confirmed.add((o, s)),
         onRetake: () => h.retakes++,
@@ -209,6 +212,45 @@ void main() {
     expect(outline, found);
   });
 
+  testWidgets('a miss keeps added side handles and dragged corners', (
+    tester,
+  ) async {
+    final h = await pumpEditor(
+      tester,
+      outline: PageOutline(Corners.inset(0.2)),
+    );
+    await drag(tester, const CornerHandle(1), const Offset(20, -20));
+    for (final side in [Side.top, Side.left]) {
+      final a = tester.getCenter(handle(CornerHandle(side.index)));
+      final b = tester.getCenter(handle(CornerHandle((side.index + 1) % 4)));
+      await tester.tapAt(Offset.lerp(a, b, 0.3)!);
+      await tester.pump(kDoubleTapTimeout);
+    }
+    final canvas = tester.widget<OutlineCanvas>(find.byType(OutlineCanvas));
+    final shaped = canvas.outline;
+    expect(shaped.pointsOn(Side.top), hasLength(1));
+    expect(shaped.pointsOn(Side.left), hasLength(1));
+    await tester.tap(find.bySemanticsLabel('Find edges again'));
+    await tester.pump();
+    h.detection!.complete(null);
+    await tester.pump();
+    expect(
+      find.text('No page found. Drag the corners yourself.'),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<OutlineCanvas>(find.byType(OutlineCanvas)).outline,
+      shaped,
+    );
+    final found = PageOutline(Corners.inset(0.3));
+    await tester.tap(find.bySemanticsLabel('Find edges again'));
+    await tester.pump();
+    h.detection!.complete(found);
+    await tester.pump();
+    final (outline, _) = await confirm(tester, h);
+    expect(outline, found);
+  });
+
   testWidgets('Retake and Back report through their callbacks', (tester) async {
     final h = await pumpEditor(tester);
     await tester.tap(find.text('Retake'));
@@ -262,6 +304,52 @@ void main() {
       final chip = tester.getRect(find.text('Auto'));
       expect(visible.top, lessThanOrEqualTo(chip.top));
       expect(visible.bottom, greaterThanOrEqualTo(chip.bottom));
+    });
+  }
+
+  for (final width in phoneWidths) {
+    testWidgets('nothing is cut and the photo stays usable at $width wide', (
+      tester,
+    ) async {
+      await loadAppFont();
+      final small = <String>[];
+      for (final height in [568.0, 640.0]) {
+        for (final bars in const [
+          EdgeInsets.zero,
+          EdgeInsets.only(top: 24, bottom: 48),
+          EdgeInsets.only(top: 48, bottom: 48),
+        ]) {
+          for (final scale in fineTextScales) {
+            for (final auto in [true, false]) {
+              await tester.pumpWidget(const SizedBox());
+              await pumpEditor(
+                tester,
+                surface: Size(width, height),
+                textScale: scale,
+                insets: bars,
+                autoDetected: auto,
+                pageLabel: 'Adjust page 12',
+              );
+              await expectNothingCut(tester);
+              final canvas = tester.getSize(find.byType(OutlineCanvas)).height;
+              if (canvas < 120) small.add('$height $bars x$scale: $canvas');
+              if (canvas < 200) {
+                final caption = auto
+                    ? 'Edges found for you'
+                    : 'Drag the corners to the page edges';
+                expect(find.text(caption), findsNothing);
+              }
+              final viewport = tester.getRect(
+                find.byType(SingleChildScrollView),
+              );
+              final chip = tester.getRect(find.text('Auto'));
+              expect(viewport.top, lessThanOrEqualTo(chip.top));
+              expect(viewport.bottom, greaterThanOrEqualTo(chip.bottom));
+            }
+          }
+        }
+      }
+      expect(small, isEmpty, reason: '${small.length} under 120 px');
     });
   }
 
