@@ -13,7 +13,7 @@ import 'preview_cache.dart';
 /// Tile height over width, as in the mockup's 144 high tiles.
 const _tileRatio = 1.3;
 
-/// Three columns (two at large text) of numbered page previews to reorder by long-press drag, then the add tile.
+/// Up to three columns (fewer when a cell falls under 58 px of unscaled text) of numbered page previews to reorder by long-press drag, then the add tile.
 class PageGrid extends StatelessWidget {
   const PageGrid({
     super.key,
