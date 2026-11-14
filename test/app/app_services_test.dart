@@ -172,4 +172,26 @@ void main() {
     expect(victim.existsSync(), isTrue);
     expect(services.libraryPreviews.path, '${dir.path}/cache/library-previews');
   });
+
+  test('a preview folder that cannot be removed spares the others', () async {
+    for (final n in ['a', 'b', 'c']) {
+      write('cache/library-previews/$n/preview.jpg');
+    }
+    final previews = Directory('${dir.path}/cache/library-previews');
+    // The one listed first, so the others come after its failure.
+    final stuck = previews.listSync().first.path;
+    await Process.run('chmod', ['555', stuck]);
+    final logged = <String?>[];
+    final printer = debugPrint;
+    try {
+      debugPrint = (m, {wrapWidth}) => logged.add(m);
+      await AppServices.open();
+    } finally {
+      debugPrint = printer;
+    }
+
+    expect([for (final e in previews.listSync()) e.path], [stuck]);
+    expect(logged, hasLength(1));
+    expect(logged.single, isNot(contains(dir.path)));
+  });
 }

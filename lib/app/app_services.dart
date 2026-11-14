@@ -106,11 +106,19 @@ Future<void> _pruneLibraryPreviews(
     for (final doc in await store.list())
       if (doc.pages.isNotEmpty) doc.pages.first.id,
   };
+  FileSystemException? failure;
   await for (final entry in previews.list(followLinks: false)) {
     final name = entry.path.split('/').last;
-    if (entry is Directory && !leading.contains(name)) {
+    if (entry is! Directory || leading.contains(name)) continue;
+    try {
       await entry.delete(recursive: true);
+    } on FileSystemException catch (e) {
+      failure = e;
     }
+  }
+  if (failure != null) {
+    final reason = failure.osError?.message ?? failure.message;
+    debugPrint('Some old library previews could not be deleted: $reason');
   }
 }
 
