@@ -84,7 +84,12 @@ void main() {
         ),
       ),
     );
-    await settle(tester);
+    final loading = find.byType(CircularProgressIndicator);
+    for (var round = 0; round < 100; round++) {
+      await settle(tester);
+      if (loading.evaluate().isEmpty) break;
+    }
+    expect(loading, findsNothing);
   }
 
   testWidgets('edits made in the workspace are on disk for the next launch', (
