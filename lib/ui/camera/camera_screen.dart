@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 import '../../core/model/page_outline.dart';
 import '../../core/page_detector.dart';
@@ -65,6 +66,7 @@ class _CameraScreenState extends State<CameraScreen>
 
   bool _ready = false;
   bool _busy = false;
+  bool _shooting = false;
 
   /// Close was tapped or the route popped; results landing later are dropped.
   bool _closed = false;
@@ -173,9 +175,8 @@ class _CameraScreenState extends State<CameraScreen>
 
   // Frames only draw the outline; capture still works without them.
   static void _guardFrames(Future<void> call) {
-    call.catchError(
-      (Object e) => debugPrint('Camera frames failed: $e'),
-      test: (e) => e is CameraError,
+    call.onError<CameraError>(
+      (e, _) => debugPrint('Camera frames failed: ${e.failure.name}'),
     );
   }
 
@@ -190,7 +191,7 @@ class _CameraScreenState extends State<CameraScreen>
       final outline = await widget.detector.detectFrame(frame.luma);
       if (mounted && _streaming) _track(outline, frame.quarterTurns);
     } on Exception catch (e) {
-      if (!_detectFailed) debugPrint('Page detection failed: $e');
+      if (!_detectFailed) debugPrint('Page detection failed: ${e.runtimeType}');
       _detectFailed = true;
       if (mounted && _streaming) _track(null, frame.quarterTurns);
     } finally {
@@ -242,8 +243,17 @@ class _CameraScreenState extends State<CameraScreen>
     return true;
   }
 
+  // A still takes seconds on some devices, so the wait is shown and spoken.
   Future<void> _shoot() async {
-    setState(() => _busy = true);
+    if (_busy) return;
+    setState(() => _busy = _shooting = true);
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        'Taking photo',
+        Directionality.of(context),
+      ),
+    );
     try {
       final path = await widget.camera.takePicture();
       if (_gone) return _discard(path);
@@ -252,7 +262,7 @@ class _CameraScreenState extends State<CameraScreen>
     } on CameraError {
       if (!_gone) _tell('Could not take the picture.');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busy = _shooting = false);
     }
   }
 
@@ -279,7 +289,7 @@ class _CameraScreenState extends State<CameraScreen>
     try {
       File(path).deleteSync();
     } on FileSystemException catch (e) {
-      debugPrint('Dropped photo not deleted: ${e.message}');
+      debugPrint('Dropped photo not deleted: ${whyNotDeleted(e)}');
     }
   }
 
@@ -330,7 +340,9 @@ class _CameraScreenState extends State<CameraScreen>
       },
       child: Scaffold(
         backgroundColor: AppColors.darkGround,
+        resizeToAvoidBottomInset: false,
         body: SafeArea(
+          maintainBottomViewPadding: true,
           child: Column(
             children: [
               Padding(
@@ -427,7 +439,7 @@ class _CameraScreenState extends State<CameraScreen>
             child: widget.camera.buildPreview(),
           ),
         ),
-        if (outline != null)
+        if (outline != null && _pageFound)
           PageOutlineOverlay(
             outline: outline,
             quarterTurns: _quarterTurns,
@@ -454,7 +466,10 @@ class _CameraScreenState extends State<CameraScreen>
           tone: AppTone.dark,
           dimension: 56,
         ),
-        ShutterButton(onPressed: _ready && !_busy ? _shoot : null),
+        ShutterButton(
+          onPressed: _ready && !_busy ? _shoot : null,
+          busy: _shooting,
+        ),
         DoneButton(
           pageCount: _pageCount,
           onPressed: _busy ? null : widget.onDone,

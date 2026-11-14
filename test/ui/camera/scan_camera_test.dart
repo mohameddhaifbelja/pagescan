@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:camera_platform_interface/camera_platform_interface.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/ui/camera/scan_camera.dart';
@@ -15,6 +16,7 @@ class _FakeCameraPlatform extends CameraPlatform
   bool noCameras = false;
   CameraException? createThrows;
   Completer<void>? pictureGate;
+  bool pictureThrows = false;
   String picturePath = '/tmp/still.jpg';
   Completer<void>? disposeGate;
   Completer<void>? initializeGate;
@@ -113,6 +115,7 @@ class _FakeCameraPlatform extends CameraPlatform
   @override
   Future<XFile> takePicture(int cameraId) async {
     await pictureGate?.future;
+    if (pictureThrows) throw CameraException('capture', null);
     log.add('picture');
     return XFile(picturePath);
   }
@@ -323,6 +326,69 @@ void main() {
 
     expect(late.existsSync(), isFalse);
     await camera.close();
+  });
+
+  test(
+    'a late photo that cannot be deleted is logged without its path',
+    () async {
+      final logged = <String?>[];
+      final print = debugPrint;
+      debugPrint = (message, {wrapWidth}) => logged.add(message);
+      addTearDown(() => debugPrint = print);
+      final camera = PluginScanCamera(
+        captureLimit: const Duration(milliseconds: 50),
+      );
+      await camera.open();
+      platform
+        ..pictureGate = Completer()
+        ..picturePath = '/secret/scans/missing.jpg';
+
+      await expectLater(camera.takePicture(), _failure(CameraFailure.failed));
+      platform.pictureGate!.complete();
+      for (var i = 0; i < 100 && logged.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      expect(logged, [
+        'Late photo not deleted: PathNotFoundException (errno 2)',
+      ]);
+      await camera.close();
+    },
+  );
+
+  test('a capture that times out and then fails raises nothing late', () async {
+    final logged = <String?>[];
+    final print = debugPrint;
+    debugPrint = (message, {wrapWidth}) => logged.add(message);
+    addTearDown(() => debugPrint = print);
+    final camera = PluginScanCamera(
+      captureLimit: const Duration(milliseconds: 50),
+    );
+    await camera.open();
+    platform
+      ..pictureGate = Completer()
+      ..pictureThrows = true;
+
+    await expectLater(camera.takePicture(), _failure(CameraFailure.failed));
+    platform.pictureGate!.complete();
+    await pumpEventQueue();
+
+    expect(logged, isEmpty);
+    await camera.close();
+  });
+
+  test('a failed delete is told by error type and errno only', () {
+    const e = FileSystemException(
+      'Cannot delete file',
+      '/secret/scans/a.jpg',
+      OSError('Permission denied', 13),
+    );
+
+    expect(whyNotDeleted(e), 'FileSystemException (errno 13)');
+    expect(
+      whyNotDeleted(const FileSystemException('Cannot delete file')),
+      'FileSystemException (no errno)',
+    );
   });
 
   test('a platform error listing cameras is a CameraError', () async {
