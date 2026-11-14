@@ -183,8 +183,7 @@ class _Badge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(minWidth: 24),
-      height: 24,
+      constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
       padding: const EdgeInsets.symmetric(horizontal: AppSpace.s4),
       alignment: Alignment.center,
       decoration: const BoxDecoration(
