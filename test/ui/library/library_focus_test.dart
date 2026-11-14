@@ -72,4 +72,21 @@ void main() {
       expect(find.text('Your scans'), findsOneWidget);
     });
   }
+
+  testWidgets(
+    'coming back after opening a result keeps the query and results',
+    (tester) async {
+      final shelf = Shelf();
+      await shelf.seed('Taxes', daysAgo: 1);
+      await pumpNavigable(tester, shelf);
+      await tester.enterText(find.byType(TextField), 'tax');
+      await tester.pump();
+      await tapThenBack(tester, find.text('Taxes'));
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, 'tax');
+      expect(find.text('Results'), findsOneWidget);
+      expect(find.text('Taxes'), findsOneWidget);
+    },
+  );
 }
