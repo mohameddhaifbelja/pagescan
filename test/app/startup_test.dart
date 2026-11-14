@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pagescan/app/error_text.dart';
 import 'package:pagescan/app/startup.dart';
 import 'package:pagescan/flatten/raster_io.dart';
 import 'package:pagescan/ui/library/library_screen.dart';
@@ -138,6 +139,15 @@ void main() {
       AppColors.ground,
     );
     expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
+  });
+
+  test('a platform error is described by its code, not its message', () {
+    final text = describeError(
+      PlatformException(code: 'io', message: '/secret/x'),
+    );
+
+    expect(text, 'PlatformException (io)');
+    expect(text, isNot(contains('/secret')));
   });
 
   testWidgets('storage that opens shows the library', (tester) async {
