@@ -58,6 +58,18 @@ class OutlineEditorScreen extends StatefulWidget {
   State<OutlineEditorScreen> createState() => _OutlineEditorScreenState();
 }
 
+/// The photo area never gets shorter than this while the panel's chips and buttons still fit.
+const _canvasFloor = 200.0;
+
+/// The panel's padding, one 48 px chip row and the buttons: what it needs to stay usable.
+double _panelFloor({required bool stacked}) =>
+    4 * AppSpace.s16 + 48 + (stacked ? 2 * 56 + AppSpace.s12 : 56);
+
+/// Flatten above Retake when the row is too narrow for the text and the window tall enough.
+bool _stackButtons(BuildContext context, double width) =>
+    MediaQuery.sizeOf(context).height >= 480 &&
+    width - 2 * AppSpace.s16 < 280 * MediaQuery.textScalerOf(context).scale(1);
+
 class _OutlineEditorScreenState extends State<OutlineEditorScreen> {
   late PageOutline _outline =
       widget.initialOutline ?? PageOutline(Corners.inset());
@@ -128,76 +140,101 @@ class _OutlineEditorScreenState extends State<OutlineEditorScreen> {
         backgroundColor: AppColors.darkGround,
         body: SafeArea(
           child: LayoutBuilder(
-            builder: (context, constraints) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _header(),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.s16,
-                    ),
-                    child: ClipRRect(
-                      borderRadius: AppRadius.r24,
-                      child: ColoredBox(
-                        color: AppColors.onDarkSurface,
-                        child: photo != null
-                            ? OutlineCanvas(
-                                photo: photo.image,
-                                outline: _outline,
-                                onChanged: (o) => setState(() => _outline = o),
-                              )
-                            : Center(
-                                child: _photoFailed
-                                    ? Text(
-                                        'Could not open the photo.',
-                                        style: AppType.bodySmall.copyWith(
-                                          color: AppColors.onDarkBody,
-                                        ),
-                                      )
-                                    : const CircularProgressIndicator(),
+            builder: (context, constraints) {
+              final stacked = _stackButtons(context, constraints.maxWidth);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _header(),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, below) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpace.s16,
                               ),
+                              child: ClipRRect(
+                                borderRadius: AppRadius.r24,
+                                child: ColoredBox(
+                                  color: AppColors.onDarkSurface,
+                                  child: photo != null
+                                      ? OutlineCanvas(
+                                          photo: photo.image,
+                                          outline: _outline,
+                                          onChanged: (o) =>
+                                              setState(() => _outline = o),
+                                        )
+                                      : Center(
+                                          child: _photoFailed
+                                              ? Text(
+                                                  'Could not open the photo.',
+                                                  style: AppType.bodySmall
+                                                      .copyWith(
+                                                        color: AppColors
+                                                            .onDarkBody,
+                                                      ),
+                                                )
+                                              : const CircularProgressIndicator(),
+                                        ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight: math.max(
+                                math.min(
+                                  constraints.maxHeight * 0.45,
+                                  below.maxHeight - _canvasFloor,
+                                ),
+                                _panelFloor(stacked: stacked),
+                              ),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(AppSpace.s16),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: AppSpace.s16,
+                                children: [
+                                  Flexible(
+                                    child: SingleChildScrollView(
+                                      child: Column(
+                                        spacing: AppSpace.s16,
+                                        children: [
+                                          PageSizeRow(
+                                            value: _pageSize,
+                                            onChanged: (s) =>
+                                                setState(() => _pageSize = s),
+                                          ),
+                                          _HintLine(invalid: !flattenable),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  _ButtonRow(
+                                    stacked: stacked,
+                                    onRetake: widget.onRetake,
+                                    onFlatten: flattenable && photo != null
+                                        ? () => widget.onConfirm(
+                                            _outline,
+                                            _pageSize,
+                                          )
+                                        : null,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: constraints.maxHeight * 0.45,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpace.s16),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: AppSpace.s16,
-                      children: [
-                        Flexible(
-                          child: SingleChildScrollView(
-                            child: Column(
-                              spacing: AppSpace.s16,
-                              children: [
-                                PageSizeRow(
-                                  value: _pageSize,
-                                  onChanged: (s) =>
-                                      setState(() => _pageSize = s),
-                                ),
-                                _HintLine(invalid: !flattenable),
-                              ],
-                            ),
-                          ),
-                        ),
-                        _ButtonRow(
-                          onRetake: widget.onRetake,
-                          onFlatten: flattenable && photo != null
-                              ? () => widget.onConfirm(_outline, _pageSize)
-                              : null,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -212,53 +249,55 @@ class _OutlineEditorScreenState extends State<OutlineEditorScreen> {
         AppSpace.s16,
         AppSpace.s16,
       ),
-      child: Row(
+      child: Column(
+        spacing: AppSpace.s4,
         children: [
-          SquareIconButton(
-            icon: Icons.chevron_left,
-            semanticLabel: 'Back',
-            tone: AppTone.dark,
-            onPressed: widget.onBack,
-          ),
-          Expanded(
-            child: Column(
-              spacing: AppSpace.s4,
-              children: [
-                Text(
+          Row(
+            children: [
+              SquareIconButton(
+                icon: Icons.chevron_left,
+                semanticLabel: 'Back',
+                tone: AppTone.dark,
+                onPressed: widget.onBack,
+              ),
+              Expanded(
+                child: Text(
                   widget.pageLabel,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
                   style: AppType.title.copyWith(color: AppColors.onDark),
                 ),
-                Text(
-                  _autoDetected
-                      ? 'Edges found for you'
-                      : 'Drag the corners to the page edges',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppType.caption.copyWith(color: AppColors.onDarkMuted),
-                ),
-              ],
-            ),
-          ),
-          if (_detecting)
-            Semantics(
-              label: 'Finding edges',
-              child: const SizedBox.square(
-                dimension: 48,
-                child: Padding(
-                  padding: EdgeInsets.all(AppSpace.s12),
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
               ),
-            )
-          else
-            SquareIconButton(
-              icon: Icons.auto_awesome,
-              semanticLabel: 'Find edges again',
-              tone: AppTone.dark,
-              onPressed: _detectAgain,
-            ),
+              if (_detecting)
+                Semantics(
+                  label: 'Finding edges',
+                  child: const SizedBox.square(
+                    dimension: 48,
+                    child: Padding(
+                      padding: EdgeInsets.all(AppSpace.s12),
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                )
+              else
+                SquareIconButton(
+                  icon: Icons.auto_awesome,
+                  semanticLabel: 'Find edges again',
+                  tone: AppTone.dark,
+                  onPressed: _detectAgain,
+                ),
+            ],
+          ),
+          Text(
+            _autoDetected
+                ? 'Edges found for you'
+                : 'Drag the corners to the page edges',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: AppType.caption.copyWith(color: AppColors.onDarkMuted),
+          ),
         ],
       ),
     );
@@ -305,10 +344,15 @@ class _HintLine extends StatelessWidget {
   }
 }
 
-/// Retake beside Flatten, or Flatten above Retake at full width when the row is too narrow for the text and the window tall enough.
+/// Retake beside Flatten, or Flatten above Retake at full width.
 class _ButtonRow extends StatelessWidget {
-  const _ButtonRow({required this.onRetake, required this.onFlatten});
+  const _ButtonRow({
+    required this.stacked,
+    required this.onRetake,
+    required this.onFlatten,
+  });
 
+  final bool stacked;
   final VoidCallback onRetake;
   final VoidCallback? onFlatten;
 
@@ -320,24 +364,19 @@ class _ButtonRow extends StatelessWidget {
       onPressed: onFlatten,
     );
     final retake = _RetakeButton(onPressed: onRetake);
-    final scale = MediaQuery.textScalerOf(context).scale(1);
-    final tall = MediaQuery.sizeOf(context).height >= 480;
-    return LayoutBuilder(
-      builder: (context, constraints) =>
-          tall && constraints.maxWidth < 280 * scale
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: AppSpace.s12,
-              children: [flatten, retake],
-            )
-          : Row(
-              spacing: AppSpace.s12,
-              children: [
-                retake,
-                Expanded(child: flatten),
-              ],
-            ),
-    );
+    return stacked
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpace.s12,
+            children: [flatten, retake],
+          )
+        : Row(
+            spacing: AppSpace.s12,
+            children: [
+              retake,
+              Expanded(child: flatten),
+            ],
+          );
   }
 }
 

@@ -68,6 +68,7 @@ Future<Harness> pumpEditor(
   double textScale = 1,
   EdgeInsets insets = EdgeInsets.zero,
   Future<String> Function()? photo,
+  String pageLabel = 'Adjust page 4',
 }) async {
   tester.view.physicalSize = surface;
   tester.view.devicePixelRatio = 1;
@@ -90,7 +91,7 @@ Future<Harness> pumpEditor(
         photoPath: path,
         initialOutline: outline,
         initialPageSize: const AutoPageSize(),
-        pageLabel: 'Adjust page 4',
+        pageLabel: pageLabel,
         autoDetected: autoDetected,
         onConfirm: (o, s) => h.confirmed.add((o, s)),
         onRetake: () => h.retakes++,
@@ -303,6 +304,37 @@ void main() {
       final chip = tester.getRect(find.text('Auto'));
       expect(visible.top, lessThanOrEqualTo(chip.top));
       expect(visible.bottom, greaterThanOrEqualTo(chip.bottom));
+    });
+  }
+
+  for (final width in phoneWidths) {
+    testWidgets('header text is whole at $width wide for every text scale', (
+      tester,
+    ) async {
+      await loadAppFont();
+      final cut = <String>[];
+      for (final scale in fineTextScales) {
+        for (final auto in [true, false]) {
+          await tester.pumpWidget(const SizedBox());
+          await pumpEditor(
+            tester,
+            surface: Size(width, 640),
+            textScale: scale,
+            autoDetected: auto,
+            pageLabel: 'Adjust page 12',
+          );
+          for (final label in [
+            'Adjust page 12',
+            auto ? 'Edges found for you' : 'Drag the corners to the page edges',
+          ]) {
+            final p = tester.renderObject<RenderParagraph>(find.text(label));
+            if (p.didExceedMaxLines) cut.add('$label at x$scale');
+          }
+          final canvas = tester.getSize(find.byType(OutlineCanvas)).height;
+          if (canvas < 200) cut.add('canvas $canvas at x$scale');
+        }
+      }
+      expect(cut, isEmpty, reason: '${cut.length} cut');
     });
   }
 
