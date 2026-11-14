@@ -20,6 +20,10 @@ class CameraError implements Exception {
 
 enum FlashSetting { off, auto, on }
 
+/// Why a photo could not be deleted, without its path.
+String whyNotDeleted(FileSystemException e) =>
+    '${e.message} (${e.osError?.message ?? 'no OS error'})';
+
 /// A preview frame's luminance as the sensor delivered it, and the clockwise quarter turns that stand it upright.
 class CameraFrame {
   const CameraFrame(this.luma, this.quarterTurns);
@@ -150,8 +154,10 @@ class PluginScanCamera implements ScanCamera {
   static Future<void> _deleteWhenLanded(Future<XFile> capture) async {
     try {
       await File((await capture).path).delete();
-    } on Exception catch (e) {
-      debugPrint('Late photo not deleted: $e');
+    } on CameraError {
+      return;
+    } on FileSystemException catch (e) {
+      debugPrint('Late photo not deleted: ${whyNotDeleted(e)}');
     }
   }
 

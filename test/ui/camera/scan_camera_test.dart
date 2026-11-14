@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:camera_platform_interface/camera_platform_interface.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/ui/camera/scan_camera.dart';
@@ -324,6 +325,33 @@ void main() {
     expect(late.existsSync(), isFalse);
     await camera.close();
   });
+
+  test(
+    'a late photo that cannot be deleted is logged without its path',
+    () async {
+      final logged = <String?>[];
+      final print = debugPrint;
+      debugPrint = (message, {wrapWidth}) => logged.add(message);
+      addTearDown(() => debugPrint = print);
+      final camera = PluginScanCamera(
+        captureLimit: const Duration(milliseconds: 50),
+      );
+      await camera.open();
+      platform
+        ..pictureGate = Completer()
+        ..picturePath = '/secret/scans/missing.jpg';
+
+      await expectLater(camera.takePicture(), _failure(CameraFailure.failed));
+      platform.pictureGate!.complete();
+      for (var i = 0; i < 100 && logged.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+
+      expect(logged, [startsWith('Late photo not deleted: ')]);
+      expect(logged.single, isNot(contains('/secret')));
+      await camera.close();
+    },
+  );
 
   test('a platform error listing cameras is a CameraError', () async {
     platform.listThrows = true;

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/corners.dart';
@@ -22,6 +22,7 @@ class FakeScanCamera implements ScanCamera {
   CameraFailure? failure;
   Completer<void>? gate;
   bool flashThrows = false;
+  bool framesThrow = false;
   Completer<void>? pictureGate;
   String shotPath = '/tmp/shot.jpg';
   int opens = 0;
@@ -57,8 +58,10 @@ class FakeScanCamera implements ScanCamera {
       const ColoredBox(key: Key('fake-preview'), color: Colors.grey);
 
   @override
-  Future<void> startFrames(ValueChanged<CameraFrame> onFrame) async =>
-      this.onFrame = onFrame;
+  Future<void> startFrames(ValueChanged<CameraFrame> onFrame) async {
+    if (framesThrow) throw const CameraError(CameraFailure.failed);
+    this.onFrame = onFrame;
+  }
 
   @override
   Future<void> stopFrames() async => onFrame = null;
@@ -96,7 +99,7 @@ class GatedDetector implements PageDetector {
   Future<PageOutline?> detectFrame(LumaFrame frame) async {
     frameCalls++;
     await gate?.future;
-    if (throws) throw const FormatException('bad frame');
+    if (throws) throw const FormatException('bad frame /secret/a.jpg');
     return outline;
   }
 }
@@ -222,10 +225,23 @@ File tempPhoto() {
 
 Finder button(String label) => find.bySemanticsLabel(label);
 
+/// The debugPrint lines [body] writes.
+Future<List<String?>> logsOf(Future<void> Function() body) async {
+  final logged = <String?>[];
+  final print = debugPrint;
+  debugPrint = (message, {wrapWidth}) => logged.add(message);
+  try {
+    await body();
+  } finally {
+    debugPrint = print;
+  }
+  return logged;
+}
+
 void main() {
   setUpAll(loadAppFont);
 
-  testWidgets('draws the detected outline and follows the detector', (
+  testWidgets('draws the outline once the page is found and follows it', (
     tester,
   ) async {
     final h = Harness()..detector.outline = square(0.1);
@@ -233,6 +249,10 @@ void main() {
     expect(find.byType(PageOutlineOverlay), findsNothing);
 
     await h.frame(tester);
+    expect(find.byType(PageOutlineOverlay), findsNothing);
+    expect(find.text('Looking for a page'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 400));
     final overlay = find.byType(PageOutlineOverlay);
     expect(tester.widget<PageOutlineOverlay>(overlay).outline, square(0.1));
 
@@ -247,6 +267,7 @@ void main() {
     final h = Harness()..detector.outline = square(0);
     await h.pump(tester);
     await h.frame(tester);
+    await tester.pump(const Duration(milliseconds: 400));
 
     final box = tester.getRect(find.byType(PageOutlineOverlay));
     // The sensor's top-left is the upright top-right; the 3:4 preview covers a wider box, cropped top and bottom.
@@ -336,6 +357,25 @@ void main() {
 
     expect(find.text('Looking for a page'), findsOneWidget);
     expect(find.byType(PageOutlineOverlay), findsNothing);
+  });
+
+  testWidgets('camera and detector failures log without paths', (tester) async {
+    final h = Harness()
+      ..camera.framesThrow = true
+      ..detector.throws = true;
+    final logged = await logsOf(() async {
+      await h.pump(tester);
+      h.camera.framesThrow = false;
+      await tester.pumpWidget(const SizedBox());
+      await h.pump(tester);
+      await h.frame(tester);
+      await h.frame(tester);
+    });
+
+    expect(logged, [
+      'Camera frames failed: failed',
+      'Page detection failed: FormatException',
+    ]);
   });
 
   testWidgets('drops frames while a detection is in flight', (tester) async {
@@ -447,6 +487,31 @@ void main() {
 
     expect(find.byKey(const Key('fake-preview')), findsOneWidget);
     expect(button('Flash unavailable'), findsOneWidget);
+  });
+
+  testWidgets('the shutter shows and announces a shot in flight', (
+    tester,
+  ) async {
+    final h = Harness();
+    await h.pump(tester);
+    h.camera.pictureGate = Completer();
+
+    await tester.tap(button('Take photo'));
+    await tester.pump();
+
+    expect(button('Taking photo'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(ShutterButton),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeAnnouncements().map((a) => a.message), ['Taking photo']);
+
+    h.camera.pictureGate!.complete();
+    await tester.pump();
+    expect(button('Take photo'), findsOneWidget);
   });
 
   testWidgets('a gallery tap while a shot is in flight is ignored', (
@@ -579,6 +644,28 @@ void main() {
     expect(photo.existsSync(), isFalse);
   });
 
+  testWidgets('a dropped photo that cannot be deleted logs why, not where', (
+    tester,
+  ) async {
+    final h = Harness();
+    await h.pump(tester);
+    h.camera
+      ..shotPath = '/secret/scans/missing.jpg'
+      ..pictureGate = Completer();
+
+    final logged = await logsOf(() async {
+      await tester.tap(button('Take photo'));
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox());
+      h.camera.pictureGate!.complete();
+      await tester.pump();
+    });
+
+    expect(logged, [
+      'Dropped photo not deleted: Cannot delete file (No such file or directory)',
+    ]);
+  });
+
   testWidgets('a gallery pick returning after Close reports nothing', (
     tester,
   ) async {
@@ -631,6 +718,20 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(tester.getRect(button('Flash off')).right, lessThanOrEqualTo(320));
+  });
+
+  testWidgets('a keyboard left open by the last screen does not squeeze it', (
+    tester,
+  ) async {
+    await Harness().pump(tester);
+    final shutter = tester.getRect(button('Take photo'));
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    addTearDown(tester.view.reset);
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(button('Take photo')), shutter);
   });
 
   testWidgets('denied permission explains, retries and offers import', (
