@@ -88,6 +88,8 @@ class LibrarySearchField extends StatelessWidget {
         style: AppType.body.copyWith(color: AppColors.ink),
         decoration: InputDecoration(
           hintText: 'Search by name',
+          hintMaxLines: 2,
+          maintainHintSize: false,
           hintStyle: AppType.body.copyWith(color: AppColors.inkMuted),
           prefixIcon: const Icon(Icons.search, color: AppColors.inkMuted),
           border: InputBorder.none,
