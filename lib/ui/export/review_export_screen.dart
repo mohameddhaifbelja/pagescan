@@ -342,6 +342,7 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
                   isCollapsed: true,
                   border: InputBorder.none,
                   contentPadding: EdgeInsets.symmetric(vertical: AppSpace.s12),
+                  constraints: BoxConstraints(minHeight: 48),
                 ),
               ),
             ),
