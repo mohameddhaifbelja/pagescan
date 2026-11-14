@@ -13,7 +13,7 @@ import 'package:pagescan/ui/editor/outline_canvas.dart';
 import 'package:pagescan/ui/editor/outline_editor_screen.dart';
 import 'package:pagescan/ui/editor/outline_geometry.dart';
 
-import '../ui/workspace/app_font.dart';
+import '../ui/app_font.dart';
 import 'app_fakes.dart';
 
 void main() {

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/model/doc_page.dart';
 import '../theme/tokens.dart';
+import '../widgets/paper_lines.dart';
 import '../workspace/preview_cache.dart';
 
 const _paperEdge = Border.fromBorderSide(BorderSide(color: AppColors.inkTint));
@@ -148,26 +149,7 @@ class RuledPaper extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: decoration,
-      child: CustomPaint(painter: _RulesPainter(margin)),
+      child: PaperLines(margin: margin),
     );
   }
-}
-
-class _RulesPainter extends CustomPainter {
-  _RulesPainter(this.margin);
-
-  final EdgeInsets margin;
-
-  static final _ink = Paint()..color = AppColors.ink.withValues(alpha: 0.16);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final area = margin.deflateRect(Offset.zero & size);
-    for (var y = area.top; y + 2 <= area.bottom; y += AppSpace.s12) {
-      canvas.drawRect(Rect.fromLTWH(area.left, y, area.width, 2), _ink);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RulesPainter old) => old.margin != margin;
 }

@@ -9,7 +9,7 @@ import 'package:pagescan/ui/workspace/page_grid.dart';
 import 'package:pagescan/ui/workspace/preview_cache.dart';
 
 import '../widgets/host.dart';
-import 'app_font.dart';
+import '../app_font.dart';
 import 'fakes.dart';
 import 'finders.dart';
 
@@ -212,5 +212,33 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expectWhole(tester, ['1', '2', '3 selected', 'Add page']);
+  });
+
+  group('with the real font', () {
+    setUpAll(loadAppFont);
+
+    for (final width in phoneWidths) {
+      for (final scale in fineTextScales) {
+        testWidgets('at $width px, text scale $scale, the grid reads in full', (
+          tester,
+        ) async {
+          phone(tester, width: width, textScale: scale);
+          final pages = [
+            for (final id in ['a', 'b']) realPage(dir, id),
+          ];
+          await pumpGrid(tester, pages, selectedId: 'b', width: width - 32);
+
+          await expectNothingCut(tester);
+          if (scale == 1 && width >= 360) {
+            final y = tester.getTopLeft(tile('a')).dy;
+            expect(tester.getTopLeft(find.text('Add page')).dy, greaterThan(y));
+            expect(
+              tester.getTopRight(tile('b')).dx,
+              lessThan(tester.getTopLeft(find.text('Add page')).dx),
+            );
+          }
+        });
+      }
+    }
   });
 }

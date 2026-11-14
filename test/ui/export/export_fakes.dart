@@ -7,7 +7,6 @@ import 'package:pagescan/core/model/page_size_choice.dart';
 import 'package:pagescan/core/model/scan_document.dart';
 import 'package:pagescan/export/document_exporter.dart';
 import 'package:pagescan/export/export_destinations.dart';
-import 'package:pagescan/export/export_exception.dart';
 import 'package:pagescan/testing/fakes.dart';
 
 const exported = (
@@ -20,18 +19,22 @@ class FakeSharer implements FileSharer {
   bool picked = true;
   final shared = <ExportedFiles>[];
 
+  /// Thrown by [share] when set.
+  Exception? failure;
+
   /// When set, the sheet stays open until this completes.
   Completer<bool>? open;
 
   @override
   Future<bool> share(ExportedFiles files) async {
+    if (failure case final f?) throw f;
     shared.add(files);
     return open?.future ?? picked;
   }
 }
 
 class FakeSaver implements DownloadsSaver {
-  ExportException? failure;
+  Exception? failure;
   final saved = <ExportedFiles>[];
 
   @override
