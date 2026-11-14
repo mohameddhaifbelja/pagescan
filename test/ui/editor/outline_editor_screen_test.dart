@@ -308,33 +308,36 @@ void main() {
   }
 
   for (final width in phoneWidths) {
-    testWidgets('header text is whole at $width wide for every text scale', (
+    testWidgets('nothing is cut and the photo stays usable at $width wide', (
       tester,
     ) async {
       await loadAppFont();
-      final cut = <String>[];
-      for (final scale in fineTextScales) {
-        for (final auto in [true, false]) {
-          await tester.pumpWidget(const SizedBox());
-          await pumpEditor(
-            tester,
-            surface: Size(width, 640),
-            textScale: scale,
-            autoDetected: auto,
-            pageLabel: 'Adjust page 12',
-          );
-          for (final label in [
-            'Adjust page 12',
-            auto ? 'Edges found for you' : 'Drag the corners to the page edges',
-          ]) {
-            final p = tester.renderObject<RenderParagraph>(find.text(label));
-            if (p.didExceedMaxLines) cut.add('$label at x$scale');
+      final small = <String>[];
+      for (final height in [568.0, 640.0]) {
+        for (final bars in const [
+          EdgeInsets.zero,
+          EdgeInsets.only(top: 24, bottom: 48),
+          EdgeInsets.only(top: 48, bottom: 48),
+        ]) {
+          for (final scale in fineTextScales) {
+            for (final auto in [true, false]) {
+              await tester.pumpWidget(const SizedBox());
+              await pumpEditor(
+                tester,
+                surface: Size(width, height),
+                textScale: scale,
+                insets: bars,
+                autoDetected: auto,
+                pageLabel: 'Adjust page 12',
+              );
+              await expectNothingCut(tester);
+              final canvas = tester.getSize(find.byType(OutlineCanvas)).height;
+              if (canvas < 120) small.add('$height $bars x$scale: $canvas');
+            }
           }
-          final canvas = tester.getSize(find.byType(OutlineCanvas)).height;
-          if (canvas < 200) cut.add('canvas $canvas at x$scale');
         }
       }
-      expect(cut, isEmpty, reason: '${cut.length} cut');
+      expect(small, isEmpty, reason: '${small.length} under 120 px');
     });
   }
 

@@ -65,6 +65,23 @@ const _canvasFloor = 200.0;
 double _panelFloor({required bool stacked}) =>
     4 * AppSpace.s16 + 48 + (stacked ? 2 * 56 + AppSpace.s12 : 56);
 
+/// How tall [text] lays out as the header caption in [width].
+double _captionHeight(BuildContext context, String text, double width) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: DefaultTextStyle.of(context).style.merge(AppType.caption),
+    ),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: 2,
+    ellipsis: '…',
+  )..layout(maxWidth: width);
+  final height = painter.height;
+  painter.dispose();
+  return height;
+}
+
 /// Flatten above Retake when the row is too narrow for the text and the window tall enough.
 bool _stackButtons(BuildContext context, double width) =>
     MediaQuery.sizeOf(context).height >= 480 &&
@@ -148,88 +165,127 @@ class _OutlineEditorScreenState extends State<OutlineEditorScreen> {
                   _header(),
                   Expanded(
                     child: LayoutBuilder(
-                      builder: (context, below) => Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpace.s16,
-                              ),
-                              child: ClipRRect(
-                                borderRadius: AppRadius.r24,
-                                child: ColoredBox(
-                                  color: AppColors.onDarkSurface,
-                                  child: photo != null
-                                      ? OutlineCanvas(
-                                          photo: photo.image,
-                                          outline: _outline,
-                                          onChanged: (o) =>
-                                              setState(() => _outline = o),
-                                        )
-                                      : Center(
-                                          child: _photoFailed
-                                              ? Text(
-                                                  'Could not open the photo.',
-                                                  style: AppType.bodySmall
-                                                      .copyWith(
-                                                        color: AppColors
-                                                            .onDarkBody,
-                                                      ),
-                                                )
-                                              : const CircularProgressIndicator(),
-                                        ),
+                      builder: (context, below) {
+                        final caption =
+                            AppSpace.s4 +
+                            _captionHeight(
+                              context,
+                              _caption,
+                              below.maxWidth - 2 * AppSpace.s16,
+                            );
+                        final panelFloor = _panelFloor(stacked: stacked);
+                        final withCaption =
+                            below.maxHeight -
+                                AppSpace.s16 -
+                                caption -
+                                panelFloor >=
+                            _canvasFloor;
+                        final photoAndPanel =
+                            below.maxHeight -
+                            AppSpace.s16 -
+                            (withCaption ? caption : 0);
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (withCaption)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  AppSpace.s16,
+                                  AppSpace.s4,
+                                  AppSpace.s16,
+                                  0,
+                                ),
+                                child: Text(
+                                  _caption,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: AppType.caption.copyWith(
+                                    color: AppColors.onDarkMuted,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxHeight: math.max(
-                                math.min(
-                                  constraints.maxHeight * 0.45,
-                                  below.maxHeight - _canvasFloor,
+                            const SizedBox(height: AppSpace.s16),
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpace.s16,
                                 ),
-                                _panelFloor(stacked: stacked),
-                              ),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(AppSpace.s16),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: AppSpace.s16,
-                                children: [
-                                  Flexible(
-                                    child: SingleChildScrollView(
-                                      child: Column(
-                                        spacing: AppSpace.s16,
-                                        children: [
-                                          PageSizeRow(
-                                            value: _pageSize,
-                                            onChanged: (s) =>
-                                                setState(() => _pageSize = s),
+                                child: ClipRRect(
+                                  borderRadius: AppRadius.r24,
+                                  child: ColoredBox(
+                                    color: AppColors.onDarkSurface,
+                                    child: photo != null
+                                        ? OutlineCanvas(
+                                            photo: photo.image,
+                                            outline: _outline,
+                                            onChanged: (o) =>
+                                                setState(() => _outline = o),
+                                          )
+                                        : Center(
+                                            child: _photoFailed
+                                                ? Text(
+                                                    'Could not open the photo.',
+                                                    style: AppType.bodySmall
+                                                        .copyWith(
+                                                          color: AppColors
+                                                              .onDarkBody,
+                                                        ),
+                                                  )
+                                                : const CircularProgressIndicator(),
                                           ),
-                                          _HintLine(invalid: !flattenable),
-                                        ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxHeight: math.max(
+                                  math.min(
+                                    constraints.maxHeight * 0.45,
+                                    photoAndPanel - _canvasFloor,
+                                  ),
+                                  panelFloor,
+                                ),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(AppSpace.s16),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  spacing: AppSpace.s16,
+                                  children: [
+                                    Flexible(
+                                      child: SingleChildScrollView(
+                                        child: Column(
+                                          spacing: AppSpace.s16,
+                                          children: [
+                                            PageSizeRow(
+                                              value: _pageSize,
+                                              onChanged: (s) =>
+                                                  setState(() => _pageSize = s),
+                                            ),
+                                            _HintLine(invalid: !flattenable),
+                                          ],
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  _ButtonRow(
-                                    stacked: stacked,
-                                    onRetake: widget.onRetake,
-                                    onFlatten: flattenable && photo != null
-                                        ? () => widget.onConfirm(
-                                            _outline,
-                                            _pageSize,
-                                          )
-                                        : null,
-                                  ),
-                                ],
+                                    _ButtonRow(
+                                      stacked: stacked,
+                                      onRetake: widget.onRetake,
+                                      onFlatten: flattenable && photo != null
+                                          ? () => widget.onConfirm(
+                                              _outline,
+                                              _pageSize,
+                                            )
+                                          : null,
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -247,61 +303,51 @@ class _OutlineEditorScreenState extends State<OutlineEditorScreen> {
         AppSpace.s16,
         AppSpace.s8,
         AppSpace.s16,
-        AppSpace.s16,
+        0,
       ),
-      child: Column(
-        spacing: AppSpace.s4,
+      child: Row(
         children: [
-          Row(
-            children: [
-              SquareIconButton(
-                icon: Icons.chevron_left,
-                semanticLabel: 'Back',
-                tone: AppTone.dark,
-                onPressed: widget.onBack,
-              ),
-              Expanded(
-                child: Text(
-                  widget.pageLabel,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: AppType.title.copyWith(color: AppColors.onDark),
+          SquareIconButton(
+            icon: Icons.chevron_left,
+            semanticLabel: 'Back',
+            tone: AppTone.dark,
+            onPressed: widget.onBack,
+          ),
+          Expanded(
+            child: Text(
+              widget.pageLabel,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: AppType.title.copyWith(color: AppColors.onDark),
+            ),
+          ),
+          if (_detecting)
+            Semantics(
+              label: 'Finding edges',
+              child: const SizedBox.square(
+                dimension: 48,
+                child: Padding(
+                  padding: EdgeInsets.all(AppSpace.s12),
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
               ),
-              if (_detecting)
-                Semantics(
-                  label: 'Finding edges',
-                  child: const SizedBox.square(
-                    dimension: 48,
-                    child: Padding(
-                      padding: EdgeInsets.all(AppSpace.s12),
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  ),
-                )
-              else
-                SquareIconButton(
-                  icon: Icons.auto_awesome,
-                  semanticLabel: 'Find edges again',
-                  tone: AppTone.dark,
-                  onPressed: _detectAgain,
-                ),
-            ],
-          ),
-          Text(
-            _autoDetected
-                ? 'Edges found for you'
-                : 'Drag the corners to the page edges',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: AppType.caption.copyWith(color: AppColors.onDarkMuted),
-          ),
+            )
+          else
+            SquareIconButton(
+              icon: Icons.auto_awesome,
+              semanticLabel: 'Find edges again',
+              tone: AppTone.dark,
+              onPressed: _detectAgain,
+            ),
         ],
       ),
     );
   }
+
+  String get _caption => _autoDetected
+      ? 'Edges found for you'
+      : 'Drag the corners to the page edges';
 }
 
 /// The how-to hint, or the reason "Flatten page" is off when the outline cannot be flattened.
