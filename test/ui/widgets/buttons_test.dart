@@ -71,6 +71,11 @@ void main() {
         hasTapAction: false,
       ),
     );
+    final dim = find.descendant(
+      of: find.byType(PrimaryButton),
+      matching: find.byType(Opacity),
+    );
+    expect(tester.widget<Opacity>(dim).opacity, 0.64);
     semantics.dispose();
   });
 

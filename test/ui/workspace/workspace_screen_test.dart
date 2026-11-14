@@ -147,6 +147,18 @@ void main() {
     expect(h.calls, ['add 2', 'add 1', 'corners b', 'retake b', 'export']);
   });
 
+  testWidgets('Review and export carries a forward arrow', (tester) async {
+    await h.pump(tester, ['a']);
+
+    expect(
+      find.descendant(
+        of: find.widgetWithText(PrimaryButton, 'Review and export'),
+        matching: find.byIcon(Icons.arrow_forward),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('corners are disabled with an explanation on a finished document', (
     tester,
   ) async {
