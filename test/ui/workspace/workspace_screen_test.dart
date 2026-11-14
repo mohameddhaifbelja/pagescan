@@ -109,10 +109,10 @@ void main() {
 
       h.flattener.gate!.complete();
       await tester.pump();
-      expect(
+      final settled = tester.widget<RotatedBox>(
         find.descendant(of: tile('a'), matching: find.byType(RotatedBox)),
-        findsNothing,
       );
+      expect(settled.quarterTurns, 0);
     },
   );
 

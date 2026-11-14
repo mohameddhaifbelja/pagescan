@@ -240,19 +240,18 @@ class _PagePreviewState extends State<PagePreview> {
   Widget build(BuildContext context) {
     final preview = _preview;
     if (_failed) return const _Unavailable();
-    if (preview != null) return _image(preview);
+    // One tree for flat and preview, so the image keeps its last picture until the next one is decoded.
     return RotatedBox(
-      quarterTurns: widget.page.quarterTurns,
-      child: _image(File(widget.page.flatPath)),
+      quarterTurns: preview == null ? widget.page.quarterTurns : 0,
+      child: Image.file(
+        preview ?? File(widget.page.flatPath),
+        fit: BoxFit.contain,
+        cacheWidth: 360,
+        gaplessPlayback: true,
+        errorBuilder: (context, error, stack) => const _Unavailable(),
+      ),
     );
   }
-
-  Widget _image(File file) => Image.file(
-    file,
-    fit: BoxFit.contain,
-    cacheWidth: 360,
-    errorBuilder: (context, error, stack) => const _Unavailable(),
-  );
 }
 
 class _Unavailable extends StatelessWidget {

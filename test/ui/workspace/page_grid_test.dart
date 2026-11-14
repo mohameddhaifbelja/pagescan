@@ -102,7 +102,7 @@ void main() {
       await tester.pump();
       await tester.pump();
 
-      expect(turned, findsNothing);
+      expect(tester.widget<RotatedBox>(turned).quarterTurns, 0);
       expect(shownPath(tester, 'a'), previews().cached(page)!.path);
       expect(flattener.renders.single.filter, ScanFilter.grayscale);
     },
@@ -126,6 +126,32 @@ void main() {
     expect(shownPath(tester, 'a'), previews().cached(enhanced)!.path);
     expect(shownPath(tester, 'a'), isNot(before));
   });
+
+  testWidgets(
+    'a filter and turn change keep the shown picture until the next one is decoded',
+    (tester) async {
+      final page = realPage(dir, 'a');
+      await pumpGrid(tester, [page]);
+      final image = find.descendant(
+        of: tile('a'),
+        matching: find.byType(Image),
+      );
+      final shown = tester.state(image);
+      flattener.gate = Completer<void>();
+
+      final turned = page.copyWith(filter: ScanFilter.enhance, quarterTurns: 1);
+      await pumpGrid(tester, [turned]);
+      expect(shownPath(tester, 'a'), page.flatPath);
+      expect(tester.state(image), same(shown));
+
+      flattener.gate!.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(shownPath(tester, 'a'), previews().cached(turned)!.path);
+      expect(tester.state(image), same(shown));
+      expect(tester.widget<Image>(image).gaplessPlayback, isTrue);
+    },
+  );
 
   testWidgets(
     'a page whose flat file is gone shows that its preview is unavailable',
