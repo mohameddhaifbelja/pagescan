@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/ui/theme/tokens.dart';
 import 'package:pagescan/ui/widgets/buttons.dart';
 
+import '../app_font.dart';
 import 'host.dart';
 
 void main() {
@@ -98,5 +99,100 @@ void main() {
       AppColors.accent,
     );
     expect(tester.getSize(find.byType(TintButton)).height, 56);
+  });
+
+  testWidgets('a trailing icon follows the label', (tester) async {
+    await tester.pumpWidget(
+      host(
+        PrimaryButton(
+          label: 'Review and export',
+          trailingIcon: Icons.arrow_forward,
+          onPressed: () {},
+        ),
+      ),
+    );
+
+    final label = tester.getCenter(find.text('Review and export'));
+    final arrow = tester.getCenter(find.byIcon(Icons.arrow_forward));
+    expect(arrow.dx, greaterThan(label.dx));
+  });
+
+  testWidgets('side padding is 24 on the tint button and 16 on the primary', (
+    tester,
+  ) async {
+    phone(tester, width: 393);
+    await tester.pumpWidget(
+      host(
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TintButton(label: 'Save', icon: Icons.save, onPressed: () {}),
+            PrimaryButton(label: 'Go', icon: Icons.check, onPressed: () {}),
+          ],
+        ),
+      ),
+    );
+
+    double inset(Type button, IconData icon) =>
+        tester.getTopLeft(find.byIcon(icon)).dx -
+        tester.getTopLeft(find.byType(button)).dx;
+    expect(inset(TintButton, Icons.save), 24);
+    expect(inset(PrimaryButton, Icons.check), 16);
+  });
+
+  group('with the real font', () {
+    setUpAll(loadAppFont);
+
+    final buttons = [
+      PrimaryButton(
+        label: 'Scan a page',
+        icon: Icons.document_scanner_outlined,
+        onPressed: () {},
+      ),
+      PrimaryButton(label: 'Flatten page', icon: Icons.check, onPressed: () {}),
+      PrimaryButton(label: 'Scan something else', onPressed: () {}),
+      PrimaryButton(
+        label: 'Share images',
+        icon: Icons.share_outlined,
+        onPressed: () {},
+      ),
+      PrimaryButton(
+        label: 'Review and export',
+        trailingIcon: Icons.arrow_forward,
+        onPressed: () {},
+      ),
+      TintButton(label: 'Save', icon: Icons.download_rounded, onPressed: () {}),
+      TintButton(label: 'Try again', icon: Icons.refresh, onPressed: () {}),
+    ];
+
+    for (final width in phoneWidths) {
+      for (final scale in textScales) {
+        testWidgets(
+          'at $width px, text scale $scale, no full-width label is cut',
+          (tester) async {
+            phone(tester, width: width, textScale: scale);
+            await tester.pumpWidget(
+              host(
+                SingleChildScrollView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: buttons,
+                  ),
+                ),
+              ),
+            );
+
+            await expectNothingCut(tester);
+            for (final button in buttons) {
+              expect(
+                tester.getSize(find.byWidget(button)).height,
+                greaterThanOrEqualTo(56),
+              );
+            }
+          },
+        );
+      }
+    }
   });
 }

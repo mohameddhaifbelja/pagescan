@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../theme/tokens.dart';
-import 'large_text.dart';
 import '../widgets/buttons.dart';
+import '../widgets/large_text.dart';
 
 /// Import beside Scan a page; stacked full width when large text would truncate them.
 class LibraryBottomBar extends StatelessWidget {

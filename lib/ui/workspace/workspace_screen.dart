@@ -9,10 +9,9 @@ import '../../core/model/scan_document.dart';
 import '../../core/page_flattener.dart';
 import '../theme/tokens.dart';
 import '../widgets/buttons.dart';
-import 'arrow_button.dart';
+import '../widgets/large_text.dart';
 import 'document_edits.dart';
 import 'empty_workspace.dart';
-import 'large_text.dart';
 import 'page_grid.dart';
 import 'page_tools.dart';
 import 'preview_cache.dart';
@@ -243,10 +242,13 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       child: Scaffold(
         backgroundColor: AppColors.ground,
         resizeToAvoidBottomInset: false,
-        body: SafeArea(
-          child: document == null
-              ? const Center(child: CircularProgressIndicator())
-              : _workspace(document),
+        body: IgnorePointer(
+          ignoring: _leaving,
+          child: SafeArea(
+            child: document == null
+                ? const Center(child: CircularProgressIndicator())
+                : _workspace(document),
+          ),
         ),
       ),
     );
@@ -326,8 +328,9 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
   /// Finish beside Review and export, stacked when the bar is too narrow for the text size.
   Widget _bottomBar(bool hasPages, DocumentStatus status) {
-    final review = ArrowButton(
+    final review = PrimaryButton(
       label: 'Review and export',
+      trailingIcon: Icons.arrow_forward,
       onPressed: hasPages ? () => _leaveFor(widget.onReviewExport) : null,
     );
     final finish = status == DocumentStatus.draft

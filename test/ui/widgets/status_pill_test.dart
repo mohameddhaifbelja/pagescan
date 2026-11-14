@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/ui/theme/tokens.dart';
 import 'package:pagescan/ui/widgets/status_pill.dart';
 
+import '../app_font.dart';
 import 'host.dart';
 
 void main() {
@@ -19,5 +20,33 @@ void main() {
       AppColors.accentTint,
     );
     expect(tester.getSize(find.byType(StatusPill)).height, 32);
+  });
+
+  group('with the real font', () {
+    setUpAll(loadAppFont);
+
+    for (final width in phoneWidths) {
+      for (final scale in textScales) {
+        testWidgets(
+          'at $width px, text scale $scale, the label reads in full',
+          (tester) async {
+            phone(tester, width: width, textScale: scale);
+            await tester.pumpWidget(
+              host(
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    StatusPill(label: 'Draft'),
+                    StatusPill(label: 'Finished'),
+                  ],
+                ),
+              ),
+            );
+
+            await expectNothingCut(tester);
+          },
+        );
+      }
+    }
   });
 }

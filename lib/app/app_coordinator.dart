@@ -8,6 +8,7 @@ import '../core/model/scan_document.dart';
 import '../export/document_exporter.dart';
 import '../export/export_exception.dart';
 import '../ui/camera/camera_screen.dart';
+import '../ui/camera/camera_controls.dart';
 import '../ui/camera/photo_importer.dart';
 import '../ui/export/export_done_screen.dart';
 import '../ui/export/export_flow.dart';
@@ -43,6 +44,9 @@ class _Batch {
   final PageOutline? redoOutline;
   final photos = <Photo>[];
   String? documentId;
+
+  /// Shot in Many pages: leaving drops photos the user meant as pages, so it asks even for one.
+  var manyPages = false;
 }
 
 /// Owns navigation: every screen callback lands here and pushes, replaces or pops exactly its own route.
@@ -61,7 +65,7 @@ class AppCoordinator {
 
   NavigatorState get _nav => navigatorKey.currentState!;
 
-  /// A workspace action is reading its document; further taps wait for it.
+  /// A workspace action or a gallery pick is under way; further taps are ignored.
   var _opening = false;
 
   Widget library() => LibraryScreen(
@@ -79,13 +83,18 @@ class AppCoordinator {
     fromLibrary: fromLibrary,
   );
 
+  /// One pick at a time, so a double tap opens one editor.
   Future<void> _import() async {
+    if (_opening) return;
+    _opening = true;
     final String? path;
     try {
       path = await services.importer.pickPhoto();
     } on PhotoImportError catch (e) {
       debugPrint('Import failed: $e');
       return _tell('Could not import the photo.');
+    } finally {
+      _opening = false;
     }
     if (path == null) return;
     final batch = _newScan(fromLibrary: true)
@@ -93,15 +102,20 @@ class AppCoordinator {
     _nav.push(_editRoute(batch));
   }
 
-  void _scan(_Batch batch) => _openCamera((photos, camera) {
-    batch.photos.addAll(photos);
+  void _scan(_Batch batch) => _openCamera((photos, camera, manyPages) {
+    batch
+      ..photos.addAll(photos)
+      ..manyPages = manyPages;
     _swap(camera, _editRoute(batch));
   });
 
   /// Pushes a camera; its photos go to [onDone], or are deleted when it closes or is popped without any handed over.
-  void _openCamera(void Function(List<Photo>, Route<void> camera) onDone) {
+  void _openCamera(
+    void Function(List<Photo>, Route<void> camera, bool manyPages) onDone,
+  ) {
     final taken = <Photo>[];
     var handed = false;
+    var mode = CaptureMode.single;
     final camera = services.newCamera();
     late final Route<void> route;
     route = MaterialPageRoute(
@@ -114,10 +128,13 @@ class AppCoordinator {
         onDone: () {
           if (handed || !route.isActive) return;
           handed = true;
-          taken.isEmpty ? _close(route) : onDone([...taken], route);
+          taken.isEmpty
+              ? _close(route)
+              : onDone([...taken], route, mode == CaptureMode.multiple);
         },
         onClose: () => _close(route),
         confirmLeave: (photos) => confirmDiscard(_nav.context, photos),
+        onModeChanged: (m) => mode = m,
       ),
     );
     _nav.push(route).whenComplete(() {
@@ -137,7 +154,7 @@ class AppCoordinator {
         pageLabel: 'Adjust page ${batch.pageNumber}',
         onConfirm: (outline, pageSize) =>
             _confirm(batch, route, outline, pageSize),
-        onRetake: () => _openCamera((photos, camera) {
+        onRetake: () => _openCamera((photos, camera, _) {
           _discard([batch.photos.first]);
           batch.photos.replaceRange(0, 1, photos);
           _nav.removeRoute(route);
@@ -149,10 +166,11 @@ class AppCoordinator {
     return route;
   }
 
-  /// Back from an editor: photos still waiting after this one are only dropped once the user agrees.
+  /// Back from an editor: photos shot as many pages, or several waiting, are only dropped once the user agrees.
   Future<void> _leave(_Batch batch, Route<void> route) async {
     final waiting = batch.photos.length;
-    if (waiting > 1 && !await confirmDiscard(_nav.context, waiting)) return;
+    final ask = batch.manyPages || waiting > 1;
+    if (ask && !await confirmDiscard(_nav.context, waiting)) return;
     _finish(batch, route);
   }
 
@@ -240,7 +258,7 @@ class AppCoordinator {
         redoOutline: redo,
       );
 
-  /// Runs [go] on the stored document, or says it is gone; one at a time, so a double tap opens one screen.
+  /// Runs [go] on the stored document, or says it is gone or unreadable; one at a time, so a double tap opens one screen.
   Future<void> _fromWorkspace(
     String documentId,
     void Function(ScanDocument) go,
@@ -250,6 +268,11 @@ class AppCoordinator {
     try {
       final doc = await services.store.get(documentId);
       doc == null ? _tell('This document is gone.') : go(doc);
+    } on FileSystemException catch (e) {
+      debugPrint(
+        'Reading a document failed: ${e.osError?.message ?? e.message}',
+      );
+      _tell('Could not open this document. Try again.');
     } finally {
       _opening = false;
     }

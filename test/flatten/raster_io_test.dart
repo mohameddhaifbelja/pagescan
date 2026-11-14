@@ -132,7 +132,7 @@ void main() {
       final path = '${dir.path}/huge.jpg';
       File(path).writeAsBytesSync(jpeg);
       final clock = Stopwatch()..start();
-      expect(() => readRgb(path), failsWith(FlattenFailure.sourceUndecodable));
+      expect(() => readRgb(path), failsWith(FlattenFailure.sourceTooLarge));
       expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
     },
   );

@@ -12,6 +12,9 @@ class PreviewCache {
   final PageFlattener flattener;
   final Directory directory;
 
+  /// Previews are shown at most 360 px wide, so twice that is enough for any turn.
+  static const maxDimension = 720;
+
   final _inFlight = <String, Future<File>>{};
   Future<void> _queue = Future.value();
 
@@ -52,6 +55,7 @@ class PreviewCache {
       filter: page.filter,
       quarterTurns: page.quarterTurns,
       outputPath: part,
+      maxDimension: maxDimension,
     );
     File(part).renameSync(path);
     final source = _sourceOf(path);

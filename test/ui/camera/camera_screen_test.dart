@@ -14,7 +14,7 @@ import 'package:pagescan/ui/camera/outline_overlay.dart';
 import 'package:pagescan/ui/camera/photo_importer.dart';
 import 'package:pagescan/ui/camera/scan_camera.dart';
 
-import 'app_font.dart';
+import '../app_font.dart';
 
 class FakeScanCamera implements ScanCamera {
   FakeScanCamera({this.failure, this.gate});

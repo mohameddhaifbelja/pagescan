@@ -161,4 +161,83 @@ void main() {
     expect(result.worstPx, lessThan(3));
     expect(result.pass, isTrue);
   });
+
+  test(
+    'fails an upright page found starting at its top-right corner',
+    () async {
+      final [tl, tr, br, bl] = [
+        for (final p in _square) NormPoint(p.x / 1000, p.y / 2000),
+      ];
+      final turned = PageOutline(
+        Corners(topLeft: tr, topRight: br, bottomRight: bl, bottomLeft: tl),
+      );
+      final [result] = await evaluate(
+        _truth(1000, 2000, _square),
+        FakePageDetector(turned),
+      );
+      expect(result.pass, isFalse);
+    },
+  );
+
+  test(
+    'passes a page at 44 degrees whose corners all lie within the tolerance',
+    () async {
+      final a = 44 * pi / 180;
+      final truth = startAtTopLeft([
+        for (final (x, y) in [(-1, -1), (1, -1), (1, 1), (-1, 1)])
+          Pt(
+            1500 + 700 * (x * cos(a) - y * sin(a)),
+            1500 + 700 * (x * sin(a) + y * cos(a)),
+          ),
+      ]);
+      // Each nudge is 24.9 px, inside the 24.9 px tolerance, yet flips which corner starts the outline.
+      final found = [
+        truth[0] + const Pt(17.6, 17.6),
+        truth[1] + const Pt(-17.6, -17.6),
+        truth[2],
+        truth[3],
+      ];
+      final [result] = await evaluate(
+        _truth(3000, 3000, truth),
+        FakePageDetector(_detected(3000, 3000, found)),
+      );
+      expect(result.pass, isTrue);
+    },
+  );
+
+  test(
+    'fails a near-square page turned 90 degrees or mirrored, up to 40 degrees',
+    () async {
+      PageOutline raw(List<Pt> c) {
+        final [a, b, d, e] = [
+          for (final p in c) NormPoint(p.x / 3000, p.y / 3000),
+        ];
+        return PageOutline(
+          Corners(topLeft: a, topRight: b, bottomRight: d, bottomLeft: e),
+        );
+      }
+
+      for (final deg in [0.0, 10.0, 30.0, 40.0]) {
+        final a = deg * pi / 180;
+        final t = startAtTopLeft([
+          for (final (x, y) in [(-1, -1), (1, -1), (1, 1), (-1, 1)])
+            Pt(
+              1500 + 700 * x * cos(a) - 705 * y * sin(a),
+              1500 + 700 * x * sin(a) + 705 * y * cos(a),
+            ),
+        ]);
+        for (final wrong in [
+          [t[1], t[2], t[3], t[0]],
+          [t[3], t[0], t[1], t[2]],
+          [t[0], t[3], t[2], t[1]],
+        ]) {
+          final [result] = await evaluate(
+            _truth(3000, 3000, t),
+            FakePageDetector(raw(wrong)),
+          );
+          expect(result.pass, isFalse, reason: '$deg degrees');
+        }
+      }
+    },
+  );
 }

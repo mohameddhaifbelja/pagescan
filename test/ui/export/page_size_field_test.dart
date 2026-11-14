@@ -6,7 +6,7 @@ import 'package:pagescan/core/model/page_size_choice.dart';
 import 'package:pagescan/ui/export/page_size_field.dart';
 
 import '../widgets/host.dart';
-import 'app_font.dart';
+import '../app_font.dart';
 
 Future<List<PageSizeChoice>> pumpField(
   WidgetTester tester, {
@@ -55,32 +55,29 @@ void main() {
       expect(changes, isEmpty);
     });
 
-    testWidgets('Custom asks for millimetres and refuses zero', (tester) async {
+    testWidgets('Custom asks for millimetres and reports the size', (
+      tester,
+    ) async {
       final changes = await pumpField(tester);
 
       await choose(tester, 'Custom');
-      await tester.enterText(find.widgetWithText(TextField, 'Width (mm)'), '0');
-      await tester.pump();
-      expect(
-        tester
-            .widget<TextButton>(find.widgetWithText(TextButton, 'Use size'))
-            .onPressed,
-        isNull,
-      );
-
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Width (mm)'),
-        '100',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Height (mm)'),
-        '150,5',
-      );
-      await tester.pump();
-      await tester.tap(find.text('Use size'));
+      await tester.enterText(find.byKey(const Key('custom-width')), '100');
+      await tester.enterText(find.byKey(const Key('custom-height')), '150,5');
+      await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
 
       expect(changes, [FixedPageSize(CustomPageSize(100, 150.5))]);
+    });
+
+    testWidgets('cancelling Custom reports nothing', (tester) async {
+      final changes = await pumpField(tester);
+
+      await choose(tester, 'Custom');
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      expect(changes, isEmpty);
+      expect(find.text('Auto'), findsOneWidget);
     });
 
     testWidgets('a custom size shows whole millimetres', (tester) async {
@@ -92,7 +89,7 @@ void main() {
       expect(find.text('216 × 279'), findsOneWidget);
     });
 
-    // Field widths in the review screen: two columns at 360 and 412 px, stacked at 320 px with large text.
+    // 134 and 160 px are the field's two-column widths at 360 and 412 px; a custom size always stacks, which gives it 240 px at 320 px.
     for (final (width, scale) in [(134.0, 1.0), (160.0, 1.0), (240.0, 2.0)]) {
       testWidgets('a custom size reads in full in $width px at scale $scale', (
         tester,

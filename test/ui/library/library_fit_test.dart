@@ -1,26 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/ui/library/document_tiles.dart';
 import 'package:pagescan/ui/library/library_bottom_bar.dart';
 import 'package:pagescan/ui/theme/tokens.dart';
 
+import '../app_font.dart';
 import '../widgets/host.dart';
 import 'library_host.dart';
 
 void main() {
-  setUpAll(
-    () =>
-        (FontLoader(AppType.fontFamily)
-              ..addFont(
-                rootBundle.load('assets/fonts/PlusJakartaSans-Medium.ttf'),
-              )
-              ..addFont(
-                rootBundle.load('assets/fonts/PlusJakartaSans-Bold.ttf'),
-              ))
-            .load(),
-  );
+  setUpAll(loadAppFont);
 
   for (final (width, scale) in [
     (320.0, 1.0),
@@ -77,8 +67,8 @@ void main() {
     });
   }
 
-  for (final width in [320.0, 360.0, 393.0, 412.0]) {
-    for (final scale in [1.0, 1.15, 1.3, 1.5, 2.0]) {
+  for (final width in phoneWidths) {
+    for (final scale in fineTextScales) {
       testWidgets('grid names, captions and count fit at $width px, '
           'scale $scale', (tester) async {
         tester.view.physicalSize =
@@ -119,29 +109,11 @@ void main() {
             ),
           ),
         );
-        expect(tester.takeException(), isNull);
-        final accepted = width == 320 && scale == 2.0;
-        final texts = [
-          '3 documents',
-          for (final d in documents)
-            if (!(accepted && d.name == 'Car insurance')) d.name,
-        ];
-        final captions = find.textContaining(' · ');
-        for (final text in texts) {
-          final paragraph = tester.renderObject<RenderParagraph>(
-            find.text(text),
-          );
-          expect(paragraph.didExceedMaxLines, isFalse, reason: text);
-        }
-        expect(captions, findsNWidgets(3));
-        for (final caption in tester.renderObjectList<RenderParagraph>(
-          captions,
-        )) {
-          expect(
-            caption.didExceedMaxLines,
-            isFalse,
-            reason: caption.text.toPlainText(),
-          );
+        await expectNothingCut(tester, within: find.byType(DocumentGrid));
+        expect(find.textContaining(' · '), findsNWidgets(3));
+        if (scale == 1 && width >= 360) {
+          final y = tester.getTopLeft(find.text('Car insurance')).dy;
+          expect(tester.getTopLeft(find.text('Pharmacy receipt')).dy, y);
         }
       });
     }
@@ -190,4 +162,41 @@ void main() {
     expect(tester.getTopLeft(find.text('Your scans')).dy, 36);
     expect(tester.getTopLeft(find.byType(TextField)).dy, lessThan(160));
   });
+
+  for (final width in [320.0, 360.0, 393.0, 412.0]) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets(
+        'the empty library fits the keyboard at ${width}x568, scale $scale',
+        (tester) async {
+          tester.view.viewInsets = FakeViewPadding(
+            bottom: 300 * tester.view.devicePixelRatio,
+          );
+          addTearDown(tester.view.resetViewInsets);
+          await pumpLibrary(
+            tester,
+            Shelf().store,
+            width: width,
+            height: 568,
+            textScale: scale,
+          );
+          expect(tester.takeException(), isNull);
+          expect(find.text('Scan a page'), findsOneWidget);
+          expect(
+            find.text('Or import a photo from your gallery'),
+            findsOneWidget,
+          );
+          final paragraphs = tester.renderObjectList<RenderParagraph>(
+            find.byType(RichText),
+          );
+          for (final paragraph in paragraphs) {
+            expect(
+              paragraph.didExceedMaxLines,
+              isFalse,
+              reason: paragraph.text.toPlainText(),
+            );
+          }
+        },
+      );
+    }
+  }
 }

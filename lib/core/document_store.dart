@@ -1,9 +1,15 @@
 import 'model/scan_document.dart';
 
+/// The readable documents, newest first, and how many stored documents could not be read.
+typedef LibrarySnapshot = ({List<ScanDocument> documents, int unreadable});
+
 /// Persists documents and owns the image files their pages reference.
 abstract interface class DocumentStore {
   /// Every readable document, most recently updated first; one it cannot read is skipped and reported, never rewritten or deleted.
   Future<List<ScanDocument>> list();
+
+  /// What [list] returns, plus how many documents it skipped as unreadable.
+  Future<LibrarySnapshot> load();
 
   Future<ScanDocument?> get(String id);
 

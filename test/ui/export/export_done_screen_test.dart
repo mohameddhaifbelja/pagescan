@@ -7,7 +7,7 @@ import 'package:pagescan/export/document_exporter.dart';
 import 'package:pagescan/ui/export/export_done_screen.dart';
 import 'package:pagescan/ui/theme/app_theme.dart';
 
-import 'app_font.dart';
+import '../app_font.dart';
 
 const pdf = (format: ExportFormat.pdf, paths: ['/x/Rent.pdf'], pageCount: 5);
 const images = (
@@ -115,15 +115,6 @@ void main() {
       await pump(tester, textScale: textScale);
     }
 
-    void expectWhole(WidgetTester tester, String text) {
-      final p = tester.renderObject<RenderParagraph>(find.text(text));
-      expect(
-        p.getMaxIntrinsicHeight(p.size.width),
-        lessThanOrEqualTo(p.size.height + 0.5),
-        reason: '"$text" is clipped',
-      );
-    }
-
     void expectOneLine(WidgetTester tester, String text) {
       final p = tester.renderObject<RenderParagraph>(find.text(text));
       expect(p.didExceedMaxLines, isFalse, reason: '"$text" is cut');
@@ -132,6 +123,18 @@ void main() {
         lessThanOrEqualTo(p.size.width + 0.5),
         reason: '"$text" wraps',
       );
+    }
+
+    for (final width in phoneWidths) {
+      for (final scale in fineTextScales) {
+        testWidgets(
+          'at $width px, text scale $scale, the name and buttons read in full',
+          (tester) async {
+            await phone(tester, width, textScale: scale);
+            await expectNothingCut(tester);
+          },
+        );
+      }
     }
 
     for (final width in [320.0, 360.0, 412.0]) {
@@ -149,8 +152,8 @@ void main() {
           tester.getSize(name).width,
           greaterThanOrEqualTo(tester.getSize(card.first).width / 2),
         );
-        expectWhole(tester, 'Back to your scans');
-        expectWhole(tester, 'Share again');
+        await expectNothingCut(tester, within: find.text('Back to your scans'));
+        await expectNothingCut(tester, within: find.text('Share again'));
         expect(tester.takeException(), isNull);
       });
     }
