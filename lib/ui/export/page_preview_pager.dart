@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/model/doc_page.dart';
 import '../../core/page_flattener.dart';
+import '../../flatten/raster_io.dart';
 import '../theme/tokens.dart';
 import '../widgets/paper_lines.dart';
 
@@ -38,19 +39,34 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
   var _current = 0;
 
   @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_follow);
+  }
+
+  /// Without end padding the last page never scrolls to the leading edge, so the end of the row counts as the last page.
+  void _follow() {
+    final position = _controller.position;
+    final current = position.pixels >= position.maxScrollExtent - 1
+        ? widget.pages.length - 1
+        : _controller.page!.round();
+    if (current != _current) setState(() => _current = current);
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     try {
       _folder.deleteSync(recursive: true);
     } on FileSystemException catch (e) {
       // The folder lives in a temp directory the platform may already have cleared.
-      debugPrint('Preview folder not deleted: ${e.message}');
+      debugPrint('Preview folder not deleted: ${_describe(e)}');
     }
     super.dispose();
   }
 
   /// One render per page, filter and rotation, kept while the pager lives.
-  Future<String> _render(DocPage page) {
+  Future<String> _render(DocPage page, int maxDimension) {
     final key = '${page.id}-${page.filter.name}-${page.quarterTurns}';
     return _renders.putIfAbsent(key, () async {
       final path = '${_folder.path}/$key.jpg';
@@ -60,12 +76,12 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
           filter: page.filter,
           quarterTurns: page.quarterTurns,
           outputPath: path,
-          maxDimension: 1600,
+          maxDimension: maxDimension,
         );
       } on Exception catch (e) {
         // Boundary guard: each PageFlattener fails with its own exception types; the card keeps its placeholder.
-        final line = 'Preview of ${page.flatPath} failed: $e';
-        debugPrint(line.length > 100 ? line.substring(0, 100) : line);
+        // A render queued behind others can end after dispose deleted its folder; nobody waits for it then.
+        if (mounted) debugPrint('Preview failed: ${_describe(e)}');
         rethrow;
       }
       return path;
@@ -87,7 +103,6 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
               padEnds: false,
               clipBehavior: Clip.none,
               itemCount: pages.length,
-              onPageChanged: (i) => setState(() => _current = i),
               itemBuilder: (_, i) => Padding(
                 padding: const EdgeInsets.only(right: AppSpace.s16),
                 child: Semantics(
@@ -119,19 +134,25 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpace.s12),
-        child: FutureBuilder(
-          future: _render(page),
-          builder: (_, render) => switch (render.data) {
-            final path? => Image.file(
-              File(path),
-              fit: BoxFit.contain,
-              cacheWidth: 480,
-              frameBuilder: (_, image, frame, _) =>
-                  frame == null ? const PaperLines() : image,
-              errorBuilder: (_, _, _) => const PaperLines(),
+        child: LayoutBuilder(
+          builder: (context, box) => FutureBuilder(
+            future: _render(
+              page,
+              // The card's height is fixed; its width follows the window, so it must not set the size.
+              (box.maxHeight * MediaQuery.devicePixelRatioOf(context)).ceil(),
             ),
-            null => const PaperLines(),
-          },
+            builder: (_, render) => switch (render.data) {
+              final path? => Image.file(
+                File(path),
+                fit: BoxFit.contain,
+                cacheWidth: 480,
+                frameBuilder: (_, image, frame, _) =>
+                    frame == null ? const PaperLines() : image,
+                errorBuilder: (_, _, _) => const PaperLines(),
+              ),
+              null => const PaperLines(),
+            },
+          ),
         ),
       ),
     );
@@ -161,3 +182,11 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
     );
   }
 }
+
+/// The error's type, with an OS error code or flatten reason; never its message, which holds file paths.
+String _describe(Exception error) => switch (error) {
+  FileSystemException(:final osError?) =>
+    '${error.runtimeType} (errno ${osError.errorCode})',
+  FlattenException(:final reason) => '${error.runtimeType} (${reason.name})',
+  _ => '${error.runtimeType}',
+};
