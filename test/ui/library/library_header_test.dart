@@ -46,6 +46,34 @@ void main() {
   group('with the real font', () {
     setUpAll(loadAppFont);
 
+    testWidgets('a typed query drops the two-line hint height', (tester) async {
+      final controller = TextEditingController();
+      final focus = FocusNode();
+      addTearDown(controller.dispose);
+      addTearDown(focus.dispose);
+      phone(tester, width: 320, textScale: 2);
+      await tester.pumpWidget(
+        host(
+          SizedBox(
+            width: 320,
+            child: LibraryHeader(
+              onSettings: () {},
+              search: LibrarySearchField(
+                controller: controller,
+                focusNode: focus,
+              ),
+            ),
+          ),
+        ),
+      );
+      final empty = tester.getSize(find.byType(TextField)).height;
+
+      await tester.enterText(find.byType(TextField), 'lease');
+      await tester.pump();
+
+      expect(tester.getSize(find.byType(TextField)).height, lessThan(empty));
+    });
+
     for (final width in phoneWidths) {
       for (final scale in textScales) {
         testWidgets('at $width px, text scale $scale, the hint reads in full', (

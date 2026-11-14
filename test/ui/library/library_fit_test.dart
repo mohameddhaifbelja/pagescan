@@ -109,7 +109,7 @@ void main() {
             ),
           ),
         );
-        await expectNothingCut(tester, within: find.byType(DocumentGrid));
+        await expectNothingCut(tester);
         expect(find.textContaining(' · '), findsNWidgets(3));
         if (scale == 1 && width >= 360) {
           final y = tester.getTopLeft(find.text('Car insurance')).dy;

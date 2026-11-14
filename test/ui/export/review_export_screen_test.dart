@@ -364,6 +364,18 @@ void main() {
       }
     }
 
+    testWidgets('at text scale 0.85 the file name is still a 48 px target', (
+      tester,
+    ) async {
+      await pump(tester, screen: const Size(393, 640), textScale: 0.85);
+
+      expect(
+        tester.getSize(find.byType(TextField)).height,
+        greaterThanOrEqualTo(48),
+      );
+      await expectNothingCut(tester);
+    });
+
     testWidgets('a typed name drops the two-line hint height', (tester) async {
       await pump(tester, screen: const Size(320, 640), textScale: 2);
       await tester.enterText(find.byType(TextField), '');
