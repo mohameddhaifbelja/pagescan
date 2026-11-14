@@ -258,7 +258,7 @@ class AppCoordinator {
         redoOutline: redo,
       );
 
-  /// Runs [go] on the stored document, or says it is gone; one at a time, so a double tap opens one screen.
+  /// Runs [go] on the stored document, or says it is gone or unreadable; one at a time, so a double tap opens one screen.
   Future<void> _fromWorkspace(
     String documentId,
     void Function(ScanDocument) go,
@@ -268,6 +268,11 @@ class AppCoordinator {
     try {
       final doc = await services.store.get(documentId);
       doc == null ? _tell('This document is gone.') : go(doc);
+    } on FileSystemException catch (e) {
+      debugPrint(
+        'Reading a document failed: ${e.osError?.message ?? e.message}',
+      );
+      _tell('Could not open this document. Try again.');
     } finally {
       _opening = false;
     }

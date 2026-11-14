@@ -111,6 +111,17 @@ void main() {
       expect(shots.every((s) => File(s).existsSync()), isTrue);
     });
 
+    testWidgets('system back on the question keeps the photos', (tester) async {
+      final shots = await shootMany(tester, ['a', 'b']);
+
+      await h.tapLabel(tester, 'Close camera');
+      await h.back(tester);
+
+      expect(find.text('Discard 2 photos?'), findsNothing);
+      expect(find.byType(CameraScreen), findsOneWidget);
+      expect(shots.every((s) => File(s).existsSync()), isTrue);
+    });
+
     testWidgets('Close then Discard deletes them and leaves the camera', (
       tester,
     ) async {
@@ -242,6 +253,23 @@ void main() {
 
       expect(find.byType(ReviewExportScreen), findsOneWidget);
       expect(h.routes.depth, 3);
+    });
+
+    testWidgets('a read that fails lets the next tap open', (tester) async {
+      await open(tester);
+      store()
+        ..getGate = null
+        ..failNextGet(const FileSystemException('read failed'));
+
+      await h.tapText(tester, 'Review and export');
+      expect(
+        find.text('Could not open this document. Try again.'),
+        findsOneWidget,
+      );
+      await h.dismissMessages(tester);
+      await h.tapText(tester, 'Review and export');
+
+      expect(find.byType(ReviewExportScreen), findsOneWidget);
     });
 
     testWidgets('on a document deleted meanwhile says it is gone', (
