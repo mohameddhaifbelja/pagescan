@@ -110,21 +110,33 @@ class _LibraryScreenState extends State<LibraryScreen> {
     _load();
   }
 
-  void _open(ScanDocument document) => widget.onOpenDocument(document.id);
+  /// Drops search focus before [go] covers the screen, so the returning route does not restore it.
+  void _leave(VoidCallback go) {
+    _searchFocus.unfocus();
+    go();
+  }
+
+  void _scan() => _leave(widget.onScan);
+
+  void _import() => _leave(widget.onImport);
+
+  void _open(ScanDocument document) =>
+      _leave(() => widget.onOpenDocument(document.id));
 
   void _actions(ScanDocument document) =>
-      showDocumentActions(context, widget.store, document);
+      _leave(() => showDocumentActions(context, widget.store, document));
 
   @override
   Widget build(BuildContext context) {
     final shelf = _shelf;
+    final settings = widget.onSettings;
     final empty = shelf is _Loaded && shelf.documents.isEmpty;
     final searchShown = shelf is _Loaded && !empty;
     final typing =
         _searchFocus.hasFocus && MediaQuery.viewInsetsOf(context).bottom > 0;
     final header = LibraryHeader(
       typing: typing,
-      onSettings: empty ? null : widget.onSettings,
+      onSettings: empty || settings == null ? null : () => _leave(settings),
       search: searchShown
           ? LibrarySearchField(controller: _search, focusNode: _searchFocus)
           : null,
@@ -155,17 +167,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ),
                   _Failed() => _LoadFailed(onRetry: _retry),
                   _Loaded(documents: []) => EmptyLibrary(
-                    onScan: widget.onScan,
-                    onImport: widget.onImport,
+                    onScan: _scan,
+                    onImport: _import,
                   ),
                   _Loaded(:final documents) => _results(documents, header),
                 },
               ),
               if (shelf is _Loaded && !empty && !typing)
-                LibraryBottomBar(
-                  onScan: widget.onScan,
-                  onImport: widget.onImport,
-                ),
+                LibraryBottomBar(onScan: _scan, onImport: _import),
             ],
           ),
         ),
