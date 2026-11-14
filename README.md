@@ -33,7 +33,8 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    photo too large to flatten says so, and **Retake** goes back to the
    camera. Back from the editor asks first when it would drop a photo taken
    in Many pages, even the last one, or more than one photo; a One page shot
-   or a gallery import goes back to the library without asking.
+   or a gallery import goes back to where the scan started (library or
+   document) without asking.
 4. **Document.** The flattened pages show in a grid, three to a row. Tap a
    page to filter it (**Original**, **Enhance**, **Gray**, **B&W**), turn,
    retake or delete it; **Undo** in the message brings a deleted page back.
@@ -71,10 +72,10 @@ The app runs in portrait only.
 
 ## What is logged
 
-Errors go to the device log (`adb logcat`) only, by type with an OS error
-number, a platform code or a flatten reason, never message text or file
-paths. Uncaught errors also log their stack. Debug builds print the full
-Flutter error report as well.
+Errors go to the device log (`adb logcat`) only. The app shell (`lib/app`)
+and the uncaught-error handler log an error's type with its OS error number,
+platform code or flatten reason; uncaught errors also log their stack. Debug
+builds print the full Flutter error report as well.
 
 ## Permissions
 
@@ -228,13 +229,14 @@ three-photo example.
 ## Known limits
 
 - Tested on an Android 14 x86_64 emulator only, never on a real phone.
-  Cold start measured there with `adb shell am start -W` (TotalTime): the
-  release build showed the empty library after 4826, 7434 and 8016 ms (device
-  load average 3 to 4) and a library of 3 documents after 12356 ms (one run);
-  the debug build took about 12.5 s twice, on a heavily loaded host.
+  Cold start, from end-to-end run 1 on the release build of `dc1fc7d` on
+  that emulator with `adb shell am start -W` (TotalTime): the empty library
+  showed after 4826, 7434 and 8016 ms (device load average 3 to 4) and a
+  library of 3 documents after 12356 ms (one run).
 - Flattening on that emulator, from tapping **Flatten page** to the
-  document, took between 6.9 and 10.7 s for a camera photo (screen polled
-  every few seconds) and 80.6 to 84.0 s for a 3000 x 4000 imported photo.
+  document (screen polled every few seconds), took 6.9 to 10.7 s for a
+  camera photo, 15.0 to 17.4 s for a retaken page and 80.6 to 84.0 s for a
+  3000 x 4000 imported photo.
 - Automatic page detection was tuned on synthetic images and has seen few real
   photos. When it finds no page it shows a default outline to drag.
 - There is no crash report; see What is logged.
