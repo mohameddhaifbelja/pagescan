@@ -56,11 +56,8 @@ class MediaStoreDownloadsSaver implements DownloadsSaver {
           'mimeType': _mimeType(files.format),
         });
       } on PlatformException catch (e) {
-        final why = e.message ?? '';
-        debugPrint(
-          'Save to Downloads failed (${e.code}): '
-          '${why.length > 100 ? why.substring(0, 100) : why}',
-        );
+        // Only the code: the platform message holds the file's path and the document's name.
+        debugPrint('Save to Downloads failed (${e.code})');
         throw SaveToDownloadsException(switch ((e.code, saved)) {
           ('unsupported', _) =>
             'Saving to Downloads needs Android 10 or newer. Use Share instead.',
