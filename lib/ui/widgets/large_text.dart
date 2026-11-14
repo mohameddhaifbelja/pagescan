@@ -2,15 +2,10 @@ import 'package:flutter/widgets.dart';
 
 import '../theme/tokens.dart';
 
-/// Grid columns, [most] down to one, keeping each cell at least [minCell] px of unscaled text wide.
-int gridColumns(
-  BuildContext context,
-  double width, {
-  required double minCell,
-  int most = 3,
-}) {
+/// Grid columns, three down to one, keeping each cell at least [minCell] px of unscaled text wide.
+int gridColumns(BuildContext context, double width, {required double minCell}) {
   final scale = MediaQuery.textScalerOf(context).scale(1);
-  for (var n = most; n > 1; n--) {
+  for (var n = 3; n > 1; n--) {
     if ((width - (n - 1) * AppSpace.s12) / n / scale >= minCell) return n;
   }
   return 1;
