@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/app/startup.dart';
+import 'package:pagescan/flatten/raster_io.dart';
 import 'package:pagescan/ui/library/library_screen.dart';
 
 import 'app_harness.dart';
@@ -62,6 +63,45 @@ void main() {
 
     expect(logged, hasLength(2));
     expect(logged, everyElement(contains('FileSystemException')));
+    expect(logged, everyElement(isNot(contains('/secret'))));
+  });
+
+  test('uncaught errors log their stack, error code and reason', () {
+    final flutterHandler = FlutterError.onError;
+    final asyncHandler = PlatformDispatcher.instance.onError;
+    final presenter = FlutterError.presentError;
+    addTearDown(() {
+      FlutterError.onError = flutterHandler;
+      PlatformDispatcher.instance.onError = asyncHandler;
+      FlutterError.presentError = presenter;
+    });
+    final logged = <String>[];
+    FlutterError.presentError = (_) {};
+    final stack = StackTrace.current;
+
+    installErrorReporting(log: logged.add);
+    FlutterError.onError!(
+      FlutterErrorDetails(
+        exception: const FileSystemException(
+          'x',
+          '/secret/a.jpg',
+          OSError('Permission denied', 13),
+        ),
+        stack: stack,
+      ),
+    );
+    PlatformDispatcher.instance.onError!(
+      const FlattenException(
+        FlattenFailure.sourceTooLarge,
+        'cannot decode /secret/a.jpg',
+      ),
+      stack,
+    );
+
+    expect(logged, hasLength(2));
+    expect(logged, everyElement(contains('startup_test.dart')));
+    expect(logged.first, contains('13'));
+    expect(logged.last, contains('sourceTooLarge'));
     expect(logged, everyElement(isNot(contains('/secret'))));
   });
 
