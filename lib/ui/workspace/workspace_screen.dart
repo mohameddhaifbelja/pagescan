@@ -263,11 +263,23 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                 : _workspace(document),
           ),
         ),
+        bottomNavigationBar: document == null
+            ? null
+            : IgnorePointer(
+                ignoring: _leaving,
+                child: SafeArea(
+                  top: false,
+                  child: _bottomBar(
+                    document.pages.any((p) => !_deleting.contains(p.id)),
+                    document.status,
+                  ),
+                ),
+              ),
       ),
     );
   }
 
-  /// Header, pages and tools over the bottom bar; at large text the header and tools scroll with the pages.
+  /// Header, pages and tools; at large text the header and tools scroll with the pages.
   Widget _workspace(ScanDocument document) {
     final pages = [
       for (final p in document.pages)
@@ -323,7 +335,6 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
           ),
           if (!large) tools,
         ],
-        _bottomBar(pages.isNotEmpty, document.status),
       ],
     );
   }
@@ -369,6 +380,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             );
           }
           return Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpace.s12,
             children: [finish, review],

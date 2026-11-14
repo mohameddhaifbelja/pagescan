@@ -1,7 +1,8 @@
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pagescan/ui/widgets/buttons.dart';
 import 'package:pagescan/ui/widgets/tap_surface.dart';
 import 'package:pagescan/ui/workspace/page_tools.dart';
 
@@ -85,5 +86,34 @@ void main() {
         },
       );
     }
+  }
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets(
+      'at text scale $scale the undo message sits above Finish and Review and export',
+      (tester) async {
+        await loadAppFont();
+        await h.pump(tester, ['a', 'b', 'c']);
+        realPhone(tester, 393, scale);
+        await tester.pumpAndSettle();
+        await tester.tap(tile('b'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Delete'));
+        await tester.pumpAndSettle();
+
+        final message = tester.getRect(find.byType(SnackBar));
+        for (final button in [
+          find.widgetWithText(TintButton, 'Finish'),
+          find.widgetWithText(PrimaryButton, 'Review and export'),
+        ]) {
+          expect(
+            message.bottom,
+            lessThanOrEqualTo(tester.getRect(button).top + 0.5),
+          );
+        }
+        await outlastUndo(tester);
+      },
+    );
   }
 }
