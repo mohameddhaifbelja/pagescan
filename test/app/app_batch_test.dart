@@ -105,6 +105,7 @@ void main() {
 
       await h.tapLabel(tester, 'Close camera');
       expect(find.text('Discard 2 photos?'), findsOneWidget);
+      expect(find.text('They are not pages yet.'), findsOneWidget);
       await h.tapText(tester, 'Keep');
 
       expect(find.byType(CameraScreen), findsOneWidget);
@@ -178,6 +179,7 @@ void main() {
       await h.back(tester);
 
       expect(find.text('Discard 1 photo?'), findsOneWidget);
+      expect(find.text('It is not a page yet.'), findsOneWidget);
     });
 
     testWidgets('photos shot in Many pages ask even after a switch to One', (
