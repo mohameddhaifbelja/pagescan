@@ -209,19 +209,36 @@ void main() {
     expect(find.byType(OutlineEditorScreen), findsOneWidget);
   });
 
-  testWidgets('a photo over the pixel cap says so and stays to retry', (
+  testWidgets('a photo that cannot be decoded says it is unreadable', (
     tester,
   ) async {
     await pump(tester);
     confirm = () async => throw const FlattenException(
       FlattenFailure.sourceUndecodable,
+      'not an image',
+    );
+
+    await flatten(tester);
+
+    expect(
+      find.text('This photo cannot be read. Retake the page.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a photo over the pixel cap says so and stays to retry', (
+    tester,
+  ) async {
+    await pump(tester);
+    confirm = () async => throw const FlattenException(
+      FlattenFailure.sourceTooLarge,
       'over the cap',
     );
 
     await flatten(tester);
 
     expect(
-      find.text('This photo is too large or cannot be read. Retake the page.'),
+      find.text('This photo is too large to flatten. Retake the page.'),
       findsOneWidget,
     );
     expect(find.byType(OutlineEditorScreen), findsOneWidget);
@@ -282,9 +299,9 @@ void main() {
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           await tester.pumpAndSettle();
           const message =
-              'This photo is too large or cannot be read. Retake the page.';
+              'This photo is too large to flatten. Retake the page.';
           confirm = () async => throw const FlattenException(
-            FlattenFailure.sourceUndecodable,
+            FlattenFailure.sourceTooLarge,
             'over the cap',
           );
           await flatten(tester);

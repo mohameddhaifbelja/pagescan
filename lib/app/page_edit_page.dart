@@ -104,8 +104,10 @@ class _PageEditPageState extends State<PageEditPage> {
       debugPrint('Flatten failed: ${e.reason.name}');
       _tell(switch (e.reason) {
         FlattenFailure.sourceMissing => 'The photo is gone. Retake the page.',
-        FlattenFailure.sourceUndecodable || FlattenFailure.sourceTooLarge =>
-          'This photo is too large or cannot be read. Retake the page.',
+        FlattenFailure.sourceUndecodable =>
+          'This photo cannot be read. Retake the page.',
+        FlattenFailure.sourceTooLarge =>
+          'This photo is too large to flatten. Retake the page.',
       });
     } on FileSystemException catch (e) {
       debugPrint('Saving the page failed: ${e.message}');
