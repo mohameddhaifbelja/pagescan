@@ -784,6 +784,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Rent contract'));
     await tester.tap(find.text('Rent contract'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -833,7 +834,11 @@ void main() {
       'Finish',
       'Review and export',
     ]);
-    await tester.scrollUntilVisible(find.text('Turn right'), 200);
+    await tester.scrollUntilVisible(
+      find.text('Turn right'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     expectWhole(tester, ['Original', 'Enhance', 'Corners', 'Turn right']);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));

@@ -13,6 +13,16 @@ import 'preview_cache.dart';
 /// Tile height over width, as in the mockup's 144 high tiles.
 const _tileRatio = 1.3;
 
+/// The width of one cell of a grid [width] wide.
+double _cellWidth(BuildContext context, double width) {
+  final columns = gridColumns(context, width, minCell: 58);
+  return (width - (columns - 1) * AppSpace.s12) / columns;
+}
+
+/// The height of one page tile, without its caption, in a grid [width] wide.
+double tileHeight(BuildContext context, double width) =>
+    _cellWidth(context, width) * _tileRatio;
+
 /// Up to three columns (fewer when a cell falls under 58 px of unscaled text) of numbered page previews to reorder by long-press drag, then the add tile.
 class PageGrid extends StatelessWidget {
   const PageGrid({
@@ -38,8 +48,7 @@ class PageGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
-        final columns = gridColumns(context, box.maxWidth, minCell: 58);
-        final width = (box.maxWidth - (columns - 1) * AppSpace.s12) / columns;
+        final width = _cellWidth(context, box.maxWidth);
         return Wrap(
           spacing: AppSpace.s12,
           runSpacing: AppSpace.s12,

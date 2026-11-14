@@ -9,9 +9,9 @@ import '../../core/model/scan_document.dart';
 import '../../core/page_flattener.dart';
 import '../theme/tokens.dart';
 import '../widgets/buttons.dart';
-import '../widgets/large_text.dart';
 import 'document_edits.dart';
 import 'empty_workspace.dart';
+import 'fit_or_scroll.dart';
 import 'page_grid.dart';
 import 'page_tools.dart';
 import 'preview_cache.dart';
@@ -211,10 +211,10 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     }
   }
 
-  /// Selects or unselects page [pageId]; at large text the tools then scroll into view.
+  /// Selects or unselects page [pageId]; where the body scrolls, the tools then scroll into view.
   void _select(String pageId) {
     setState(() => _selectedId = _selectedId == pageId ? null : pageId);
-    if (_selectedId == null || !isLargeText(context)) return;
+    if (_selectedId == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final tools = _toolsKey.currentContext;
       if (tools == null) return;
@@ -279,19 +279,46 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     );
   }
 
-  /// Header, pages and tools; at large text the header and tools scroll with the pages.
+  /// Header, pages and tools; the tools stay over the bottom bar while a row of pages fits above them, else all three scroll.
   Widget _workspace(ScanDocument document) {
     final pages = [
       for (final p in document.pages)
         if (!_deleting.contains(p.id)) p,
     ];
     final selected = pageOf(document, _selectedId);
-    final large = isLargeText(context);
     final header = WorkspaceHeader(
       document: document,
       pageCount: pages.length,
       onBack: () => _leaveFor(widget.onBack),
       onRename: () => _rename(document),
+    );
+    if (pages.isEmpty) {
+      return Column(
+        children: [
+          header,
+          Expanded(child: EmptyWorkspace(onAdd: _addPage)),
+        ],
+      );
+    }
+    final grid = Column(
+      children: [
+        _padded(
+          PageGrid(
+            pages: pages,
+            selectedId: selected?.id,
+            previews: _previews,
+            onTap: _select,
+            onMove: (id, before) => _apply(moveBefore(id, before)),
+            onAdd: _addPage,
+          ),
+        ),
+        _padded(
+          _hint(
+            'Hold and drag to reorder. '
+            'A new page lands after the selected one.',
+          ),
+        ),
+      ],
     );
     final tools = KeyedSubtree(
       key: _toolsKey,
@@ -301,41 +328,16 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             : _tools(selected, pages.indexOf(selected) + 1),
       ),
     );
-    return Column(
-      children: [
-        if (!large || pages.isEmpty) header,
-        if (pages.isEmpty)
-          Expanded(child: EmptyWorkspace(onAdd: _addPage))
-        else ...[
-          Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                children: [
-                  if (large) header,
-                  _padded(
-                    PageGrid(
-                      pages: pages,
-                      selectedId: selected?.id,
-                      previews: _previews,
-                      onTap: _select,
-                      onMove: (id, before) => _apply(moveBefore(id, before)),
-                      onAdd: _addPage,
-                    ),
-                  ),
-                  _padded(
-                    _hint(
-                      'Hold and drag to reorder. '
-                      'A new page lands after the selected one.',
-                    ),
-                  ),
-                  if (large) tools,
-                ],
-              ),
-            ),
-          ),
-          if (!large) tools,
-        ],
-      ],
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: FitOrScroll(
+          height: box.maxHeight,
+          minPages: tileHeight(context, box.maxWidth - 2 * AppSpace.s16),
+          header: header,
+          pages: SingleChildScrollView(primary: false, child: grid),
+          tools: tools,
+        ),
+      ),
     );
   }
 

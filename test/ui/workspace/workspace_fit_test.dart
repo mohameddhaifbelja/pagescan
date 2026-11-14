@@ -10,30 +10,48 @@ import '../app_font.dart';
 import 'workspace_harness.dart';
 
 const _density = 2.625;
-const _statusBar = 48.0;
-const _navigationBar = 24.0;
 
-/// Phone screens in logical pixels, 320 to 480 wide and 568 to 960 tall; 320 x 568 waits on a short-screen layout.
-const _phones = [
-  Size(320, 960),
-  Size(360, 640),
-  Size(393, 852),
-  Size(412, 915),
-  Size(480, 568),
-  Size(480, 960),
+/// Phone widths and heights in logical pixels; every pair is a screen.
+const _widths = [320.0, 360.0, 393.0, 412.0, 430.0, 480.0];
+const _heights = [568.0, 640.0, 780.0, 960.0];
+
+/// Status and navigation bar heights: a plain status bar or a camera cutout, over three-button navigation.
+const _systemBars = [(top: 24.0, bottom: 48.0), (top: 48.0, bottom: 48.0)];
+
+typedef SystemBars = ({double top, double bottom});
+
+/// The one phone whose tools are taller than the room over the bottom bar; they scroll, bottom edge first.
+const _toolsTooTall = '320 x 568 phone with 48/48 bars at text scale 2.0';
+
+/// Every screen with every pair of system bars, named for a test title.
+final _phones = [
+  for (final width in _widths)
+    for (final height in _heights)
+      for (final bars in _systemBars)
+        (
+          name:
+              '${width.toInt()} x ${height.toInt()} phone with ${bars.top.toInt()}/${bars.bottom.toInt()} bars',
+          screen: Size(width, height),
+          bars: bars,
+        ),
 ];
 
-/// Shows the next frame on a phone of [screen] logical pixels at [textScale], with its status and navigation bars.
-void realPhone(WidgetTester tester, Size screen, double textScale) {
-  const bars = FakeViewPadding(
-    top: _statusBar * _density,
-    bottom: _navigationBar * _density,
+/// Shows the next frame on a phone of [screen] logical pixels at [textScale], with its status and navigation [bars].
+void realPhone(
+  WidgetTester tester,
+  Size screen,
+  double textScale,
+  SystemBars bars,
+) {
+  final padding = FakeViewPadding(
+    top: bars.top * _density,
+    bottom: bars.bottom * _density,
   );
   tester.view
     ..devicePixelRatio = _density
     ..physicalSize = screen * _density
-    ..padding = bars
-    ..viewPadding = bars;
+    ..padding = padding
+    ..viewPadding = padding;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -43,11 +61,12 @@ void realPhone(WidgetTester tester, Size screen, double textScale) {
 void expectInView(WidgetTester tester, Finder finder) {
   final rect = tester.getRect(finder);
   final screen = tester.view.physicalSize / _density;
+  final bars = tester.view.padding;
   var shown = Rect.fromLTRB(
     0,
-    _statusBar,
+    bars.top / _density,
     screen.width,
-    screen.height - _navigationBar,
+    screen.height - bars.bottom / _density,
   );
   final scroll = find.ancestor(of: finder, matching: find.byType(Scrollable));
   if (scroll.evaluate().isNotEmpty) {
@@ -66,24 +85,33 @@ void main() {
 
   tearDown(() => h.dir.deleteSync(recursive: true));
 
-  for (final screen in _phones) {
+  for (final phone in _phones) {
     for (final scale in textScales) {
       testWidgets(
-        'on a ${screen.width} x ${screen.height} phone at text scale $scale a selected page shows its tools in full',
+        'on a ${phone.name} at text scale $scale a selected page shows its tools in full',
         (tester) async {
           await loadAppFont();
           await h.pump(tester, ['a', 'b', 'c']);
-          realPhone(tester, screen, scale);
+          realPhone(tester, phone.screen, scale, phone.bars);
           await tester.pumpAndSettle();
           await expectNothingCut(tester);
 
+          await tester.ensureVisible(tile('a'));
           await tester.tap(tile('a'));
           await tester.pumpAndSettle();
 
           // Tiles scrolled half off the top fail the tap-target guideline, so the chips and tools are checked on their own.
           expect(tester.takeException(), isNull);
           final tools = find.byType(PageTools);
-          expectInView(tester, tools);
+          if ('${phone.name} at text scale $scale' == _toolsTooTall) {
+            final body = tester.getRect(
+              find.ancestor(of: tools, matching: find.byType(Scrollable)).first,
+            );
+            expect(tester.getSize(tools).height, greaterThan(body.height));
+            expect(tester.getRect(tools).bottom, closeTo(body.bottom, 0.5));
+          } else {
+            expectInView(tester, tools);
+          }
           final buttons = find.descendant(
             of: tools,
             matching: find.byType(TapSurface),
@@ -93,20 +121,25 @@ void main() {
             final size = tester.getSize(buttons.at(i));
             expect(size.shortestSide, greaterThanOrEqualTo(48));
           }
+
+          await tester.ensureVisible(tile('a'));
+          await tester.pumpAndSettle();
+          expectInView(tester, tile('a'));
         },
       );
     }
   }
 
-  for (final screen in _phones) {
+  for (final phone in _phones) {
     for (final scale in [1.0, 2.0]) {
       testWidgets(
-        'on a ${screen.width} x ${screen.height} phone at text scale $scale the undo message sits above Finish and Review and export',
+        'on a ${phone.name} at text scale $scale the undo message sits above Finish and Review and export',
         (tester) async {
           await loadAppFont();
           await h.pump(tester, ['a', 'b', 'c']);
-          realPhone(tester, screen, scale);
+          realPhone(tester, phone.screen, scale, phone.bars);
           await tester.pumpAndSettle();
+          await tester.ensureVisible(tile('b'));
           await tester.tap(tile('b'));
           await tester.pumpAndSettle();
 
@@ -128,4 +161,31 @@ void main() {
       );
     }
   }
+
+  testWidgets(
+    'on a 393 x 844 phone at text scale 1.0 the tools stay pinned over the bottom bar and nothing scrolls',
+    (tester) async {
+      await loadAppFont();
+      await h.pump(tester, ['a', 'b', 'c']);
+      realPhone(tester, const Size(393, 844), 1, _systemBars.first);
+      await tester.pumpAndSettle();
+
+      for (final select in [false, true]) {
+        if (select) await tester.tap(tile('a'));
+        await tester.pumpAndSettle();
+        final scrolls = find.byType(Scrollable);
+        for (final body in tester.stateList<ScrollableState>(scrolls)) {
+          expect(body.position.maxScrollExtent, 0);
+        }
+        final bar = find.widgetWithText(PrimaryButton, 'Review and export');
+        final tools = select
+            ? find.byType(PageTools)
+            : find.textContaining('Tap a page');
+        expect(
+          tester.getRect(bar).top - tester.getRect(tools).bottom,
+          inInclusiveRange(16, 32),
+        );
+      }
+    },
+  );
 }
