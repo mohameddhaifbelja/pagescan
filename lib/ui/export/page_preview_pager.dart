@@ -65,9 +65,10 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
     super.dispose();
   }
 
-  /// One render per page, filter and rotation, kept while the pager lives.
-  Future<String> _render(DocPage page) {
-    final key = '${page.id}-${page.filter.name}-${page.quarterTurns}';
+  /// One render per page, filter, rotation and size, kept while the pager lives.
+  Future<String> _render(DocPage page, int maxDimension) {
+    final key =
+        '${page.id}-${page.filter.name}-${page.quarterTurns}-$maxDimension';
     return _renders.putIfAbsent(key, () async {
       final path = '${_folder.path}/$key.jpg';
       try {
@@ -76,7 +77,7 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
           filter: page.filter,
           quarterTurns: page.quarterTurns,
           outputPath: path,
-          maxDimension: 1600,
+          maxDimension: maxDimension,
         );
       } on Exception catch (e) {
         // Boundary guard: each PageFlattener fails with its own exception types; the card keeps its placeholder.
@@ -134,19 +135,25 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
       ),
       child: Padding(
         padding: const EdgeInsets.all(AppSpace.s12),
-        child: FutureBuilder(
-          future: _render(page),
-          builder: (_, render) => switch (render.data) {
-            final path? => Image.file(
-              File(path),
-              fit: BoxFit.contain,
-              cacheWidth: 480,
-              frameBuilder: (_, image, frame, _) =>
-                  frame == null ? const PaperLines() : image,
-              errorBuilder: (_, _, _) => const PaperLines(),
+        child: LayoutBuilder(
+          builder: (context, box) => FutureBuilder(
+            future: _render(
+              page,
+              (box.biggest.longestSide * MediaQuery.devicePixelRatioOf(context))
+                  .ceil(),
             ),
-            null => const PaperLines(),
-          },
+            builder: (_, render) => switch (render.data) {
+              final path? => Image.file(
+                File(path),
+                fit: BoxFit.contain,
+                cacheWidth: 480,
+                frameBuilder: (_, image, frame, _) =>
+                    frame == null ? const PaperLines() : image,
+                errorBuilder: (_, _, _) => const PaperLines(),
+              ),
+              null => const PaperLines(),
+            },
+          ),
         ),
       ),
     );

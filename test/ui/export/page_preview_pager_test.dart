@@ -122,12 +122,19 @@ void main() {
     expect(find.bySemanticsLabel('Page 1 of 5'), findsOneWidget);
   });
 
-  testWidgets('renders previews no larger than 1600 px', (tester) async {
+  testWidgets('renders previews at the card size in device pixels', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 2.625;
+    tester.view.physicalSize = const Size(412 * 2.625, 915 * 2.625);
+    addTearDown(tester.view.reset);
     final flattener = await pump(tester, 2);
 
+    final card = tester.getSize(find.byType(FutureBuilder<String>).first);
+    expect(card.longestSide, 256);
     final sizes = [for (final r in flattener.renders) r.maxDimension];
-    expect(sizes, everyElement(1600));
     expect(sizes, isNotEmpty);
+    expect(sizes, everyElement(672));
   });
 
   testWidgets('swiping moves the wide dot to the next page', (tester) async {
