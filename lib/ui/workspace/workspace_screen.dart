@@ -69,6 +69,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
   ScanDocument? _document;
   String? _selectedId;
+  final _toolsKey = GlobalKey();
   Future<void> _saves = Future.value();
   var _pendingSaves = 0;
   var _left = false;
@@ -210,8 +211,20 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     }
   }
 
-  void _select(String pageId) =>
-      setState(() => _selectedId = _selectedId == pageId ? null : pageId);
+  /// Selects or unselects page [pageId]; at large text the tools then scroll into view.
+  void _select(String pageId) {
+    setState(() => _selectedId = _selectedId == pageId ? null : pageId);
+    if (_selectedId == null || !isLargeText(context)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final tools = _toolsKey.currentContext;
+      if (tools == null) return;
+      Scrollable.ensureVisible(
+        tools,
+        duration: const Duration(milliseconds: 250),
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
+  }
 
   Future<void> _addPage() => _leaveFor(() {
     final pages = _document!.pages;
@@ -268,10 +281,13 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       onBack: () => _leaveFor(widget.onBack),
       onRename: () => _rename(document),
     );
-    final tools = _padded(
-      selected == null
-          ? _hint('Tap a page to filter, turn, retake or delete it.')
-          : _tools(selected, pages.indexOf(selected) + 1),
+    final tools = KeyedSubtree(
+      key: _toolsKey,
+      child: _padded(
+        selected == null
+            ? _hint('Tap a page to filter, turn, retake or delete it.')
+            : _tools(selected, pages.indexOf(selected) + 1),
+      ),
     );
     return Column(
       children: [
@@ -280,27 +296,29 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
           Expanded(child: EmptyWorkspace(onAdd: _addPage))
         else ...[
           Expanded(
-            child: ListView(
-              children: [
-                if (large) header,
-                _padded(
-                  PageGrid(
-                    pages: pages,
-                    selectedId: selected?.id,
-                    previews: _previews,
-                    onTap: _select,
-                    onMove: (id, before) => _apply(moveBefore(id, before)),
-                    onAdd: _addPage,
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  if (large) header,
+                  _padded(
+                    PageGrid(
+                      pages: pages,
+                      selectedId: selected?.id,
+                      previews: _previews,
+                      onTap: _select,
+                      onMove: (id, before) => _apply(moveBefore(id, before)),
+                      onAdd: _addPage,
+                    ),
                   ),
-                ),
-                _padded(
-                  _hint(
-                    'Hold and drag to reorder. '
-                    'A new page lands after the selected one.',
+                  _padded(
+                    _hint(
+                      'Hold and drag to reorder. '
+                      'A new page lands after the selected one.',
+                    ),
                   ),
-                ),
-                if (large) tools,
-              ],
+                  if (large) tools,
+                ],
+              ),
             ),
           ),
           if (!large) tools,
