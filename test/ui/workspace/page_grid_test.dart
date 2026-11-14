@@ -217,6 +217,25 @@ void main() {
   group('with the real font', () {
     setUpAll(loadAppFont);
 
+    for (final (width, scale) in [(393.0, 1.55), (412.0, 2.0)]) {
+      testWidgets('at $width px, text scale $scale, three cells share a row', (
+        tester,
+      ) async {
+        phone(tester, width: width, textScale: scale);
+        final pages = [
+          for (final id in ['a', 'b']) realPage(dir, id),
+        ];
+        await pumpGrid(tester, pages, width: width - 32);
+
+        final top = tester.getTopLeft(tile('a')).dy;
+        expect(tester.getTopLeft(tile('b')).dy, top);
+        expect(
+          tester.getTopRight(tile('b')).dx,
+          lessThan(tester.getTopLeft(find.text('Add page')).dx),
+        );
+      });
+    }
+
     for (final width in phoneWidths) {
       for (final scale in fineTextScales) {
         testWidgets('at $width px, text scale $scale, the grid reads in full', (
