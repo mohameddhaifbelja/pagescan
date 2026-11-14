@@ -11,49 +11,70 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
 ## Using the app
 
 1. **Library.** The start screen lists your documents, newest first, each
-   with a preview of its first page. Tap **Scan a page** to take a photo, or
-   **Or import a photo from your gallery**.
-   Tap a document to open it; long-press it to rename or delete it.
+   with a preview of its first page and a **Draft** or **Finished** badge.
+   The newest draft sits on top in a **Continue your draft** card. **Search
+   by name** filters the list. Tap **Scan a page** to take a photo, or
+   **Import** (with no documents yet: **Or import a photo from your
+   gallery**). Tap a document to open it; long-press it to rename or delete
+   it.
 2. **Camera.** Point the camera at the page. The outline shows when a page is
    found. **One page** saves after one photo; **Many pages** keeps the camera
-   open for more, and **Done** edits them one after another. The close button,
-   or Android back, leaves the camera; with photos taken that are not pages
-   yet it first asks "Discard N photos?", and **Keep** stays on the camera.
+   open for more, and **Done** edits them one after another. The flash button
+   cycles off, auto and on; the gallery button imports a photo instead. The
+   close button, or Android back, leaves the camera; with photos taken that
+   are not pages yet it first asks "Discard N photos?", and **Keep** stays on
+   the camera. Without camera access the screen says so and offers **Retry**
+   and **Import a photo instead**.
 3. **Corners.** The app looks for the page and shows the corners it found
    ("Edges found for you"), or a default outline when it finds none. Drag the
    corners onto the page. Tap a side to add a handle and drag it to follow a
-   curled edge. **Find edges again** repeats the search. Pick the page size,
-   then tap **Flatten page**; a photo too large to flatten says so, and
-   **Retake** goes back to the camera. Back from the editor asks the same
-   question first when it would drop a photo taken in Many pages, even the
-   last one, or more than one photo; a One page shot or a gallery import from
-   the library leaves without asking.
+   curled edge. **Find edges again** repeats the search. Pick the page size
+   (**Auto**, **A4**, **Letter** or **Custom**), then tap **Flatten page**; a
+   photo too large to flatten says so, and **Retake** goes back to the
+   camera. Back from the editor asks first when it would drop a photo taken
+   in Many pages, even the last one, or more than one photo; a One page shot
+   or a gallery import goes back to the library without asking.
 4. **Document.** The flattened pages show in a grid, three to a row. Tap a
-   page to filter, turn, retake or delete it, and hold and drag to reorder.
-   **Add page** adds a page after the selected one. **Corners** opens the
-   original photo again to redo the outline. **Finish** deletes the original
-   photos to save space; after that the corners cannot be redone.
+   page to filter it (**Original**, **Enhance**, **Gray**, **B&W**), turn,
+   retake or delete it; **Undo** in the message brings a deleted page back.
+   Hold and drag to reorder. **Add page** adds a page after the selected one.
+   **Corners** opens the original photo again to redo the outline. The pencil
+   button renames the document. **Finish** asks first, then deletes the
+   original photos to save space; after that the corners cannot be redone and
+   the badge reads **Finished**.
 5. **Review and export.** Choose **Share PDF** or **Share images**, the file
    name and the page size, then send it through the Android share sheet, or
-   tap **Save** to put it in Downloads.
-6. **Done.** **Share again** reopens the share sheet, **Scan something else**
-   starts a new document, **Back to your scans** returns to the library.
+   tap **Save** to put it in Downloads. Back returns to the document.
+6. **Done.** It shows once a share target is chosen or the file is saved;
+   closing the share sheet without a target stays on the export screen.
+   **Share again** reopens the share sheet, **Scan something else** starts a
+   new document, **Back to your scans** returns to the library, and Android
+   back returns to the document.
 
 The app runs in portrait only.
 
 ## Where things are stored
 
-- Documents live in the app support directory (`files/documents`): one
-  manifest per document, the flat pages and, until **Finish**, the original
-  photos. They survive a restart. Files no document refers to are deleted at
-  the next start.
-- Page previews and export files are in the app cache (`cache/previews`,
-  `cache/library-previews`, `cache/export-previews` and the exporter's
-  folder). Android may clear them;
-  the app rebuilds them.
+- Documents live in the app support directory (`files/documents/<id>`): a
+  `manifest.json`, the flat pages (`flat-*.jpg`), a smaller copy of each
+  beside it (`flat-*.jpg.preview.jpg`, longest side 1600 px) and, until
+  **Finish**, the original photos (`original-*.jpg`). They survive a
+  restart. Files no document refers to are deleted at the next start.
+- The app cache holds what can be rebuilt, each folder empty until used:
+  `cache/previews` (pages shown with a filter or turned),
+  `cache/library-previews` (library tiles of such pages),
+  `cache/export-previews` (the export screen's pages) and `cache/export-work`
+  and `cache/exports` (files being shared). Android may clear them.
 - A copy saved with **Save** goes to the public Downloads folder.
 - The first version kept photos in `files/photos` and `files/pages`. The app
-  deletes those folders at start.
+  deletes those folders after the library first shows.
+
+## What is logged
+
+Errors go to the device log (`adb logcat`) only, by type with an OS error
+number, a platform code or a flatten reason, never message text or file
+paths. Uncaught errors also log their stack. Debug builds print the full
+Flutter error report as well.
 
 ## Permissions
 
@@ -206,13 +227,16 @@ three-photo example.
 
 ## Known limits
 
-- Tested on an Android 14 x86_64 emulator only, never on a real phone. A cold
-  start of the debug build showed the library after about 12.5 s, measured
-  twice on a heavily loaded host.
-- On the first frame the empty library logs "BoxConstraints has a negative
-  minimum height" once; the screen then draws normally.
+- Tested on an Android 14 x86_64 emulator only, never on a real phone.
+  Cold start measured there with `adb shell am start -W` (TotalTime): the
+  release build showed the empty library after 4826, 7434 and 8016 ms (device
+  load average 3 to 4) and a library of 3 documents after 12356 ms (one run);
+  the debug build took about 12.5 s twice, on a heavily loaded host.
+- Flattening on that emulator, from tapping **Flatten page** to the
+  document, took between 6.9 and 10.7 s for a camera photo (screen polled
+  every few seconds) and 80.6 to 84.0 s for a 3000 x 4000 imported photo.
 - Automatic page detection was tuned on synthetic images and has seen few real
   photos. When it finds no page it shows a default outline to drag.
-- App errors go to the device log only; there is no crash report.
+- There is no crash report; see What is logged.
 - Dependency versions are held back by the Dart 3.11 that ships with Flutter
   3.41.2: `image` 4.10.x, `pdf` 3.12, `camera` 0.12.0.
