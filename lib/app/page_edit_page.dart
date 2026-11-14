@@ -145,6 +145,7 @@ class _PageEditPageState extends State<PageEditPage> {
 
   /// Puts the message at the top of the editor's photo area, below its header.
   void _placeMessage() {
+    if (!mounted) return;
     RenderBox? area;
     void visit(Element e) {
       if (area != null) return;

@@ -311,6 +311,22 @@ void main() {
     }
   });
 
+  testWidgets('leaving in the frame that follows the message is safe', (
+    tester,
+  ) async {
+    final gate = Completer<void>();
+    detector
+      ..gate = gate
+      ..failure = UnreadableImageException('shot');
+    await pump(tester, decoded: false, settle: false);
+
+    gate.complete();
+    await tester.idle();
+    await tester.pumpWidget(const SizedBox());
+
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('leaving before the photo decodes schedules nothing', (
     tester,
   ) async {
