@@ -20,9 +20,11 @@ class CameraError implements Exception {
 
 enum FlashSetting { off, auto, on }
 
-/// Why a photo could not be deleted, without its path.
-String whyNotDeleted(FileSystemException e) =>
-    '${e.message} (${e.osError?.message ?? 'no OS error'})';
+/// Why a photo could not be deleted: error type and errno, no message or path.
+String whyNotDeleted(FileSystemException e) {
+  final errno = e.osError?.errorCode;
+  return '${e.runtimeType} (${errno == null ? 'no errno' : 'errno $errno'})';
+}
 
 /// A preview frame's luminance as the sensor delivered it, and the clockwise quarter turns that stand it upright.
 class CameraFrame {

@@ -705,7 +705,7 @@ void main() {
     });
 
     expect(logged, [
-      'Dropped photo not deleted: Cannot delete file (No such file or directory)',
+      'Dropped photo not deleted: PathNotFoundException (errno 2)',
     ]);
   });
 

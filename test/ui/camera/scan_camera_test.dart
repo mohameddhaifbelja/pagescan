@@ -349,8 +349,9 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
 
-      expect(logged, [startsWith('Late photo not deleted: ')]);
-      expect(logged.single, isNot(contains('/secret')));
+      expect(logged, [
+        'Late photo not deleted: PathNotFoundException (errno 2)',
+      ]);
       await camera.close();
     },
   );
@@ -374,6 +375,20 @@ void main() {
 
     expect(logged, isEmpty);
     await camera.close();
+  });
+
+  test('a failed delete is told by error type and errno only', () {
+    const e = FileSystemException(
+      'Cannot delete file',
+      '/secret/scans/a.jpg',
+      OSError('Permission denied', 13),
+    );
+
+    expect(whyNotDeleted(e), 'FileSystemException (errno 13)');
+    expect(
+      whyNotDeleted(const FileSystemException('Cannot delete file')),
+      'FileSystemException (no errno)',
+    );
   });
 
   test('a platform error listing cameras is a CameraError', () async {
