@@ -11,6 +11,8 @@ Future<bool> confirmDiscard(BuildContext context, int photos) async {
         child: Text(label),
       );
       return AlertDialog(
+        // Large text on a short phone scrolls instead of cutting the body.
+        scrollable: true,
         title: Text(
           photos == 1 ? 'Discard 1 photo?' : 'Discard $photos photos?',
         ),
