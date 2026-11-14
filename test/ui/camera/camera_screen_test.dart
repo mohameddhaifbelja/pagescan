@@ -27,6 +27,7 @@ class FakeScanCamera implements ScanCamera {
   String shotPath = '/tmp/shot.jpg';
   int opens = 0;
   int closes = 0;
+  int shots = 0;
   bool isOpen = false;
   ValueChanged<CameraFrame>? onFrame;
   final flashes = <FlashSetting>[];
@@ -74,6 +75,7 @@ class FakeScanCamera implements ScanCamera {
 
   @override
   Future<String> takePicture() async {
+    shots++;
     await pictureGate?.future;
     return shotPath;
   }
@@ -508,10 +510,51 @@ void main() {
       findsOneWidget,
     );
     expect(tester.takeAnnouncements().map((a) => a.message), ['Taking photo']);
+    expect(
+      tester
+          .widget<Opacity>(
+            find.descendant(
+              of: find.byType(ShutterButton),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .opacity,
+      1,
+    );
 
     h.camera.pictureGate!.complete();
     await tester.pump();
     expect(button('Take photo'), findsOneWidget);
+  });
+
+  testWidgets('two taps before the next frame take one photo', (tester) async {
+    final h = Harness();
+    await h.pump(tester);
+    h.camera.pictureGate = Completer();
+
+    await tester.tap(button('Take photo'));
+    await tester.tap(button('Take photo'));
+    h.camera.pictureGate!.complete();
+    await tester.pump();
+
+    expect(h.camera.shots, 1);
+    expect(h.captured, hasLength(1));
+  });
+
+  testWidgets('a gallery pick does not show a photo being taken', (
+    tester,
+  ) async {
+    final h = Harness();
+    await h.pump(tester);
+    h.importer.gate = Completer();
+
+    await tester.tap(button('Import from gallery'));
+    await tester.pump();
+
+    expect(button('Taking photo'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    h.importer.gate!.complete();
+    await tester.pump();
   });
 
   testWidgets('a gallery tap while a shot is in flight is ignored', (
@@ -724,10 +767,17 @@ void main() {
     tester,
   ) async {
     await Harness().pump(tester);
+    // Android drops the bottom bar from padding, not viewPadding, under a keyboard.
+    tester.view
+      ..padding = const FakeViewPadding(bottom: 144)
+      ..viewPadding = const FakeViewPadding(bottom: 144);
+    addTearDown(tester.view.reset);
+    await tester.pump();
     final shutter = tester.getRect(button('Take photo'));
 
-    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
-    addTearDown(tester.view.reset);
+    tester.view
+      ..viewInsets = const FakeViewPadding(bottom: 900)
+      ..padding = FakeViewPadding.zero;
     await tester.pump();
 
     expect(tester.takeException(), isNull);

@@ -202,6 +202,16 @@ void main() {
     expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 1);
   });
 
+  testWidgets('a busy shutter the screen has disabled is not dimmed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(const ShutterButton(onPressed: null, busy: true)),
+    );
+
+    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 1);
+  });
+
   testWidgets('Done shows the page count and is off with no pages', (
     tester,
   ) async {

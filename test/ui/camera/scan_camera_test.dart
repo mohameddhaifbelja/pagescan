@@ -16,6 +16,7 @@ class _FakeCameraPlatform extends CameraPlatform
   bool noCameras = false;
   CameraException? createThrows;
   Completer<void>? pictureGate;
+  bool pictureThrows = false;
   String picturePath = '/tmp/still.jpg';
   Completer<void>? disposeGate;
   Completer<void>? initializeGate;
@@ -114,6 +115,7 @@ class _FakeCameraPlatform extends CameraPlatform
   @override
   Future<XFile> takePicture(int cameraId) async {
     await pictureGate?.future;
+    if (pictureThrows) throw CameraException('capture', null);
     log.add('picture');
     return XFile(picturePath);
   }
@@ -352,6 +354,27 @@ void main() {
       await camera.close();
     },
   );
+
+  test('a capture that times out and then fails raises nothing late', () async {
+    final logged = <String?>[];
+    final print = debugPrint;
+    debugPrint = (message, {wrapWidth}) => logged.add(message);
+    addTearDown(() => debugPrint = print);
+    final camera = PluginScanCamera(
+      captureLimit: const Duration(milliseconds: 50),
+    );
+    await camera.open();
+    platform
+      ..pictureGate = Completer()
+      ..pictureThrows = true;
+
+    await expectLater(camera.takePicture(), _failure(CameraFailure.failed));
+    platform.pictureGate!.complete();
+    await pumpEventQueue();
+
+    expect(logged, isEmpty);
+    await camera.close();
+  });
 
   test('a platform error listing cameras is a CameraError', () async {
     platform.listThrows = true;

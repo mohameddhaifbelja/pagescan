@@ -245,6 +245,7 @@ class _CameraScreenState extends State<CameraScreen>
 
   // A still takes seconds on some devices, so the wait is shown and spoken.
   Future<void> _shoot() async {
+    if (_busy) return;
     setState(() => _busy = _shooting = true);
     unawaited(
       SemanticsService.sendAnnouncement(
@@ -341,6 +342,7 @@ class _CameraScreenState extends State<CameraScreen>
         backgroundColor: AppColors.darkGround,
         resizeToAvoidBottomInset: false,
         body: SafeArea(
+          maintainBottomViewPadding: true,
           child: Column(
             children: [
               Padding(
