@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/app/page_edit_page.dart';
+import 'package:pagescan/app/startup.dart';
 import 'package:pagescan/core/model/corners.dart';
 import 'package:pagescan/core/model/page_outline.dart';
 import 'package:pagescan/core/model/page_size_choice.dart';
@@ -108,6 +109,45 @@ void main() {
     debugPrint = original;
     expect(logged, isNotEmpty);
     expect(logged.join(), isNot(contains('/secret')));
+  });
+
+  testWidgets('an unreadable photo on find edges again logs no path', (
+    tester,
+  ) async {
+    await pump(tester);
+    final flutterHandler = FlutterError.onError;
+    final presenter = FlutterError.presentError;
+    final printer = debugPrint;
+    final logged = <String?>[];
+    try {
+      FlutterError.presentError = (_) {};
+      debugPrint = (m, {wrapWidth}) => logged.add(m);
+      installErrorReporting(log: logged.add);
+      detector.failure = UnreadableImageException('/secret/shot.jpg');
+
+      await tester.tap(find.bySemanticsLabel('Find edges again'));
+      await tester.pumpAndSettle();
+    } finally {
+      FlutterError.onError = flutterHandler;
+      FlutterError.presentError = presenter;
+      debugPrint = printer;
+    }
+
+    expect(logged, ['Detection could not read the photo.']);
+  });
+
+  testWidgets('finding edges again clears a detection message', (tester) async {
+    const message =
+        'Could not look for the page in this photo. Drag the corners yourself.';
+    detector.failure = UnreadableImageException('shot');
+    await pump(tester);
+    expect(find.text(message), findsOneWidget);
+    detector.failure = null;
+
+    await tester.tap(find.bySemanticsLabel('Find edges again'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(message), findsNothing);
   });
 
   testWidgets('a detector that breaks is reported and the editor opens', (

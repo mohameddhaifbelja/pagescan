@@ -8,15 +8,16 @@ import 'app_coordinator.dart';
 import 'app_services.dart';
 import 'pagescan_app.dart';
 
-/// Logs every uncaught error, from the framework and from async code; framework errors still reach the default presenter.
+/// Logs every uncaught error by type and context, never its message, which can hold file paths; debug builds also present framework errors.
 void installErrorReporting({void Function(String message)? log}) {
   final report = log ?? debugPrint;
   FlutterError.onError = (details) {
-    report('Uncaught Flutter error: ${details.exceptionAsString()}');
-    FlutterError.presentError(details);
+    final context = details.context?.toDescription() ?? '';
+    report('Uncaught Flutter error: ${details.exception.runtimeType} $context');
+    if (kDebugMode) FlutterError.presentError(details);
   };
   PlatformDispatcher.instance.onError = (error, stack) {
-    report('Uncaught error: $error\n$stack');
+    report('Uncaught error: ${error.runtimeType}\n$stack');
     return true;
   };
 }

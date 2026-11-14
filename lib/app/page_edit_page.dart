@@ -82,10 +82,15 @@ class _PageEditPageState extends State<PageEditPage> {
     return null;
   }
 
-  /// Detect again: a failure is reported and the editor then says no page was found.
+  /// Detect again: a found page clears an old message; a failure is logged and the editor then says no page was found.
   Future<PageOutline?> _detectAgain() async {
     try {
-      return await widget.detector.detect(widget.photoPath);
+      final found = await widget.detector.detect(widget.photoPath);
+      if (mounted) setState(() => _message = null);
+      return found;
+    } on UnreadableImageException {
+      debugPrint('Detection could not read the photo.');
+      return null;
     } catch (e, stack) {
       _report(e, stack, 'while looking for the page again');
       return null;

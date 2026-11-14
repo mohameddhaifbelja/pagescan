@@ -25,7 +25,10 @@ void main() {
 
     installErrorReporting(log: logged.add);
     FlutterError.onError!(
-      FlutterErrorDetails(exception: StateError('layout broke')),
+      FlutterErrorDetails(
+        exception: StateError('layout broke'),
+        context: ErrorDescription('while saving the page'),
+      ),
     );
     final handled = PlatformDispatcher.instance.onError!(
       const FormatException('bad save'),
@@ -34,7 +37,32 @@ void main() {
 
     expect(handled, isTrue);
     expect(presented, hasLength(1));
-    expect(logged, [contains('layout broke'), contains('bad save')]);
+    expect(logged, [
+      allOf(contains('StateError'), contains('while saving the page')),
+      contains('FormatException'),
+    ]);
+  });
+
+  test('uncaught errors are logged without the paths they carry', () {
+    final flutterHandler = FlutterError.onError;
+    final asyncHandler = PlatformDispatcher.instance.onError;
+    final presenter = FlutterError.presentError;
+    addTearDown(() {
+      FlutterError.onError = flutterHandler;
+      PlatformDispatcher.instance.onError = asyncHandler;
+      FlutterError.presentError = presenter;
+    });
+    final logged = <String>[];
+    FlutterError.presentError = (_) {};
+    const error = FileSystemException('x', '/secret/a.jpg');
+
+    installErrorReporting(log: logged.add);
+    FlutterError.onError!(const FlutterErrorDetails(exception: error));
+    PlatformDispatcher.instance.onError!(error, StackTrace.empty);
+
+    expect(logged, hasLength(2));
+    expect(logged, everyElement(contains('FileSystemException')));
+    expect(logged, everyElement(isNot(contains('/secret'))));
   });
 
   test('the bundled font licence is listed', () async {
