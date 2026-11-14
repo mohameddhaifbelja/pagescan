@@ -123,6 +123,8 @@ class AppCoordinator {
     final taken = <Photo>[];
     var handed = false;
     var mode = CaptureMode.single;
+    // Any photo taken in Many pages makes the batch ask before dropping photos.
+    var many = false;
     final camera = services.newCamera();
     late final Route<void> route;
     route = MaterialPageRoute(
@@ -130,14 +132,18 @@ class AppCoordinator {
         detector: services.detector,
         camera: camera,
         importer: services.importer,
-        onCaptured: (path) => taken.add((path: path, owned: true)),
-        onImported: (path) => taken.add((path: path, owned: true)),
+        onCaptured: (path) {
+          taken.add((path: path, owned: true));
+          many |= mode == CaptureMode.multiple;
+        },
+        onImported: (path) {
+          taken.add((path: path, owned: true));
+          many |= mode == CaptureMode.multiple;
+        },
         onDone: () {
           if (handed || !route.isActive) return;
           handed = true;
-          taken.isEmpty
-              ? _close(route)
-              : onDone([...taken], route, mode == CaptureMode.multiple);
+          taken.isEmpty ? _close(route) : onDone([...taken], route, many);
         },
         onClose: () => _close(route),
         confirmLeave: (photos) => confirmDiscard(_nav.context, photos),
@@ -161,7 +167,8 @@ class AppCoordinator {
         pageLabel: 'Adjust page ${batch.pageNumber}',
         onConfirm: (outline, pageSize) =>
             _confirm(batch, route, outline, pageSize),
-        onRetake: () => _openCamera((photos, camera, _) {
+        onRetake: () => _openCamera((photos, camera, many) {
+          batch.manyPages |= many;
           _discard([batch.photos.first]);
           batch.photos.replaceRange(0, 1, photos);
           _nav.removeRoute(route);

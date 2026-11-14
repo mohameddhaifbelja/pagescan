@@ -48,6 +48,10 @@ class AppServices {
     for (final folder in [workspacePreviews, exportPreviews, libraryPreviews]) {
       await folder.create(recursive: true);
     }
+    await _tidy(
+      'Clearing old library previews',
+      _pruneLibraryPreviews(libraryPreviews, store),
+    );
     const flattener = ImagePageFlattener();
     final exporter = await DocumentExporter.inAppCache(flattener);
     return AppServices(
@@ -89,6 +93,32 @@ Future<void> _tidy(String what, Future<void> work) async {
     await work;
   } on FileSystemException catch (e) {
     debugPrint('$what failed: ${e.osError?.message ?? e.message}');
+  }
+}
+
+/// Deletes preview folders under [previews] for pages that no longer lead a document; links, [previews] included, are never followed.
+Future<void> _pruneLibraryPreviews(
+  Directory previews,
+  DocumentStore store,
+) async {
+  if (await FileSystemEntity.isLink(previews.path)) return;
+  final leading = {
+    for (final doc in await store.list())
+      if (doc.pages.isNotEmpty) doc.pages.first.id,
+  };
+  FileSystemException? failure;
+  await for (final entry in previews.list(followLinks: false)) {
+    final name = entry.path.split('/').last;
+    if (entry is! Directory || leading.contains(name)) continue;
+    try {
+      await entry.delete(recursive: true);
+    } on FileSystemException catch (e) {
+      failure = e;
+    }
+  }
+  if (failure != null) {
+    final reason = failure.osError?.message ?? failure.message;
+    debugPrint('Some old library previews could not be deleted: $reason');
   }
 }
 

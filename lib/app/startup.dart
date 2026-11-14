@@ -1,25 +1,38 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../flatten/raster_io.dart';
 import '../ui/theme/app_theme.dart';
 import '../ui/theme/tokens.dart';
 import 'app_coordinator.dart';
 import 'app_services.dart';
 import 'pagescan_app.dart';
 
-/// Logs every uncaught error, from the framework and from async code; framework errors still reach the default presenter.
+/// Logs every uncaught error by type, code, context and stack, never its message, which can hold file paths; debug builds also present framework errors.
 void installErrorReporting({void Function(String message)? log}) {
   final report = log ?? debugPrint;
   FlutterError.onError = (details) {
-    report('Uncaught Flutter error: ${details.exceptionAsString()}');
-    FlutterError.presentError(details);
+    final context = details.context?.toDescription() ?? '';
+    final error = _describe(details.exception);
+    report('Uncaught Flutter error: $error $context\n${details.stack ?? ''}');
+    if (kDebugMode) FlutterError.presentError(details);
   };
   PlatformDispatcher.instance.onError = (error, stack) {
-    report('Uncaught error: $error\n$stack');
+    report('Uncaught error: ${_describe(error)}\n$stack');
     return true;
   };
 }
+
+/// The error's type, with an OS error code or flatten reason; never message text, which can hold file paths.
+String _describe(Object error) => switch (error) {
+  FileSystemException(:final osError?) =>
+    '${error.runtimeType} (errno ${osError.errorCode})',
+  FlattenException(:final reason) => '${error.runtimeType} (${reason.name})',
+  _ => '${error.runtimeType}',
+};
 
 /// Lists the bundled font's SIL Open Font License on the licence page.
 void registerFontLicence() => LicenseRegistry.addLicense(() async* {

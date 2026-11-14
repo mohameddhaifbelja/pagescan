@@ -11,10 +11,14 @@ Future<bool> confirmDiscard(BuildContext context, int photos) async {
         child: Text(label),
       );
       return AlertDialog(
+        // Large text on a short phone scrolls instead of cutting the body.
+        scrollable: true,
         title: Text(
           photos == 1 ? 'Discard 1 photo?' : 'Discard $photos photos?',
         ),
-        content: const Text('They are not pages yet.'),
+        content: Text(
+          photos == 1 ? 'It is not a page yet.' : 'They are not pages yet.',
+        ),
         actions: [button('Keep', false), button('Discard', true)],
       );
     },

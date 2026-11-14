@@ -3,6 +3,10 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/app/app_services.dart';
+import 'package:pagescan/core/model/scan_document.dart';
+import 'package:pagescan/core/model/page_outline.dart';
+import 'package:pagescan/core/model/doc_page.dart';
+import 'package:pagescan/core/model/corners.dart';
 import 'package:pagescan/store/file_document_store.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 
@@ -86,5 +90,132 @@ void main() {
     final services = await AppServices.open();
 
     expect(await services.store.list(), isEmpty);
+  });
+
+  Future<ScanDocument> withPage(String pageId) async {
+    final store = FileDocumentStore(documents);
+    final doc = await store.create(name: 'Kept');
+    final flat = write('support/documents/${doc.id}/flat-$pageId.jpg');
+    return store.save(
+      doc.insertPageAfter(
+        -1,
+        DocPage(
+          id: pageId,
+          originalPath: null,
+          flatPath: flat.path,
+          outline: PageOutline(Corners.inset()),
+        ),
+      ),
+    );
+  }
+
+  test('previews of pages no document leads with are cleared', () async {
+    await withPage('first');
+    final gone = write('cache/library-previews/gone/preview.jpg');
+    final kept = write('cache/library-previews/first/preview.jpg');
+    final outside = write('cache/notes.txt');
+
+    final services = await AppServices.open();
+
+    expect(gone.existsSync(), isFalse);
+    expect(
+      Directory('${services.libraryPreviews.path}/gone').existsSync(),
+      isFalse,
+    );
+    expect(kept.existsSync(), isTrue);
+    expect(outside.existsSync(), isTrue);
+  });
+
+  test('a link among the previews never reaches what it points to', () async {
+    final target = write('support/keep/photo.jpg');
+    Directory('${dir.path}/cache/library-previews').createSync(recursive: true);
+    Link(
+      '${dir.path}/cache/library-previews/gone',
+    ).createSync('${dir.path}/support/keep');
+
+    await AppServices.open();
+
+    expect(target.existsSync(), isTrue);
+  });
+
+  test('previews that cannot be cleared still open the scans', () async {
+    write('cache/library-previews/gone/preview.jpg');
+    final folder = '${dir.path}/cache/library-previews';
+    await Process.run('chmod', ['555', folder]);
+    final logged = <String?>[];
+    final printer = debugPrint;
+    late final AppServices services;
+    try {
+      debugPrint = (m, {wrapWidth}) => logged.add(m);
+      services = await AppServices.open();
+    } finally {
+      debugPrint = printer;
+    }
+
+    expect(await services.store.list(), isEmpty);
+    expect(Directory('$folder/gone').existsSync(), isTrue);
+    expect(logged, hasLength(1));
+    expect(logged.single, isNot(contains(dir.path)));
+  });
+
+  test('a previews folder that is a link is left alone', () async {
+    final victim = Directory('${dir.path}/support/outside/victimdir')
+      ..createSync(recursive: true);
+    write('support/outside/victimdir/photo.jpg');
+    Directory('${dir.path}/cache').createSync();
+    Link(
+      '${dir.path}/cache/library-previews',
+    ).createSync('${dir.path}/support/outside');
+
+    final services = await AppServices.open();
+
+    expect(victim.existsSync(), isTrue);
+    expect(services.libraryPreviews.path, '${dir.path}/cache/library-previews');
+  });
+
+  test('a preview folder that cannot be removed spares the others', () async {
+    for (final n in ['a', 'b', 'c']) {
+      write('cache/library-previews/$n/preview.jpg');
+    }
+    final previews = Directory('${dir.path}/cache/library-previews');
+    // The one listed first, so the others come after its failure.
+    final stuck = previews.listSync().first.path;
+    await Process.run('chmod', ['555', stuck]);
+    final logged = <String?>[];
+    final printer = debugPrint;
+    try {
+      debugPrint = (m, {wrapWidth}) => logged.add(m);
+      await AppServices.open();
+    } finally {
+      debugPrint = printer;
+    }
+
+    expect([for (final e in previews.listSync()) e.path], [stuck]);
+    expect(logged, hasLength(1));
+    expect(logged.single, isNot(contains(dir.path)));
+  });
+
+  test('the preview of a page no longer first is cleared', () async {
+    final doc = await withPage('second');
+    final store = FileDocumentStore(documents);
+    final flat = write('support/documents/${doc.id}/flat-first.jpg');
+    await store.save(
+      doc.insertPageAfter(
+        -1,
+        DocPage(
+          id: 'first',
+          originalPath: null,
+          flatPath: flat.path,
+          outline: PageOutline(Corners.inset()),
+        ),
+      ),
+    );
+    final first = write('cache/library-previews/first/preview.jpg');
+    final second = write('cache/library-previews/second/preview.jpg');
+
+    await AppServices.open();
+
+    expect(first.existsSync(), isTrue);
+    expect(second.existsSync(), isFalse);
   });
 }

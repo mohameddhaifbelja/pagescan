@@ -17,16 +17,17 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
 2. **Camera.** Point the camera at the page. The outline shows when a page is
    found. **One page** saves after one photo; **Many pages** keeps the camera
    open for more, and **Done** edits them one after another. The close button,
-   or Android back, leaves the camera; with photos taken in Many pages it first
-   asks "Discard N photos?", and **Keep** stays on the camera.
+   or Android back, leaves the camera; with photos taken that are not pages
+   yet it first asks "Discard N photos?", and **Keep** stays on the camera.
 3. **Corners.** The app looks for the page and shows the corners it found
    ("Edges found for you"), or a default outline when it finds none. Drag the
    corners onto the page. Tap a side to add a handle and drag it to follow a
    curled edge. **Find edges again** repeats the search. Pick the page size,
    then tap **Flatten page**; a photo too large to flatten says so, and
    **Retake** goes back to the camera. Back from the editor asks the same
-   question first when photos shot in Many pages would be dropped, even the
-   last one.
+   question first when it would drop a photo taken in Many pages, even the
+   last one, or more than one photo; a One page shot or a gallery import from
+   the library leaves without asking.
 4. **Document.** The flattened pages show in a grid, three to a row. Tap a
    page to filter, turn, retake or delete it, and hold and drag to reorder.
    **Add page** adds a page after the selected one. **Corners** opens the

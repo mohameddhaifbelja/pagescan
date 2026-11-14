@@ -105,6 +105,7 @@ void main() {
 
       await h.tapLabel(tester, 'Close camera');
       expect(find.text('Discard 2 photos?'), findsOneWidget);
+      expect(find.text('They are not pages yet.'), findsOneWidget);
       await h.tapText(tester, 'Keep');
 
       expect(find.byType(CameraScreen), findsOneWidget);
@@ -178,6 +179,104 @@ void main() {
       await h.back(tester);
 
       expect(find.text('Discard 1 photo?'), findsOneWidget);
+      expect(find.text('It is not a page yet.'), findsOneWidget);
+    });
+
+    testWidgets('photos shot in Many pages ask even after a switch to One', (
+      tester,
+    ) async {
+      final shots = await shootMany(tester, ['a', 'b']);
+      await h.tap(tester, find.text('One page').last);
+      await h.tap(tester, done(2));
+      await h.tapText(tester, 'Flatten page');
+
+      await h.back(tester);
+
+      expect(find.text('Discard 1 photo?'), findsOneWidget);
+      expect(File(shots[1]).existsSync(), isTrue);
+    });
+
+    testWidgets('one Many pages shot asks after a switch to One', (
+      tester,
+    ) async {
+      await shootMany(tester, ['a']);
+      await h.tap(tester, find.text('One page').last);
+      await h.tap(tester, done(1));
+
+      await h.back(tester);
+
+      expect(find.text('Discard 1 photo?'), findsOneWidget);
+    });
+
+    testWidgets('a photo imported on the camera in Many pages asks', (
+      tester,
+    ) async {
+      await h.pump(tester);
+      final picked = await h.photo(tester, 'picked');
+      h.importer.next = () => picked;
+      await h.tapText(tester, 'Scan a page');
+      await h.tap(tester, find.text('Many pages').last);
+      await h.tapLabel(tester, 'Import from gallery');
+      await h.tap(tester, done(1));
+
+      await h.back(tester);
+
+      expect(find.text('Discard 1 photo?'), findsOneWidget);
+    });
+
+    testWidgets('a One page retake in a Many pages batch still asks', (
+      tester,
+    ) async {
+      final shots = await shootMany(tester, ['a', 'b']);
+      await h.nextShot(tester, 'x');
+      await h.tap(tester, done(2));
+      await h.tapText(tester, 'Retake');
+      await h.shoot(tester);
+      await h.tapText(tester, 'Flatten page');
+
+      await h.back(tester);
+
+      expect(find.text('Discard 1 photo?'), findsOneWidget);
+      expect(File(shots[1]).existsSync(), isTrue);
+    });
+
+    testWidgets('a retake shot in Many pages asks', (tester) async {
+      await h.pump(tester);
+      for (final n in ['a', 'x', 'y']) {
+        await h.nextShot(tester, n);
+      }
+      await h.tapText(tester, 'Scan a page');
+      await h.shoot(tester);
+      await h.tapText(tester, 'Retake');
+      await h.tap(tester, find.text('Many pages').last);
+      await h.shoot(tester);
+      await h.shoot(tester);
+      await h.tap(tester, done(2));
+      await h.tapText(tester, 'Flatten page');
+
+      await h.back(tester);
+
+      expect(find.text('Discard 1 photo?'), findsOneWidget);
+    });
+
+    testWidgets('a mixed batch asks about 2, then about the last 1', (
+      tester,
+    ) async {
+      final shots = await shootMany(tester, ['a']);
+      shots.add(await h.nextShot(tester, 'b'));
+      await h.tap(tester, find.text('One page').last);
+      await h.shoot(tester);
+
+      await h.back(tester);
+      expect(find.text('Discard 2 photos?'), findsOneWidget);
+      await h.tapText(tester, 'Keep');
+      await h.tapText(tester, 'Flatten page');
+      await h.back(tester);
+      expect(find.text('Discard 1 photo?'), findsOneWidget);
+      await h.tapText(tester, 'Keep');
+
+      expect(find.text('Adjust page 2'), findsOneWidget);
+      expect(File(shots[1]).existsSync(), isTrue);
     });
 
     testWidgets('back from a One page shot leaves without asking', (
@@ -272,6 +371,30 @@ void main() {
       expect(find.byType(ReviewExportScreen), findsOneWidget);
     });
 
+    testWidgets('a read failure is logged without its path', (tester) async {
+      await open(tester);
+      store()
+        ..getGate = null
+        ..failNextGet(
+          const FileSystemException(
+            'x',
+            '/some/user/path',
+            OSError('Permission denied', 13),
+          ),
+        );
+      final printer = debugPrint;
+      final logged = <String?>[];
+      try {
+        debugPrint = (m, {wrapWidth}) => logged.add(m);
+        await h.tapText(tester, 'Review and export');
+      } finally {
+        debugPrint = printer;
+      }
+
+      expect(logged, isNotEmpty);
+      expect(logged.join(), isNot(contains('/some/user/path')));
+    });
+
     testWidgets('on a document deleted meanwhile says it is gone', (
       tester,
     ) async {
@@ -349,6 +472,27 @@ void main() {
 
     expect(h.importer.calls, 1);
     expect(h.routes.depth, 2);
+  });
+
+  group('a pick that ends without a photo lets the next tap open', () {
+    for (final (name, first) in [
+      ('a failed pick', () => throw const PhotoImportError('denied')),
+      ('a cancelled pick', () => null),
+    ]) {
+      testWidgets(name, (tester) async {
+        await h.pump(tester);
+        final photo = await h.photo(tester, 'picked');
+        var picks = 0;
+        h.importer.next = () => picks++ == 0 ? first() : photo;
+
+        await h.tapText(tester, 'Or import a photo from your gallery');
+        await h.dismissMessages(tester);
+        await h.tapText(tester, 'Or import a photo from your gallery');
+
+        expect(find.byType(OutlineEditorScreen), findsOneWidget);
+        expect(h.routes.depth, 2);
+      });
+    }
   });
 
   testWidgets('a failed import says so', (tester) async {
