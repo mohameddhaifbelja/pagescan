@@ -61,7 +61,7 @@ class OutlineEditorScreen extends StatefulWidget {
 /// The photo area never gets shorter than this while the panel's chips and buttons still fit.
 const _canvasFloor = 200.0;
 
-/// The panel's padding, one 48 px chip row and the buttons: what it needs to stay usable.
+/// Padding 32 + one 16 px gap + 16 px spare for buttons past 56 px at large text, a 48 px chip row, the buttons.
 double _panelFloor({required bool stacked}) =>
     4 * AppSpace.s16 + 48 + (stacked ? 2 * 56 + AppSpace.s12 : 56);
 

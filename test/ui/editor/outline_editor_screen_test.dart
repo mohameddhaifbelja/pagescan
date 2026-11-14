@@ -333,6 +333,18 @@ void main() {
               await expectNothingCut(tester);
               final canvas = tester.getSize(find.byType(OutlineCanvas)).height;
               if (canvas < 120) small.add('$height $bars x$scale: $canvas');
+              if (canvas < 200) {
+                final caption = auto
+                    ? 'Edges found for you'
+                    : 'Drag the corners to the page edges';
+                expect(find.text(caption), findsNothing);
+              }
+              final viewport = tester.getRect(
+                find.byType(SingleChildScrollView),
+              );
+              final chip = tester.getRect(find.text('Auto'));
+              expect(viewport.top, lessThanOrEqualTo(chip.top));
+              expect(viewport.bottom, greaterThanOrEqualTo(chip.bottom));
             }
           }
         }
