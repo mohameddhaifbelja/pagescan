@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:pagescan/core/model/corners.dart';
 import 'package:pagescan/core/model/doc_page.dart';
 import 'package:pagescan/core/model/page_outline.dart';
 import 'package:pagescan/core/model/scan_filter.dart';
+import 'package:pagescan/flatten/raster_io.dart';
 import 'package:pagescan/testing/fakes.dart';
 import 'package:pagescan/ui/export/page_preview_pager.dart';
 import 'package:pagescan/ui/theme/app_theme.dart';
@@ -25,6 +27,10 @@ List<DocPage> pagesOf(int n) => [
 late Directory tmp;
 
 class FailingFlattener extends FakePageFlattener {
+  FailingFlattener([this.error]);
+
+  final Exception? error;
+
   @override
   Future<void> render({
     required String flatPath,
@@ -32,7 +38,42 @@ class FailingFlattener extends FakePageFlattener {
     required int quarterTurns,
     required String outputPath,
     int? maxDimension,
-  }) async => throw FileSystemException('unreadable ${'x' * 300}', flatPath);
+  }) async =>
+      throw error ??
+          FileSystemException(
+            'unreadable ${'x' * 300}',
+            flatPath,
+            const OSError('No such file', 2),
+          );
+}
+
+/// Renders only when [release] completes, writing a real file as the app's flattener does.
+class LateFlattener extends FakePageFlattener {
+  final release = Completer<void>();
+
+  @override
+  Future<void> render({
+    required String flatPath,
+    required ScanFilter filter,
+    required int quarterTurns,
+    required String outputPath,
+    int? maxDimension,
+  }) async {
+    await release.future;
+    File(outputPath).writeAsBytesSync([0]);
+  }
+}
+
+Future<List<String?>> logsOf(Future<void> Function() body) async {
+  final logged = <String?>[];
+  final print = debugPrint;
+  debugPrint = (message, {wrapWidth}) => logged.add(message);
+  try {
+    await body();
+  } finally {
+    debugPrint = print;
+  }
+  return logged;
 }
 
 Future<FakePageFlattener> pump(
@@ -118,22 +159,54 @@ void main() {
     expect(tmp.listSync(), isEmpty);
   });
 
-  testWidgets('a preview that fails to render is logged once', (tester) async {
-    final logged = <String?>[];
-    final print = debugPrint;
-    debugPrint = (message, {wrapWidth}) => logged.add(message);
-    try {
+  testWidgets('a failed preview is logged once by type and errno only', (
+    tester,
+  ) async {
+    final logged = await logsOf(() async {
       await pump(tester, 1, using: FailingFlattener());
       await tester.pumpAndSettle();
       await pump(tester, 1, using: FailingFlattener());
       await tester.pumpAndSettle();
-    } finally {
-      debugPrint = print;
-    }
+    });
 
-    expect(logged, hasLength(1));
-    expect(logged.single, startsWith('Preview of /flat/0.jpg failed: '));
-    expect(logged.single!.length, lessThanOrEqualTo(100));
+    expect(logged, ['Preview failed: FileSystemException (errno 2)']);
+  });
+
+  testWidgets('an unreadable page is logged by its flatten reason', (
+    tester,
+  ) async {
+    final logged = await logsOf(() async {
+      await pump(
+        tester,
+        1,
+        using: FailingFlattener(
+          const FlattenException(
+            FlattenFailure.sourceUndecodable,
+            '/flat/0.jpg: bad',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    });
+
+    expect(logged, ['Preview failed: FlattenException (sourceUndecodable)']);
+  });
+
+  testWidgets('a render that ends after the pager went away is not logged', (
+    tester,
+  ) async {
+    final flattener = LateFlattener();
+    final logged = await logsOf(() async {
+      await pump(tester, 1, using: flattener);
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(() async {
+        flattener.release.complete();
+        await Future<void>.delayed(Duration.zero);
+      });
+      await tester.pump();
+    });
+
+    expect(logged, isEmpty);
   });
 
   testWidgets('going away after its folder is gone is not an error', (
@@ -142,9 +215,12 @@ void main() {
     await pump(tester, 1);
     tmp.deleteSync(recursive: true);
 
-    await tester.pumpWidget(const SizedBox());
+    final logged = await logsOf(() => tester.pumpWidget(const SizedBox()));
+    tmp.createSync();
 
     expect(tester.takeException(), isNull);
-    tmp.createSync();
+    expect(logged, [
+      'Preview folder not deleted: PathNotFoundException (errno 2)',
+    ]);
   });
 }

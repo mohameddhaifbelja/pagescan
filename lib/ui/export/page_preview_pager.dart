@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/model/doc_page.dart';
 import '../../core/page_flattener.dart';
+import '../../flatten/raster_io.dart';
 import '../theme/tokens.dart';
 import '../widgets/paper_lines.dart';
 
@@ -44,7 +45,7 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
       _folder.deleteSync(recursive: true);
     } on FileSystemException catch (e) {
       // The folder lives in a temp directory the platform may already have cleared.
-      debugPrint('Preview folder not deleted: ${e.message}');
+      debugPrint('Preview folder not deleted: ${_describe(e)}');
     }
     super.dispose();
   }
@@ -64,8 +65,8 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
         );
       } on Exception catch (e) {
         // Boundary guard: each PageFlattener fails with its own exception types; the card keeps its placeholder.
-        final line = 'Preview of ${page.flatPath} failed: $e';
-        debugPrint(line.length > 100 ? line.substring(0, 100) : line);
+        // A render queued behind others can end after dispose deleted its folder; nobody waits for it then.
+        if (mounted) debugPrint('Preview failed: ${_describe(e)}');
         rethrow;
       }
       return path;
@@ -161,3 +162,11 @@ class _PagePreviewPagerState extends State<PagePreviewPager> {
     );
   }
 }
+
+/// The error's type, with an OS error code or flatten reason; never its message, which holds file paths.
+String _describe(Exception error) => switch (error) {
+  FileSystemException(:final osError?) =>
+    '${error.runtimeType} (errno ${osError.errorCode})',
+  FlattenException(:final reason) => '${error.runtimeType} (${reason.name})',
+  _ => '${error.runtimeType}',
+};
