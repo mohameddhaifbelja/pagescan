@@ -29,6 +29,7 @@ Future<String> writePng(int width, int height) async {
   final image = await createTestImage(width: width, height: height);
   final png = await image.toByteData(format: ui.ImageByteFormat.png);
   final dir = await Directory.systemTemp.createTemp('editor_test');
+  addTearDown(() => dir.deleteSync(recursive: true));
   final file = File('${dir.path}/page.png');
   await file.writeAsBytes(png!.buffer.asUint8List());
   return file.path;
@@ -40,6 +41,7 @@ Future<String> writeRotatedJpeg(int width, int height) async {
   final stored = img.copyRotate(upright, angle: -90)
     ..exif.imageIfd.orientation = 6;
   final dir = await Directory.systemTemp.createTemp('editor_test');
+  addTearDown(() => dir.deleteSync(recursive: true));
   final file = File('${dir.path}/page.jpg');
   await file.writeAsBytes(img.encodeJpg(stored));
   return file.path;
@@ -205,6 +207,45 @@ void main() {
       find.text('No page found. Drag the corners yourself.'),
       findsOneWidget,
     );
+    final (outline, _) = await confirm(tester, h);
+    expect(outline, found);
+  });
+
+  testWidgets('a miss keeps added side handles and dragged corners', (
+    tester,
+  ) async {
+    final h = await pumpEditor(
+      tester,
+      outline: PageOutline(Corners.inset(0.2)),
+    );
+    await drag(tester, const CornerHandle(1), const Offset(20, -20));
+    for (final side in [Side.top, Side.left]) {
+      final a = tester.getCenter(handle(CornerHandle(side.index)));
+      final b = tester.getCenter(handle(CornerHandle((side.index + 1) % 4)));
+      await tester.tapAt(Offset.lerp(a, b, 0.3)!);
+      await tester.pump(kDoubleTapTimeout);
+    }
+    final canvas = tester.widget<OutlineCanvas>(find.byType(OutlineCanvas));
+    final shaped = canvas.outline;
+    expect(shaped.pointsOn(Side.top), hasLength(1));
+    expect(shaped.pointsOn(Side.left), hasLength(1));
+    await tester.tap(find.bySemanticsLabel('Find edges again'));
+    await tester.pump();
+    h.detection!.complete(null);
+    await tester.pump();
+    expect(
+      find.text('No page found. Drag the corners yourself.'),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<OutlineCanvas>(find.byType(OutlineCanvas)).outline,
+      shaped,
+    );
+    final found = PageOutline(Corners.inset(0.3));
+    await tester.tap(find.bySemanticsLabel('Find edges again'));
+    await tester.pump();
+    h.detection!.complete(found);
+    await tester.pump();
     final (outline, _) = await confirm(tester, h);
     expect(outline, found);
   });
