@@ -15,7 +15,3 @@ int gridColumns(BuildContext context, double width, {required double minCell}) {
 bool stackRows(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(16) * 24 >
     MediaQuery.sizeOf(context).width;
-
-/// Whether the text scale is large enough that workspace rows wrap or stack.
-bool isLargeText(BuildContext context) =>
-    MediaQuery.textScalerOf(context).scale(1) > 1.5;
