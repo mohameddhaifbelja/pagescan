@@ -141,7 +141,12 @@ void main() {
         destination: ExportDestination.downloads,
       );
 
-      await expectNothingCut(tester, within: find.text('Saved to Downloads'));
+      final headline = find.text('Saved to Downloads');
+      await expectNothingCut(tester, within: headline);
+      expect(
+        tester.renderObject<RenderParagraph>(headline).text.style!.fontSize,
+        greaterThanOrEqualTo(24.9),
+      );
     });
 
     void expectOneLine(WidgetTester tester, String text) {

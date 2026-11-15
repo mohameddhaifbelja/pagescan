@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/page_size.dart';
 import 'package:pagescan/core/model/page_size_choice.dart';
@@ -37,7 +36,7 @@ const longName = 'Rent contract for the flat on Baker Street signed March 2026';
 const solidName = 'Rentcontractfortheflatonbakerstreetsigned2026';
 
 /// The smallest page preview height that still counts as usable.
-const usablePreview = 120.0;
+const usablePreview = 200.0;
 
 late Directory tmp;
 
@@ -61,35 +60,6 @@ void show(
 
 Rect _onScreen(RenderObject o) =>
     MatrixUtils.transformRect(o.getTransformTo(null), o.paintBounds);
-
-/// Expects no overflow and every text whole; only a text holding [unbreakable] may break inside a word.
-void expectTextWhole(WidgetTester tester, {String? unbreakable}) {
-  expect(tester.takeException(), isNull);
-  final texts = tester.renderObjectList<RenderParagraph>(find.byType(RichText));
-  for (final p in texts) {
-    final text = p.text.toPlainText();
-    expect(p.didExceedMaxLines, isFalse, reason: '"$text" lost a line');
-    expect(
-      p.getMaxIntrinsicHeight(p.size.width),
-      lessThanOrEqualTo(p.size.height + 0.5),
-      reason: '"$text" is clipped',
-    );
-    if (unbreakable != null && text.contains(unbreakable)) continue;
-    for (final word in text.split(' ')) {
-      final painter = TextPainter(
-        text: TextSpan(text: word, style: p.text.style),
-        textDirection: TextDirection.ltr,
-        textScaler: p.textScaler,
-      )..layout();
-      expect(
-        painter.width,
-        lessThanOrEqualTo(p.size.width + 0.5),
-        reason: '"$word" in "$text" is broken across lines',
-      );
-      painter.dispose();
-    }
-  }
-}
 
 /// Expects every text to stay where it is over two more frames.
 Future<void> expectSteady(WidgetTester tester) async {
@@ -287,14 +257,15 @@ final states = <String, Future<void> Function(WidgetTester, Phone, double)>{
     expect(find.text('Share images'), findsOneWidget);
     await expectReviewFits(tester, phone);
   },
-  'review of 12 pages as a PDF, custom size, a name without spaces':
+  'review of 13 pages as a PDF, custom size, a name without spaces':
       (tester, phone, _) async {
         await pumpReview(
           tester,
-          pages: 12,
+          pages: 13,
           size: FixedPageSize(CustomPageSize(1000, 1000)),
           name: solidName,
         );
+        expect(find.text('Page 1 of 13'), findsOneWidget);
         await expectReviewFits(tester, phone);
       },
   'review of 1 page as a PDF, Letter': (tester, phone, _) async {
