@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/app/originals.dart';
 import 'package:pagescan/core/model/corners.dart';
@@ -11,10 +12,15 @@ import 'package:pagescan/store/file_document_store.dart';
 void main() {
   late Directory root;
   late FileDocumentStore store;
+  var tick = 0;
 
   setUp(() {
     root = Directory.systemTemp.createTempSync('originals');
-    store = FileDocumentStore(root);
+    tick = 0;
+    store = FileDocumentStore(
+      root,
+      clock: () => DateTime.utc(2026).add(Duration(minutes: tick++)),
+    );
   });
   tearDown(() => root.deleteSync(recursive: true));
 
@@ -85,4 +91,41 @@ void main() {
       none.updatedAt.toUtc(),
     );
   });
+
+  test('the library order survives dropping the originals', () async {
+    for (final name in ['One', 'Two', 'Three']) {
+      await stored(name);
+    }
+    List<String> names(List<ScanDocument> l) => [for (final d in l) d.name];
+    final before = names(await store.list());
+
+    await dropLeftOriginals(store);
+
+    expect(names(await store.list()), before);
+  });
+
+  test('a document that fails does not stop the others', () async {
+    final bad = await stored('Bad');
+    final good = await stored('Good');
+    final failing = _FailingStore(root, bad.id);
+    final log = <String>[];
+    final saved = debugPrint;
+    debugPrint = (message, {wrapWidth}) => log.add(message!);
+    addTearDown(() => debugPrint = saved);
+
+    await dropLeftOriginals(failing);
+
+    expect(exists(good.pages.single.originalPath), isFalse);
+    expect(log, ['Dropping original photos failed: StateError']);
+  });
+}
+
+class _FailingStore extends FileDocumentStore {
+  _FailingStore(super.root, this.failId);
+
+  final String failId;
+
+  @override
+  Future<ScanDocument> save(ScanDocument document) =>
+      document.id == failId ? throw StateError('stale') : super.save(document);
 }

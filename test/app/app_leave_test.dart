@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/app/page_edit_page.dart';
 import 'package:pagescan/core/model/scan_document.dart';
@@ -60,6 +61,24 @@ void main() {
     await h.back(tester);
     expect(find.byType(LibraryScreen), findsOneWidget);
     await expectDropped(doc);
+  });
+
+  testWidgets('a failed drop is logged and the library still shows', (
+    tester,
+  ) async {
+    final doc = await open(tester);
+    final log = <String>[];
+    final saved = debugPrint;
+    debugPrint = (message, {wrapWidth}) => log.add(message!);
+    store.staleSaves = 3;
+
+    await h.back(tester);
+    debugPrint = saved;
+
+    expect(find.byType(LibraryScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    expect(originals((await store.get(doc.id))!), originals(doc));
+    expect(log, ['Dropping original photos failed: StateError']);
   });
 
   testWidgets('the back arrow to the library drops the originals', (

@@ -1,4 +1,9 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
 import '../core/document_store.dart';
+import '../core/error_text.dart';
 import '../core/model/scan_document.dart';
 import '../ui/workspace/document_edits.dart';
 
@@ -9,10 +14,16 @@ Future<void> dropOriginals(DocumentStore store, String id) async {
   await saveEdit(store, id, (d) => d.dropOriginals());
 }
 
-/// Drops the original photos still in any stored document, as when the app was closed inside one.
+/// Drops the original photos still in any stored document, oldest first so the library order survives; one failing document does not stop the rest.
 Future<void> dropLeftOriginals(DocumentStore store) async {
-  for (final document in await store.list()) {
-    if (_hasOriginals(document)) await dropOriginals(store, document.id);
+  for (final document in (await store.list()).reversed) {
+    try {
+      await dropOriginals(store, document.id);
+    } on FileSystemException catch (e) {
+      debugPrint('Dropping original photos failed: ${describeError(e)}');
+    } on StateError catch (e) {
+      debugPrint('Dropping original photos failed: ${describeError(e)}');
+    }
   }
 }
 
