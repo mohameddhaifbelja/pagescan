@@ -195,6 +195,9 @@ class PagePreview extends StatefulWidget {
   State<PagePreview> createState() => _PagePreviewState();
 }
 
+/// Decode width of a tile picture, flat or preview.
+const _tileWidth = 360;
+
 class _PagePreviewState extends State<PagePreview> {
   File? _preview;
   var _failed = false;
@@ -204,6 +207,17 @@ class _PagePreviewState extends State<PagePreview> {
   void initState() {
     super.initState();
     _start();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Decodes the flat picture now, so a later turn or filter change never shows the old preview turned again.
+    precacheImage(
+      ResizeImage(FileImage(File(widget.page.flatPath)), width: _tileWidth),
+      context,
+      onError: (_, _) {},
+    );
   }
 
   @override
@@ -255,7 +269,7 @@ class _PagePreviewState extends State<PagePreview> {
       child: Image.file(
         preview ?? File(widget.page.flatPath),
         fit: BoxFit.contain,
-        cacheWidth: 360,
+        cacheWidth: _tileWidth,
         gaplessPlayback: true,
         errorBuilder: (context, error, stack) => const _Unavailable(),
       ),
