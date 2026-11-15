@@ -93,14 +93,11 @@ The app runs in portrait only.
 ## What is logged
 
 Errors go to the device log (`adb logcat`) only. The app shell (`lib/app`),
-the camera, the export screens and the uncaught-error handler log an error's
-type with its OS error number, platform code or flatten reason; uncaught
-errors also log their stack. Debug builds print the full Flutter error
-report as well. Two places log more: the document store logs the path of a
-document folder or file it cannot read or delete
-(`lib/store/file_document_store.dart`), and the library logs the error
-object of a failed rename or delete (`lib/ui/library/document_actions.dart`),
-which for a file error holds a path. No line prints a document's name.
+the camera, the export screens, the document store, the library and the
+uncaught-error handler log an error's type with its OS error number, platform
+code or flatten reason; uncaught errors also log their stack. Debug builds
+print the full Flutter error report as well. No line prints a file path or a
+document's name.
 
 Native libraries log under the app's process too. OpenCV prints `cv::error()`
 lines at start (3 observed: "could not open directory ...

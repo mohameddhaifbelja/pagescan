@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/corners.dart';
 import 'package:pagescan/core/model/doc_page.dart';
@@ -420,6 +421,54 @@ void main() {
       );
     },
   );
+
+  group('the log never prints a path', () {
+    late List<String?> logged;
+
+    setUp(() {
+      logged = [];
+      final print = debugPrint;
+      debugPrint = (message, {wrapWidth}) => logged.add(message);
+      addTearDown(() => debugPrint = print);
+    });
+
+    void expectTypeOnly() {
+      expect(logged, hasLength(1));
+      expect(logged.single, contains('FileSystemException'));
+      expect(logged.single, isNot(contains(root.path)));
+    }
+
+    test('an unreadable manifest logs its error type only', () async {
+      final d = await store.create(name: 'Scan');
+      final manifest = File('${folderOf(d.id).path}/manifest.json')
+        ..deleteSync();
+      Directory(manifest.path).createSync();
+
+      await open().load();
+
+      expectTypeOnly();
+    });
+
+    test(
+      'a dropped file that will not delete logs its error type only',
+      () async {
+        final d = await store.create(name: 'Scan');
+        final stuck = Directory(store.newFlatPath(d.id))..createSync();
+        File('${stuck.path}/inside').writeAsStringSync('x');
+        final page = DocPage(
+          id: 'p',
+          originalPath: null,
+          flatPath: stuck.path,
+          outline: _outline,
+        );
+        final withPage = await store.save(d.insertPageAfter(-1, page));
+
+        await store.save(withPage.removePage('p'));
+
+        expectTypeOnly();
+      },
+    );
+  });
 
   group('sweepOrphans never leaves its own folder', () {
     late Directory outside;

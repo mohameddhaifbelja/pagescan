@@ -1,9 +1,9 @@
-import 'dart:developer';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 
 import '../../core/document_store.dart';
+import '../../core/error_text.dart';
 import '../../core/model/scan_document.dart';
 import '../theme/tokens.dart';
 
@@ -61,11 +61,11 @@ Future<bool> _refused(String failure, Future<void> Function() change) async {
   try {
     await change();
     return false;
-  } on StateError catch (error, stack) {
-    log(failure, name: 'library', error: error, stackTrace: stack);
+  } on StateError catch (error) {
+    debugPrint('Library change failed: ${describeError(error)}');
     return true;
-  } on FileSystemException catch (error, stack) {
-    log(failure, name: 'library', error: error, stackTrace: stack);
+  } on FileSystemException catch (error) {
+    debugPrint('Library change failed: ${describeError(error)}');
     return true;
   }
 }
