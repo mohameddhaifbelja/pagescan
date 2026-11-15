@@ -155,21 +155,34 @@ class _RenameDialogState extends State<_RenameDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: const Text('Rename'),
-      content: TextField(
-        controller: _name,
-        autofocus: true,
-        textInputAction: TextInputAction.done,
-        onSubmitted: (_) => _submit(),
-        decoration: InputDecoration(labelText: 'Name', errorText: _error),
+      // The buttons scroll with the field: pinned, they leave it no room above the keyboard.
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.s24,
+        children: [
+          TextField(
+            controller: _name,
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(labelText: 'Name', errorText: _error),
+          ),
+          OverflowBar(
+            alignment: MainAxisAlignment.end,
+            spacing: AppSpace.s8,
+            overflowAlignment: OverflowBarAlignment.end,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              TextButton(onPressed: _submit, child: const Text('Rename')),
+            ],
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        TextButton(onPressed: _submit, child: const Text('Rename')),
-      ],
     );
   }
 }
@@ -182,11 +195,8 @@ class _DeleteDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(
-        'Delete “$name”?',
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
-      ),
+      scrollable: true,
+      title: Text('Delete “$name”?'),
       content: const Text(
         'Its pages are removed from this phone. This cannot be undone.',
       ),
