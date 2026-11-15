@@ -11,15 +11,19 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
 ## Using the app
 
 1. **Library.** The start screen lists your documents, newest first, each
-   with a preview of its first page and a **Draft** or **Finished** badge.
-   The newest draft sits on top in a **Continue your draft** card. **Search
-   by name** filters the list. Tap **Scan a page** to take a photo, or
-   **Import** (with no documents yet: **Or import a photo from your
-   gallery**). Tap a document to open it; long-press it to rename or delete
-   it.
+   with a preview of its first page, its date and its page count. The
+   newest draft sits on top in a **Continue your draft** card that reads
+   "Draft · 2 pages · date". The tiles under **Recent** show no badge, a
+   finished document's included; the **Draft** or **Finished** badge is on
+   the document screen. **Search by name** filters the list. Tap **Scan a
+   page** to take a photo, or **Import** (with no documents yet: **Or import
+   a photo from your gallery**). Tap a document to open it; long-press it to
+   rename or delete it.
 2. **Camera.** Point the camera at the page. The outline shows when a page is
    found. **One page** saves after one photo; **Many pages** keeps the camera
-   open for more, and **Done** edits them one after another. The flash button
+   open for more, and **Done** edits them one after another. The first time,
+   Android asks for camera access. The shutter shows a busy state until the
+   photo is taken; a second tap then takes no second photo. The flash button
    cycles off, auto and on; the gallery button imports a photo instead. The
    close button, or Android back, leaves the camera; with photos taken that
    are not pages yet it first asks "Discard N photos?", and **Keep** stays on
@@ -27,15 +31,23 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    and **Import a photo instead**.
 3. **Corners.** The app looks for the page and shows the corners it found
    ("Edges found for you"), or a default outline when it finds none. Drag the
-   corners onto the page. Tap a side to add a handle and drag it to follow a
-   curled edge. **Find edges again** repeats the search. Pick the page size
+   corners onto the page. Every side shows a handle in its middle. Drag it,
+   or tap the side away from it, to add a handle there; a side takes up to
+   three, and a double tap on a side handle removes it. Drag the handles to
+   follow a curled edge. **Find edges again** repeats the search. When it
+   finds a page, the corners and side handles are replaced by the found
+   ones. When it finds none, your corners and handles stay and "No page
+   found. Drag the corners yourself." shows. If you moved a handle while it
+   searched, your changes stay and the message reads "Kept your changes."
+   Pick the page size
    (**Auto**, **A4**, **Letter** or **Custom**), then tap **Flatten page**; a
    photo too large to flatten says so, and **Retake** goes back to the
    camera. Back from the editor asks first when it would drop a photo taken
    in Many pages, even the last one, or more than one photo; a One page shot
    or a gallery import goes back to where the scan started (library or
    document) without asking.
-4. **Document.** The flattened pages show in a grid, three to a row. Tap a
+4. **Document.** Back leads to the library. The flattened pages show in a
+   grid, up to three to a row. Tap a
    page to filter it (**Original**, **Enhance**, **Gray**, **B&W**), turn,
    retake or delete it; **Undo** in the message brings a deleted page back.
    Hold and drag to reorder. **Add page** adds a page after the selected one.
@@ -43,9 +55,17 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    button renames the document. **Finish** asks first, then deletes the
    original photos to save space; after that the corners cannot be redone and
    the badge reads **Finished**.
-5. **Review and export.** Choose **Share PDF** or **Share images**, the file
-   name and the page size, then send it through the Android share sheet, or
-   tap **Save** to put it in Downloads. Back returns to the document.
+5. **Review and export.** Swipe through the pages as they will be exported;
+   dots show where you are ("Page 3 of 24" past 12 pages). Choose **Share
+   PDF** or **Share images**, the file name and the page size, then send it
+   through the Android share sheet, or tap **Save** to put it in Downloads.
+   The bottom bar then shows "Getting ready", "Preparing page N of M" and
+   **Cancel**, then "Opening the share sheet" or "Saving to Downloads". The
+   file name is cut to 60 characters and anything but letters, digits,
+   spaces, dots, dashes and underscores becomes `_`. A second **Save** of a
+   name got " (1)" and a third " (2)"; Android's Downloads store adds that,
+   not the app. Back returns to the document, but not while the export
+   runs.
 6. **Done.** It shows once a share target is chosen or the file is saved;
    closing the share sheet without a target stays on the export screen.
    **Share again** reopens the share sheet, **Scan something else** starts a
@@ -72,19 +92,32 @@ The app runs in portrait only.
 
 ## What is logged
 
-Errors go to the device log (`adb logcat`) only. The app shell (`lib/app`)
-and the uncaught-error handler log an error's type with its OS error number,
-platform code or flatten reason; uncaught errors also log their stack. Debug
-builds print the full Flutter error report as well.
+Errors go to the device log (`adb logcat`) only. The app shell (`lib/app`),
+the camera, the export screens and the uncaught-error handler log an error's
+type with its OS error number, platform code or flatten reason; uncaught
+errors also log their stack. Debug builds print the full Flutter error
+report as well. Two places log more: the document store logs the path of a
+document folder or file it cannot read or delete
+(`lib/store/file_document_store.dart`), and the library logs the error
+object of a failed rename or delete (`lib/ui/library/document_actions.dart`),
+which for a file error holds a path. No line prints a document's name.
+
+Native libraries log under the app's process too. OpenCV prints `cv::error()`
+lines at start (3 observed: "could not open directory ...
+base.apk!/lib/x86_64", which also print a path of the build machine).
+CameraX logs camera errors (one `ERROR_CAMERA_OPEN_TIMEOUT` observed; the
+camera recovered and showed after 14.6 s).
 
 ## Permissions
 
-Measured with `aapt2 dump permissions` on the debug APK: `INTERNET`, `CAMERA`,
-`WRITE_EXTERNAL_STORAGE` (maxSdk 28), `READ_EXTERNAL_STORAGE`,
-`ACCESS_NETWORK_STATE`, and the app's own `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
-`INTERNET` is added by the debug build for the Flutter tooling; the main
+`aapt2 dump permissions` on the release APK built from `b0c157f`
+(89,802,719 bytes) lists `CAMERA`, `WRITE_EXTERNAL_STORAGE` (maxSdk 28),
+`READ_EXTERNAL_STORAGE`, `ACCESS_NETWORK_STATE` and the app's own
+`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`; no `INTERNET`, no
+`RECORD_AUDIO`. The debug APK of the same commit (222,375,394 bytes) adds
+`INTERNET`, which the debug build gets for the Flutter tooling. The main
 manifest does not declare it, and `test/android_manifest_test.dart` keeps it
-out. The release APK was not measured for this version.
+out.
 
 ## Build
 
@@ -99,7 +132,8 @@ tool/flutter.sh build apk --release   # build/app/outputs/flutter-apk/app-releas
 
 The release build is signed with the debug key until a release key is set up.
 
-The debug APK measured 195,853,732 bytes. It holds three ABIs, each with the
+Built from `b0c157f`, the debug APK measured 222,375,394 bytes and the
+release APK 89,802,719 bytes. The debug APK holds three ABIs, each with the
 OpenCV library `libdartcv.so`: arm64-v8a, armeabi-v7a and x86_64. The first
 build compiles OpenCV from source for each ABI; on the build machine it took
 30 minutes.
@@ -126,7 +160,13 @@ Enable USB debugging on the phone, connect it, then run:
 ```sh
 adb devices                   # lists phones and running emulators
 adb install -r build/app/outputs/flutter-apk/app-debug.apk
+adb install -r build/app/outputs/flutter-apk/app-release.apk
 ```
+
+Both builds are signed with the debug key (`android/app/build.gradle.kts`),
+so one can be installed over the other with `adb install -r`.
+`adb uninstall com.pagescan.pagescan` removes the app and every stored
+document.
 
 `flutter install` uninstalls the existing app first, which deletes every
 stored document. `adb install -r` keeps them.
@@ -229,10 +269,17 @@ three-photo example.
 ## Known limits
 
 - Tested on an Android 14 x86_64 emulator only, never on a real phone.
-  Cold start, from end-to-end run 1 on the release build of `dc1fc7d` on
-  that emulator with `adb shell am start -W` (TotalTime): the empty library
-  showed after 4826, 7434 and 8016 ms (device load average 3 to 4) and a
-  library of 3 documents after 12356 ms (one run).
+  Cold start, from end-to-end run 2 on the release build of `b0c157f` on
+  that emulator with `adb shell am start -W` (TotalTime): 6447 ms from a
+  fresh install to the empty library (one run) and 6001 ms to a library of
+  2 documents after a force-stop (one run).
+- On the export screen the first preview appeared 1.8 to 5.4 s after the
+  tap (3 pages, one run).
+- Light screens show dark-grey status bar icons on a grey band at 4.48:1
+  contrast, measured from screenshots; it is the weakest of the bars.
+- `test/store/file_document_store_test.dart` "a page written while a sweep
+  runs survives it" sits near the 30 s test timeout under load: the file took
+  14 to 31 s alone and timed out in 1 of 2 full-suite runs on 2026-11-15.
 - Flattening on that emulator, from tapping **Flatten page** to the
   document (screen polled every few seconds), took 6.9 to 10.7 s for a
   camera photo, 15.0 to 17.4 s for a retaken page and 80.6 to 84.0 s for a
