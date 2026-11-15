@@ -12,14 +12,15 @@ import '../../export/export_destinations.dart';
 import '../theme/tokens.dart';
 import '../widgets/buttons.dart';
 import '../widgets/square_icon_button.dart';
+import 'bar_layout.dart';
 import 'export_done_screen.dart';
 import 'export_flow.dart';
 import 'page_preview_pager.dart';
 import 'page_size_field.dart';
 import 'segmented_track.dart';
 
-/// Bar width, in unscaled text pixels, below which Save stacks over Share; with the app font 180 breaks "Share PDF" mid-word.
-const _barOneRowWidth = 186;
+/// The least height the scrolling part keeps before the action bar scrolls with it.
+const _minBody = 200.0;
 
 /// "Looks good?": swipe the pages, name the file, pick PDF or images and the page size, then save or share.
 class ReviewExportScreen extends StatefulWidget {
@@ -114,90 +115,70 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
       child: Scaffold(
         backgroundColor: AppColors.ground,
         body: SafeArea(
-          child: Column(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: [
-                      _header(),
-                      PagePreviewPager(
-                        pages: _document.pages,
-                        flattener: widget.flattener,
-                        previewDirectory: widget.previewDirectory,
-                      ),
-                      Opacity(opacity: _busy ? 0.64 : 1, child: _settings()),
-                    ],
-                  ),
+          child: PinnedBar(
+            minBody: _minBody,
+            body: Column(
+              children: [
+                _header(),
+                PagePreviewPager(
+                  pages: _document.pages,
+                  flattener: widget.flattener,
+                  previewDirectory: widget.previewDirectory,
                 ),
-              ),
-              ...switch (_flow.phase) {
-                ExportIdle() => const <Widget>[],
-                final ExportWorking w => [
-                  _progress(
-                    w.page == 0
-                        ? 'Getting ready'
-                        : 'Preparing page ${w.page} of ${w.pageCount}',
-                    w.page / w.pageCount,
-                    w.cancellation.cancel,
+                Opacity(opacity: _busy ? 0.64 : 1, child: _settings()),
+              ],
+            ),
+            bar: Column(
+              children: [
+                ...switch (_flow.phase) {
+                  ExportIdle() => const <Widget>[],
+                  final ExportWorking w => [
+                    _progress(
+                      w.page == 0
+                          ? 'Getting ready'
+                          : 'Preparing page ${w.page} of ${w.pageCount}',
+                      w.page / w.pageCount,
+                      w.cancellation.cancel,
+                    ),
+                  ],
+                  ExportSending(:final destination) => [
+                    _progress(switch (destination) {
+                      ExportDestination.shared => 'Opening the share sheet',
+                      ExportDestination.downloads => 'Saving to Downloads',
+                    }, 1),
+                  ],
+                  final ExportFailed f => [_failure(f)],
+                },
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.s16,
+                    AppSpace.s16,
+                    AppSpace.s16,
+                    AppSpace.s32,
                   ),
-                ],
-                ExportSending(:final destination) => [
-                  _progress(switch (destination) {
-                    ExportDestination.shared => 'Opening the share sheet',
-                    ExportDestination.downloads => 'Saving to Downloads',
-                  }, 1),
-                ],
-                final ExportFailed f => [_failure(f)],
-              },
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpace.s16,
-                  AppSpace.s16,
-                  AppSpace.s16,
-                  AppSpace.s32,
+                  child: _actions(pdf),
                 ),
-                child: _actions(pdf),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  /// Save beside Share, stacked when the bar is too narrow for the text size.
-  Widget _actions(bool pdf) {
-    final save = TintButton(
+  Widget _actions(bool pdf) => FitRow(
+    spacing: AppSpace.s12,
+    lead: TintButton(
       label: 'Save',
       icon: Icons.download_rounded,
       onPressed: _busy ? null : () => _run(ExportDestination.downloads),
-    );
-    final share = PrimaryButton(
+    ),
+    fill: PrimaryButton(
       label: pdf ? 'Share PDF' : 'Share images',
       icon: Icons.share_outlined,
       onPressed: _busy ? null : () => _run(ExportDestination.shared),
-    );
-    return LayoutBuilder(
-      builder: (context, box) {
-        final scale = MediaQuery.textScalerOf(context).scale(1);
-        if (box.maxWidth / scale >= _barOneRowWidth) {
-          return Row(
-            spacing: AppSpace.s12,
-            children: [
-              save,
-              Expanded(child: share),
-            ],
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: AppSpace.s12,
-          children: [save, share],
-        );
-      },
-    );
-  }
+    ),
+  );
 
   Widget _header() {
     final n = _document.pages.length;
