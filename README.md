@@ -10,12 +10,9 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
 
 ## Using the app
 
-1. **Library.** The start screen lists your documents, newest first, each
-   with a preview of its first page, its date and its page count. The
-   newest draft sits on top in a **Continue your draft** card that reads
-   "Draft · 2 pages · date". The tiles under **Recent** show no badge, a
-   finished document's included; the **Draft** or **Finished** badge is on
-   the document screen. **Search by name** filters the list. Tap **Scan a
+1. **Library.** The start screen lists your documents under **Recent**,
+   newest first, each with a preview of its first page, its date and its
+   page count. **Search by name** filters the list. Tap **Scan a
    page** to take a photo, or **Import** (with no documents yet: **Or import
    a photo from your gallery**). Tap a document to open it; long-press it to
    rename or delete it.
@@ -52,9 +49,13 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    retake or delete it; **Undo** in the message brings a deleted page back.
    Hold and drag to reorder. **Add page** adds a page after the selected one.
    **Corners** opens the original photo again to redo the outline. The pencil
-   button renames the document. **Finish** asks first, then deletes the
-   original photos to save space; after that the corners cannot be redone and
-   the badge reads **Finished**.
+   button renames the document. When you leave the document (back to the
+   library, or **Back to your scans** or **Scan something else** after an
+   export), the app deletes its original photos to save space. The pages
+   stay, but their corners can no longer be redone; **Corners** then says
+   "Corners can be adjusted until you leave the document." A page you add or
+   retake later keeps its photo until you leave. Going to the camera, the
+   corner editor or the export screen and back is not leaving.
 5. **Review and export.** Swipe through the pages as they will be exported;
    dots show where you are ("Page 3 of 24" past 12 pages). Choose **Share
    PDF** or **Share images**, the file name and the page size, then send it
@@ -78,9 +79,11 @@ The app runs in portrait only.
 
 - Documents live in the app support directory (`files/documents/<id>`): a
   `manifest.json`, the flat pages (`flat-*.jpg`), a smaller copy of each
-  beside it (`flat-*.jpg.preview.jpg`, longest side 1600 px) and, until
-  **Finish**, the original photos (`original-*.jpg`). They survive a
-  restart. Files no document refers to are deleted at the next start.
+  beside it (`flat-*.jpg.preview.jpg`, longest side 1600 px) and, while you
+  are in the document, the original photos (`original-*.jpg`). They survive a
+  restart. Files no document refers to are deleted at the next start, and so
+  are original photos left behind when the app was closed inside a
+  document.
 - The app cache holds what can be rebuilt, each folder empty until used:
   `cache/previews` (pages shown with a filter or turned),
   `cache/library-previews` (library tiles of such pages),

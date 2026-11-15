@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -14,10 +15,12 @@ import '../ui/export/export_done_screen.dart';
 import '../ui/export/export_flow.dart';
 import '../ui/export/review_export_screen.dart';
 import '../ui/library/library_screen.dart';
+import '../ui/workspace/page_tools.dart';
 import '../ui/workspace/preview_cache.dart';
 import '../ui/workspace/workspace_screen.dart';
 import 'app_services.dart';
 import 'discard_dialog.dart';
+import 'originals.dart';
 import 'error_text.dart';
 import 'system_bars.dart';
 import 'page_edit_page.dart';
@@ -193,7 +196,7 @@ class AppCoordinator {
     final waiting = batch.photos.length;
     final ask = batch.manyPages || waiting > 1;
     if (ask && !await confirmDiscard(_nav.context, waiting)) return;
-    _finish(batch, route);
+    _endBatch(batch, route);
   }
 
   Future<void> _confirm(
@@ -216,12 +219,12 @@ class AppCoordinator {
       ..documentId = next.documentId;
     if (!route.isActive) return _discard(batch.photos);
     batch.photos.isEmpty
-        ? _finish(batch, route)
+        ? _endBatch(batch, route)
         : _swap(route, _editRoute(batch));
   }
 
   /// Drops the photos still waiting and leaves [route]: to the new document's workspace when this batch made one.
-  void _finish(_Batch batch, Route<void> route) {
+  void _endBatch(_Batch batch, Route<void> route) {
     _discard(batch.photos);
     batch.photos.clear();
     final made = batch.documentId;
@@ -258,7 +261,7 @@ class AppCoordinator {
           final page = doc.pages.where((p) => p.id == pageId).firstOrNull;
           final original = page?.originalPath;
           if (page == null || original == null) {
-            return _tell('Corners cannot be redone after Finish.');
+            return _tell(cornersUnavailable);
           }
           final batch = _inPlace(doc, pageId, redo: page.outline)
             ..photos.add((path: original, owned: false));
@@ -268,7 +271,19 @@ class AppCoordinator {
             _fromWorkspace(documentId, (doc) => _nav.push(_reviewRoute(doc))),
       ),
     );
+    unawaited(route.popped.then((_) => _left(documentId)));
     return route;
+  }
+
+  /// The person left document [documentId] for the library, so its original photos go.
+  Future<void> _left(String documentId) async {
+    try {
+      await dropOriginals(services.store, documentId);
+    } on FileSystemException catch (e) {
+      debugPrint('Dropping original photos failed: ${describeError(e)}');
+    } on StateError catch (e) {
+      debugPrint('Dropping original photos failed: ${describeError(e)}');
+    }
   }
 
   _Batch _inPlace(ScanDocument doc, String pageId, {PageOutline? redo}) =>

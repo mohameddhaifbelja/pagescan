@@ -3,13 +3,9 @@ import 'package:flutter/material.dart';
 import '../../core/model/scan_document.dart';
 import '../theme/tokens.dart';
 import '../widgets/square_icon_button.dart';
-import '../widgets/status_pill.dart';
 import '../widgets/tap_surface.dart';
 
-/// Header width, in unscaled text pixels, below which the status pill goes under the title; the save line is cut below about 215.
-const _pillBesideWidth = 245;
-
-/// Back button, the document name to tap for renaming, its page count and save time, and its status.
+/// Back button, the document name to tap for renaming and its page count and save time.
 class WorkspaceHeader extends StatelessWidget {
   const WorkspaceHeader({
     super.key,
@@ -26,9 +22,6 @@ class WorkspaceHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pill = StatusPill(
-      label: document.status == DocumentStatus.finished ? 'Finished' : 'Draft',
-    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpace.s16,
@@ -36,29 +29,22 @@ class WorkspaceHeader extends StatelessWidget {
         AppSpace.s16,
         AppSpace.s24,
       ),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final scale = MediaQuery.textScalerOf(context).scale(1);
-          final under = box.maxWidth / scale < _pillBesideWidth;
-          return Row(
-            spacing: AppSpace.s12,
-            children: [
-              SquareIconButton(
-                icon: Icons.chevron_left,
-                semanticLabel: 'Back to library',
-                onPressed: onBack,
-              ),
-              Expanded(child: _title(under ? pill : null)),
-              if (!under) pill,
-            ],
-          );
-        },
+      child: Row(
+        spacing: AppSpace.s12,
+        children: [
+          SquareIconButton(
+            icon: Icons.chevron_left,
+            semanticLabel: 'Back to library',
+            onPressed: onBack,
+          ),
+          Expanded(child: _title()),
+        ],
       ),
     );
   }
 
-  /// The name and save line, with [pill] under them when the text size leaves no room beside.
-  Widget _title(Widget? pill) {
+  /// The name and save line.
+  Widget _title() {
     final saved = savedAgo(document.updatedAt, DateTime.now());
     return TapSurface(
       decoration: const BoxDecoration(borderRadius: AppRadius.r12),
@@ -91,7 +77,6 @@ class WorkspaceHeader extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: AppType.caption.copyWith(color: AppColors.inkMuted),
             ),
-            ?pill,
           ],
         ),
       ),

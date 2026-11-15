@@ -88,7 +88,7 @@ class AppHarness {
     return path;
   }
 
-  /// Stores a draft named [name] holding pages [ids].
+  /// Stores a document named [name] holding pages [ids].
   Future<ScanDocument> seed(String name, List<String> ids) async {
     final doc = await store.create(name: name);
     var withPages = doc;

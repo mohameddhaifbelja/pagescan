@@ -51,9 +51,6 @@ class WorkspaceScreen extends StatefulWidget {
   State<WorkspaceScreen> createState() => _WorkspaceScreenState();
 }
 
-/// Bar width, in unscaled text pixels, below which Finish stacks over Review and export; measured with the app font.
-const _barOneRowWidth = 232;
-
 /// Shown when the document was deleted elsewhere.
 const documentGone = 'This document was deleted.';
 
@@ -238,12 +235,6 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     await _apply((d) => d.rename(name));
   }
 
-  Future<void> _finish() async {
-    if (!await confirmFinish(context) || !mounted) return;
-    await _saveRemovals();
-    await _apply((d) => d.finish());
-  }
-
   @override
   Widget build(BuildContext context) {
     final document = _document;
@@ -271,7 +262,6 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                   top: false,
                   child: _bottomBar(
                     document.pages.any((p) => !_deleting.contains(p.id)),
-                    document.status,
                   ),
                 ),
               ),
@@ -357,40 +347,14 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     onDelete: () => _delete(page, number),
   );
 
-  /// Finish beside Review and export, stacked when the bar is too narrow for the text size.
-  Widget _bottomBar(bool hasPages, DocumentStatus status) {
-    final review = PrimaryButton(
+  Widget _bottomBar(bool hasPages) => Padding(
+    padding: const EdgeInsets.all(AppSpace.s16),
+    child: PrimaryButton(
       label: 'Review and export',
       trailingIcon: Icons.arrow_forward,
       onPressed: hasPages ? () => _leaveFor(widget.onReviewExport) : null,
-    );
-    final finish = status == DocumentStatus.draft
-        ? TintButton(label: 'Finish', onPressed: hasPages ? _finish : null)
-        : null;
-    return Padding(
-      padding: const EdgeInsets.all(AppSpace.s16),
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final scale = MediaQuery.textScalerOf(context).scale(1);
-          if (finish == null || box.maxWidth / scale >= _barOneRowWidth) {
-            return Row(
-              spacing: AppSpace.s12,
-              children: [
-                ?finish,
-                Expanded(child: review),
-              ],
-            );
-          }
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: AppSpace.s12,
-            children: [finish, review],
-          );
-        },
-      ),
-    );
-  }
+    ),
+  );
 
   Widget _hint(String text) => Padding(
     padding: const EdgeInsets.fromLTRB(

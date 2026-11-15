@@ -16,7 +16,6 @@ class Shelf {
     String name, {
     int pages = 1,
     int daysAgo = 0,
-    bool finished = true,
     String flatPath = '/missing/flat.png',
   }) async {
     time = now.subtract(Duration(days: daysAgo, minutes: 1));
@@ -24,7 +23,6 @@ class Shelf {
     for (var i = 0; i < pages; i++) {
       doc = doc.insertPageAfter(i - 1, pageAt(flatPath, id: '${doc.id}-$i'));
     }
-    if (finished) doc = doc.finish();
     return store.save(doc);
   }
 }

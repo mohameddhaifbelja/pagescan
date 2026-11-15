@@ -19,48 +19,25 @@ void main() {
     (412.0, 1.3),
     (412.0, 1.5),
   ]) {
-    testWidgets('card and bottom bar text fit at $width px, scale $scale', (
+    testWidgets('bottom bar text fits at $width px, scale $scale', (
       tester,
     ) async {
       tester.view.physicalSize =
           Size(width, 844) * tester.view.devicePixelRatio;
       addTearDown(tester.view.reset);
-      final rent = await Shelf().seed(
-        'Rent contract',
-        pages: 5,
-        finished: false,
-      );
       await tester.pumpWidget(
         host(
           MediaQuery.withClampedTextScaling(
             minScaleFactor: scale,
             maxScaleFactor: scale,
             child: SingleChildScrollView(
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(AppSpace.s24),
-                    child: ContinueCard(
-                      document: rent,
-                      now: now,
-                      onOpen: (_) {},
-                      onActions: (_) {},
-                    ),
-                  ),
-                  LibraryBottomBar(onScan: () {}, onImport: () {}),
-                ],
-              ),
+              child: LibraryBottomBar(onScan: () {}, onImport: () {}),
             ),
           ),
         ),
       );
       expect(tester.takeException(), isNull);
-      for (final text in [
-        'Scan a page',
-        'Import',
-        'Continue your draft',
-        'Rent contract',
-      ]) {
+      for (final text in ['Scan a page', 'Import']) {
         final paragraph = tester.renderObject<RenderParagraph>(find.text(text));
         expect(paragraph.didExceedMaxLines, isFalse, reason: text);
       }

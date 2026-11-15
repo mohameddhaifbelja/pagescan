@@ -2,9 +2,6 @@ import 'doc_page.dart';
 import 'page_size_choice.dart';
 import 'scan_filter.dart';
 
-/// A draft keeps its original photos so corners can be redone; a finished document has dropped them.
-enum DocumentStatus { draft, finished }
-
 /// A named, ordered set of pages; every operation returns a new document and leaves [updatedAt] to the store.
 class ScanDocument {
   ScanDocument({
@@ -13,7 +10,6 @@ class ScanDocument {
     required this.createdAt,
     required this.updatedAt,
     required this.pageSize,
-    this.status = DocumentStatus.draft,
     List<DocPage> pages = const [],
   }) : pages = List.unmodifiable(pages);
 
@@ -36,7 +32,6 @@ class ScanDocument {
     createdAt: DateTime.parse(json['createdAt'] as String),
     updatedAt: DateTime.parse(json['updatedAt'] as String),
     pageSize: PageSizeChoice.fromJson(json['pageSize'] as Map<String, Object?>),
-    status: DocumentStatus.values.byName(json['status'] as String),
     pages: [
       for (final p in json['pages'] as List<Object?>)
         DocPage.fromJson(p as Map<String, Object?>),
@@ -48,26 +43,20 @@ class ScanDocument {
   final DateTime createdAt;
   final DateTime updatedAt;
   final PageSizeChoice pageSize;
-  final DocumentStatus status;
   final List<DocPage> pages;
 
-  /// Inserts [page] after [index] (-1 = first) and reopens a finished document as a draft when [page] has an original; page ids are unique per document, made by the caller (e.g. from the page's fresh flat file name), so a duplicate throws [ArgumentError].
+  /// Inserts [page] after [index] (-1 = first); page ids are unique per document, made by the caller (e.g. from the page's fresh flat file name), so a duplicate throws [ArgumentError].
   ScanDocument insertPageAfter(int index, DocPage page) {
     RangeError.checkValueInInterval(index, -1, pages.length - 1, 'index');
     if (pages.any((p) => p.id == page.id)) {
       throw ArgumentError.value(page.id, 'page.id', 'already in $id');
     }
-    return _with(
-      status: page.originalPath == null ? status : DocumentStatus.draft,
-      pages: [...pages]..insert(index + 1, page),
-    );
+    return _with(pages: [...pages]..insert(index + 1, page));
   }
 
-  /// Replaces the page with [page]'s id, keeping its position, and reopens a finished document as a draft when [page] has an original.
-  ScanDocument replacePage(DocPage page) => _with(
-    status: page.originalPath == null ? status : DocumentStatus.draft,
-    pages: [...pages]..[_indexOf(page.id)] = page,
-  );
+  /// Replaces the page with [page]'s id, keeping its position.
+  ScanDocument replacePage(DocPage page) =>
+      _with(pages: [...pages]..[_indexOf(page.id)] = page);
 
   ScanDocument removePage(String pageId) =>
       _with(pages: [...pages]..removeAt(_indexOf(pageId)));
@@ -95,11 +84,9 @@ class ScanDocument {
   ScanDocument setFilter(String pageId, ScanFilter filter) =>
       replacePage(_page(pageId).copyWith(filter: filter));
 
-  /// Marks the document finished and drops every original photo path.
-  ScanDocument finish() => _with(
-    status: DocumentStatus.finished,
-    pages: [for (final p in pages) p.copyWith(clearOriginal: true)],
-  );
+  /// Drops every original photo path; saving the result deletes the photos.
+  ScanDocument dropOriginals() =>
+      _with(pages: [for (final p in pages) p.copyWith(clearOriginal: true)]);
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -107,7 +94,6 @@ class ScanDocument {
     'createdAt': createdAt.toUtc().toIso8601String(),
     'updatedAt': updatedAt.toUtc().toIso8601String(),
     'pageSize': pageSize.toJson(),
-    'status': status.name,
     'pages': [for (final p in pages) p.toJson()],
   };
 
@@ -128,7 +114,6 @@ class ScanDocument {
     String? name,
     DateTime? updatedAt,
     PageSizeChoice? pageSize,
-    DocumentStatus? status,
     List<DocPage>? pages,
   }) => ScanDocument(
     id: id,
@@ -136,7 +121,6 @@ class ScanDocument {
     createdAt: createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     pageSize: pageSize ?? this.pageSize,
-    status: status ?? this.status,
     pages: pages ?? this.pages,
   );
 }

@@ -58,26 +58,21 @@ class Faulty extends InMemoryDocumentStore {
   }
 }
 
-/// A store of the first [count] of [names], the latest a draft when there are several.
+/// A store of the first [count] of [names].
 Future<InMemoryDocumentStore> shelfOf(int count, {int unreadable = 0}) async {
   final shelf = Shelf();
   for (var i = count - 1; i >= 0; i--) {
-    await shelf.seed(
-      names[i],
-      pages: i + 1,
-      daysAgo: i * i * 3,
-      finished: i > 0 || count == 1,
-    );
+    await shelf.seed(names[i], pages: i + 1, daysAgo: i * i * 3);
   }
   return shelf.store..unreadable = unreadable;
 }
 
-/// A store whose names run to sixty characters, the latest a [draft].
-Future<InMemoryDocumentStore> longShelf({bool draft = true}) async {
+/// A store whose names run to sixty characters, the latest called [long] when [withLong].
+Future<InMemoryDocumentStore> longShelf({bool withLong = true}) async {
   final shelf = Shelf();
   await shelf.seed('$long again', pages: 12, daysAgo: 400);
   await shelf.seed(unbroken, pages: 3, daysAgo: 2);
-  if (draft) await shelf.seed(long, pages: 5, finished: false);
+  if (withLong) await shelf.seed(long, pages: 5);
   return shelf.store;
 }
 
@@ -161,12 +156,12 @@ final states = <String, Future<Finder?> Function(WidgetTester, Phone)>{
     return null;
   },
   'the actions sheet': (tester, phone) async {
-    await pumpOnPhone(tester, phone, await longShelf(draft: false));
+    await pumpOnPhone(tester, phone, await longShelf(withLong: false));
     await actions(tester, unbroken);
     return sheet;
   },
   'the rename dialog': (tester, phone) async {
-    await pumpOnPhone(tester, phone, await longShelf(draft: false));
+    await pumpOnPhone(tester, phone, await longShelf(withLong: false));
     await actions(tester, unbroken, 'Rename');
     return dialog;
   },
@@ -187,7 +182,7 @@ final states = <String, Future<Finder?> Function(WidgetTester, Phone)>{
     return dialog;
   },
   'the delete dialog': (tester, phone) async {
-    await pumpOnPhone(tester, phone, await longShelf(draft: false));
+    await pumpOnPhone(tester, phone, await longShelf(withLong: false));
     await actions(tester, unbroken, 'Delete');
     return dialog;
   },

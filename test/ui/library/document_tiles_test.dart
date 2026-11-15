@@ -35,35 +35,11 @@ Future<List<String>> pumpTile(
 }
 
 void main() {
-  late ScanDocument rent;
   late ScanDocument receipt;
 
   setUp(() async {
     final shelf = Shelf();
     receipt = await shelf.seed('Pharmacy receipt', daysAgo: 1);
-    rent = await shelf.seed('Rent contract', pages: 5, finished: false);
-  });
-
-  testWidgets('the continue card shows the draft and opens it', (tester) async {
-    final calls = await pumpTile(
-      tester,
-      (open, actions) => ContinueCard(
-        document: rent,
-        now: now,
-        onOpen: open,
-        onActions: actions,
-      ),
-    );
-    expect(find.text('Draft · 5 pages · today'), findsOneWidget);
-    expect(
-      find.bySemanticsLabel(
-        'Continue your draft, Rent contract, 5 pages, today',
-      ),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Rent contract'));
-    await tester.longPress(find.text('Rent contract'));
-    expect(calls, ['open Rent contract', 'actions Rent contract']);
   });
 
   testWidgets('a grid tile reads as name, pages and date', (tester) async {
@@ -98,19 +74,7 @@ void main() {
     expect(calls, ['open Pharmacy receipt', 'actions Pharmacy receipt']);
   });
 
-  testWidgets('the card label fits one line and names get two', (tester) async {
-    await pumpTile(
-      tester,
-      width: 358,
-      (open, actions) => ContinueCard(
-        document: rent,
-        now: now,
-        onOpen: open,
-        onActions: actions,
-      ),
-    );
-    final label = tester.widget<Text>(find.text('Continue your draft'));
-    expect(label.maxLines, 1);
+  testWidgets('a grid tile name gets two lines', (tester) async {
     await pumpTile(
       tester,
       (open, actions) => DocumentTile(
@@ -121,28 +85,6 @@ void main() {
       ),
     );
     expect(tester.widget<Text>(find.text('Pharmacy receipt')).maxLines, 2);
-  });
-
-  testWidgets('large text puts the card stack above a wide name', (
-    tester,
-  ) async {
-    await pumpTile(
-      tester,
-      width: 320,
-      textScale: 2,
-      (open, actions) => ContinueCard(
-        document: rent,
-        now: now,
-        onOpen: open,
-        onActions: actions,
-      ),
-    );
-    expect(tester.takeException(), isNull);
-    expect(find.byIcon(Icons.arrow_forward), findsNothing);
-    expect(
-      tester.getSize(find.text('Rent contract')).width,
-      greaterThanOrEqualTo(320 / 2),
-    );
   });
 
   Future<List<ScanDocument>> pumpGrid(
