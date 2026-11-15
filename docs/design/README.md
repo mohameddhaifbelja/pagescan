@@ -6,7 +6,7 @@ widgets in `lib/ui/theme/` and `lib/ui/widgets/` carry their values.
 
 | File | Screen |
 | --- | --- |
-| `Main.dc.html` | Library: search, "pick up where you left off" card, recent documents |
+| `Main.dc.html` | Library: search, recent documents |
 | `Empty.dc.html` | Library with no documents yet |
 | `Camera.dc.html` | Camera with the live page outline (dark) |
 | `Editor.dc.html` | Corner and edge editor with page-size chips (dark) |
