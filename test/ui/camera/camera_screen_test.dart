@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -35,10 +36,10 @@ class FakeScanCamera implements ScanCamera {
 
   bool get streaming => onFrame != null;
 
-  /// Delivers one sensor frame needing a quarter turn, as a Pixel back camera does.
-  void emit() => onFrame?.call(
+  /// Delivers one landscape sensor frame needing a quarter turn, as a Pixel back camera does.
+  void emit([LumaFrame? luma]) => onFrame?.call(
     CameraFrame(
-      LumaFrame(bytes: Uint8List(8), width: 4, height: 2, rowStride: 4),
+      luma ?? LumaFrame(bytes: Uint8List(8), width: 4, height: 2, rowStride: 4),
       1,
     ),
   );
@@ -94,6 +95,7 @@ class GatedDetector implements PageDetector {
   PageOutline? outline;
   Completer<void>? gate;
   int frameCalls = 0;
+  LumaFrame? lastFrame;
   bool throws = false;
 
   @override
@@ -102,6 +104,7 @@ class GatedDetector implements PageDetector {
   @override
   Future<PageOutline?> detectFrame(LumaFrame frame) async {
     frameCalls++;
+    lastFrame = frame;
     await gate?.future;
     if (throws) throw const FormatException('bad frame /secret/a.jpg');
     return outline;
@@ -165,8 +168,8 @@ class Harness {
   }
 
   /// Emits a frame, lets the detection finish, then builds its result.
-  Future<void> frame(WidgetTester tester) async {
-    camera.emit();
+  Future<void> frame(WidgetTester tester, [LumaFrame? luma]) async {
+    camera.emit(luma);
     await tester.pump();
     await tester.pump();
   }
@@ -245,7 +248,7 @@ Future<List<String?>> logsOf(Future<void> Function() body) async {
 void main() {
   setUpAll(loadAppFont);
 
-  testWidgets('draws the outline once the page is found and follows it', (
+  testWidgets('draws the outline on the first detection and follows it', (
     tester,
   ) async {
     final h = Harness()..detector.outline = square(0.1);
@@ -253,16 +256,89 @@ void main() {
     expect(find.byType(PageOutlineOverlay), findsNothing);
 
     await h.frame(tester);
-    expect(find.byType(PageOutlineOverlay), findsNothing);
-    expect(find.text('Looking for a page'), findsOneWidget);
-
-    await tester.pump(const Duration(milliseconds: 400));
     final overlay = find.byType(PageOutlineOverlay);
     expect(tester.widget<PageOutlineOverlay>(overlay).outline, square(0.1));
+    expect(find.text('Looking for a page'), findsOneWidget);
 
     h.detector.outline = square(0.2);
     await h.frame(tester);
     expect(tester.widget<PageOutlineOverlay>(overlay).outline, square(0.2));
+  });
+
+  testWidgets('a missed frame keeps the outline; a longer miss removes it', (
+    tester,
+  ) async {
+    final h = Harness()..detector.outline = square(0.1);
+    await h.pump(tester);
+    await h.frame(tester);
+
+    h.detector.outline = null;
+    await h.frame(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(PageOutlineOverlay), findsOneWidget);
+
+    h.detector.outline = square(0.1);
+    await h.frame(tester);
+    h.detector.outline = null;
+    for (var i = 0; i < 4; i++) {
+      await h.frame(tester);
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+    expect(find.byType(PageOutlineOverlay), findsNothing);
+  });
+
+  testWidgets('a hand-held page is found despite a miss and some shake', (
+    tester,
+  ) async {
+    final h = Harness()..detector.outline = square(0.1);
+    await h.pump(tester);
+    await h.frame(tester);
+    await tester.pump(const Duration(milliseconds: 150));
+
+    h.detector.outline = null;
+    await h.frame(tester);
+    await tester.pump(const Duration(milliseconds: 150));
+    h.detector.outline = square(0.13);
+    await h.frame(tester);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.text('Page found. Hold steady'), findsOneWidget);
+
+    h.detector.outline = null;
+    await h.frame(tester);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Page found. Hold steady'), findsOneWidget);
+  });
+
+  testWidgets('the detector gets a frame shrunk to 480 by block average', (
+    tester,
+  ) async {
+    final (width, height, stride, factor) = (1000, 600, 1008, 3);
+    int base(int bx, int by) => (bx * 7 + by * 13) % 200;
+    final bytes = Uint8List(stride * height)
+      ..fillRange(0, stride * height, 255);
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        bytes[y * stride + x] =
+            base(x ~/ factor, y ~/ factor) + x % factor * 10 + y % factor * 10;
+      }
+    }
+    final h = Harness();
+    await h.pump(tester);
+    await h.frame(
+      tester,
+      LumaFrame(bytes: bytes, width: width, height: height, rowStride: stride),
+    );
+
+    final sent = h.detector.lastFrame!;
+    expect((sent.width, sent.height, sent.rowStride), (333, 200, 333));
+    expect(sent.bytes.length, 333 * 200);
+    for (var y = 0; y < 200; y++) {
+      for (var x = 0; x < 333; x++) {
+        if (sent.bytes[y * 333 + x] != base(x, y) + 20) {
+          fail('pixel ($x, $y) is ${sent.bytes[y * 333 + x]}');
+        }
+      }
+    }
   });
 
   testWidgets('draws the corner dots where the page sits on screen', (
@@ -271,7 +347,6 @@ void main() {
     final h = Harness()..detector.outline = square(0);
     await h.pump(tester);
     await h.frame(tester);
-    await tester.pump(const Duration(milliseconds: 400));
 
     final box = tester.getRect(find.byType(PageOutlineOverlay));
     // The sensor's top-left is the upright top-right; the 3:4 preview covers a wider box, cropped top and bottom.
@@ -285,6 +360,47 @@ void main() {
         ..circle(x: box.width, y: top, radius: 14)
         ..circle(x: box.width, y: top, radius: 10),
     );
+  });
+
+  testWidgets('an off-centre page on a landscape sensor lands upright', (
+    tester,
+  ) async {
+    final h = Harness()
+      ..detector.outline = PageOutline(
+        Corners(
+          topLeft: NormPoint(0.125, 0.25),
+          topRight: NormPoint(0.5, 0.125),
+          bottomRight: NormPoint(0.625, 0.75),
+          bottomLeft: NormPoint(0.25, 0.625),
+        ),
+      );
+    await h.pump(tester);
+    await h.frame(tester);
+
+    final box = tester.getRect(find.byType(PageOutlineOverlay));
+    final scale = max(box.width / 300, box.height / 400);
+    final (width, height) = (300 * scale, 400 * scale);
+    Offset at(double x, double y) => Offset(
+      (box.width - width) / 2 + x * width,
+      (box.height - height) / 2 + y * height,
+    );
+    // Turned a quarter clockwise, sensor (x, y) stands upright at (1 - y, x).
+    final dots = [
+      at(0.75, 0.125),
+      at(0.875, 0.5),
+      at(0.25, 0.625),
+      at(0.375, 0.25),
+    ];
+    var painted = paints
+      ..path()
+      ..path()
+      ..path();
+    for (final dot in dots) {
+      painted = painted
+        ..circle(x: dot.dx, y: dot.dy, radius: 14)
+        ..circle(x: dot.dx, y: dot.dy, radius: 10);
+    }
+    expect(find.byType(PageOutlineOverlay), painted);
   });
 
   testWidgets('the status pill waits for a steady page and does not flicker', (

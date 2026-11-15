@@ -12,6 +12,7 @@ import 'camera_controls.dart';
 import 'outline_overlay.dart';
 import 'photo_importer.dart';
 import 'scan_camera.dart';
+import 'small_frame.dart';
 
 /// The capture screen: live page outline, one or many pages, flash and gallery import; reports events, never navigates.
 class CameraScreen extends StatefulWidget {
@@ -61,8 +62,12 @@ class CameraScreen extends StatefulWidget {
 class _CameraScreenState extends State<CameraScreen>
     with WidgetsBindingObserver {
   static const _holdFor = Duration(milliseconds: 400);
+
+  /// How long the last outline stays through missed detections.
   static const _loseAfter = Duration(milliseconds: 500);
-  static const _steadyShift = 0.02;
+
+  /// Corner drift, as a share of the frame, that a hand-held phone still counts as steady.
+  static const _steadyShift = 0.04;
 
   bool _ready = false;
   bool _busy = false;
@@ -188,7 +193,9 @@ class _CameraScreenState extends State<CameraScreen>
   Future<void> _detect(CameraFrame frame) async {
     _detecting = true;
     try {
-      final outline = await widget.detector.detectFrame(frame.luma);
+      final outline = await widget.detector.detectFrame(
+        shrinkForDetection(frame.luma),
+      );
       if (mounted && _streaming) _track(outline, frame.quarterTurns);
     } on Exception catch (e) {
       if (!_detectFailed) debugPrint('Page detection failed: ${e.runtimeType}');
@@ -201,8 +208,6 @@ class _CameraScreenState extends State<CameraScreen>
 
   void _track(PageOutline? outline, int quarterTurns) {
     if (outline == null) {
-      _holdTimer?.cancel();
-      _holdTimer = null;
       _loseTimer ??= Timer(_loseAfter, () => setState(_forgetPage));
       return;
     }
@@ -439,7 +444,7 @@ class _CameraScreenState extends State<CameraScreen>
             child: widget.camera.buildPreview(),
           ),
         ),
-        if (outline != null && _pageFound)
+        if (outline != null)
           PageOutlineOverlay(
             outline: outline,
             quarterTurns: _quarterTurns,
