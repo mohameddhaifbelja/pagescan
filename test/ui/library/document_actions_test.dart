@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/scan_document.dart';
 import 'package:pagescan/testing/fakes.dart';
 import 'package:pagescan/ui/library/document_actions.dart';
+import 'package:pagescan/ui/theme/app_theme.dart';
+
+import '../app_font.dart';
 
 class RefusingStore extends InMemoryDocumentStore {
   @override
@@ -25,6 +28,7 @@ Future<void> openActions(
 ) async {
   await tester.pumpWidget(
     MaterialApp(
+      theme: AppTheme.light,
       home: Scaffold(
         body: Builder(
           builder: (context) => TextButton(
@@ -142,5 +146,51 @@ void main() {
       field.controller!.selection,
       const TextSelection(baseOffset: 0, extentOffset: 5),
     );
+  });
+
+  group('on a 320 x 568 phone with the real font', () {
+    Future<void> choose(
+      WidgetTester tester,
+      String choice, {
+      required double scale,
+    }) async {
+      await tester.runAsync(loadAppFont);
+      const bars = FakeViewPadding(top: 48, bottom: 48);
+      tester.view
+        ..physicalSize = const Size(320, 568)
+        ..devicePixelRatio = 1
+        ..padding = bars
+        ..viewPadding = bars;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openActions(tester, store, lease);
+      await tester.tap(find.text(choice));
+      await tester.pumpAndSettle();
+    }
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('the keyboard leaves the name field and both buttons whole '
+          'and in reach at scale $scale', (tester) async {
+        await choose(tester, 'Rename', scale: scale);
+        tester.view
+          ..viewInsets = const FakeViewPadding(bottom: 300)
+          ..padding = const FakeViewPadding(top: 48);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        for (final control in [
+          find.byType(TextField),
+          find.widgetWithText(TextButton, 'Cancel'),
+          find.widgetWithText(TextButton, 'Rename'),
+        ]) {
+          await tester.ensureVisible(control);
+          await tester.pump();
+          expect(tester.getSize(control).height, greaterThanOrEqualTo(48));
+          expect(tester.getRect(control).bottom, lessThanOrEqualTo(268));
+          expect(control.hitTestable(), findsOneWidget);
+        }
+        await expectNothingCut(tester, within: find.byType(AlertDialog));
+      });
+    }
   });
 }
