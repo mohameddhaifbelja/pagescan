@@ -195,6 +195,7 @@ class _DeleteDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: Text(
         'Delete “$name”?',
         maxLines: 3,

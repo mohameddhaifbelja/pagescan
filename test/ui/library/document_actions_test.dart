@@ -192,5 +192,21 @@ void main() {
         await expectNothingCut(tester, within: find.byType(AlertDialog));
       });
     }
+
+    testWidgets('the delete warning reads in full at scale 2.0', (
+      tester,
+    ) async {
+      await choose(tester, 'Delete', scale: 2);
+      await expectNothingCut(
+        tester,
+        within: find.text(
+          'Its pages are removed from this phone. This cannot be undone.',
+        ),
+      );
+      for (final label in ['Cancel', 'Delete']) {
+        final button = find.widgetWithText(TextButton, label);
+        expect(button.hitTestable(), findsOneWidget);
+      }
+    });
   });
 }
