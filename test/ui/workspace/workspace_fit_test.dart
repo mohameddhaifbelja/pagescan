@@ -103,19 +103,24 @@ void main() {
           // Tiles scrolled half off the top fail the tap-target guideline, so the chips and tools are checked on their own.
           expect(tester.takeException(), isNull);
           final tools = find.byType(PageTools);
+          final buttons = find.descendant(
+            of: tools,
+            matching: find.byType(TapSurface),
+          );
           if ('${phone.name} at text scale $scale' == _toolsTooTall) {
             final body = tester.getRect(
               find.ancestor(of: tools, matching: find.byType(Scrollable)).first,
             );
             expect(tester.getSize(tools).height, greaterThan(body.height));
             expect(tester.getRect(tools).bottom, closeTo(body.bottom, 0.5));
+            for (var i = 0; i < 9; i++) {
+              await tester.ensureVisible(buttons.at(i));
+              await tester.pumpAndSettle();
+              expectInView(tester, buttons.at(i));
+            }
           } else {
             expectInView(tester, tools);
           }
-          final buttons = find.descendant(
-            of: tools,
-            matching: find.byType(TapSurface),
-          );
           expect(buttons, findsNWidgets(9));
           for (var i = 0; i < 9; i++) {
             final size = tester.getSize(buttons.at(i));
