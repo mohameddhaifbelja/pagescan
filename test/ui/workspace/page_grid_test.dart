@@ -154,6 +154,48 @@ void main() {
   );
 
   testWidgets(
+    'turning a page that is already turned never shows its old preview turned again',
+    (tester) async {
+      imageCache.clear();
+      imageCache.clearLiveImages();
+      final page = realPage(dir, 'a', quarterTurns: 1);
+      final tileImage = find.descendant(
+        of: tile('a'),
+        matching: find.byType(RawImage),
+      );
+      final box = find.descendant(
+        of: tile('a'),
+        matching: find.byType(RotatedBox),
+      );
+      Future<void> frame() async {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+        await tester.pump();
+      }
+
+      await tester.runAsync(() => previews().render(page));
+      await pumpGrid(tester, [page]);
+      for (var i = 0; i < 20; i++) {
+        await frame();
+      }
+      expect(tester.widget<RawImage>(tileImage).image!.width, 6);
+      expect(flattener.renders, hasLength(1));
+      flattener.gate = Completer<void>();
+
+      await pumpGrid(tester, [page.copyWith(quarterTurns: 2)]);
+      for (var i = 0; i < 20; i++) {
+        await frame();
+        final picture = tester.widget<RawImage>(tileImage).image!;
+        final oldPreviewTurned =
+            picture.width == 6 &&
+            tester.widget<RotatedBox>(box).quarterTurns != 0;
+        expect(oldPreviewTurned, isFalse, reason: 'frame $i');
+      }
+    },
+  );
+
+  testWidgets(
     'a page whose flat file is gone shows that its preview is unavailable',
     (tester) async {
       final semantics = tester.ensureSemantics();

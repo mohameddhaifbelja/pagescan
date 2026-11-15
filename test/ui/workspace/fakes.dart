@@ -42,14 +42,16 @@ class WritingFlattener implements PageFlattener {
       maxDimension: maxDimension,
     ));
     await gate?.future;
-    writePng(outputPath);
+    quarterTurns.isOdd
+        ? writePng(outputPath, width: 6, height: 4)
+        : writePng(outputPath);
   }
 }
 
-/// Writes a 4 x 6 white PNG to [path].
-void writePng(String path) => File(path)
+/// Writes a white PNG to [path], 4 x 6 unless sized.
+void writePng(String path, {int width = 4, int height = 6}) => File(path)
   ..parent.createSync(recursive: true)
-  ..writeAsBytesSync(img.encodePng(img.Image(width: 4, height: 6)));
+  ..writeAsBytesSync(img.encodePng(img.Image(width: width, height: height)));
 
 /// A page whose flat image is a real file under [dir].
 DocPage realPage(
