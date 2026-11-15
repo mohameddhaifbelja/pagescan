@@ -209,4 +209,55 @@ void main() {
       }
     });
   });
+
+  group('the delete confirmation with the real font', () {
+    Future<void> confirmDelete(
+      WidgetTester tester,
+      String name, {
+      required Size size,
+      required double scale,
+    }) async {
+      await tester.runAsync(loadAppFont);
+      tester.view
+        ..physicalSize = size
+        ..devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final doc = await store.create(name: name);
+      await openActions(tester, store, doc);
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a short name shows whole in the title', (tester) async {
+      await confirmDelete(
+        tester,
+        'Taxes',
+        size: const Size(320, 568),
+        scale: 2,
+      );
+      expectWhole(tester, ['Delete “Taxes”?']);
+    });
+
+    for (final (name, size, scale) in [
+      ('Annual tax return papers 202', const Size(360, 640), 1.0),
+      ('Car insurance', const Size(320, 568), 1.3),
+    ]) {
+      testWidgets('"$name" shows whole with both buttons in reach at '
+          '${size.width.toInt()} x ${size.height.toInt()}, scale $scale', (
+        tester,
+      ) async {
+        await confirmDelete(tester, name, size: size, scale: scale);
+        expect(tester.takeException(), isNull);
+        expectWhole(tester, ['Delete “$name”?']);
+        for (final label in ['Cancel', 'Delete']) {
+          final button = find.widgetWithText(TextButton, label);
+          expect(tester.getSize(button).height, greaterThanOrEqualTo(48));
+          expect(tester.getRect(button).bottom, lessThanOrEqualTo(size.height));
+          expect(button.hitTestable(), findsOneWidget);
+        }
+      });
+    }
+  });
 }

@@ -196,11 +196,7 @@ class _DeleteDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return AlertDialog(
       scrollable: true,
-      title: Text(
-        'Delete “$name”?',
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
-      ),
+      title: Text('Delete “$name”?'),
       content: const Text(
         'Its pages are removed from this phone. This cannot be undone.',
       ),
