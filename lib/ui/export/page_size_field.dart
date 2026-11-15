@@ -29,6 +29,7 @@ class PageSizeField extends StatelessWidget {
       context: context,
       backgroundColor: AppColors.surface,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => _Sheet(current: _optionOf(value)),
     );
     if (option == null || !context.mounted) return;

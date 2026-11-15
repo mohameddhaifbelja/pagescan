@@ -115,14 +115,13 @@ void main() {
       });
     }
 
-    testWidgets('on a short phone at text scale 2 the choices scroll', (
-      tester,
-    ) async {
+    /// Opens the sheet on a 320 x 568 phone at text scale 2 with a status bar [top] px tall.
+    Future<void> openOnShortPhone(WidgetTester tester, double top) async {
       await tester.runAsync(loadAppFont);
       tester.view
         ..physicalSize = const Size(320, 568)
         ..devicePixelRatio = 1
-        ..padding = const FakeViewPadding(top: 24, bottom: 48);
+        ..padding = FakeViewPadding(top: top, bottom: 48);
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -130,6 +129,22 @@ void main() {
 
       await tester.tap(find.bySemanticsLabel(RegExp('^Page size')));
       await tester.pumpAndSettle();
+    }
+
+    testWidgets('on a short phone at text scale 2 the title is below a tall '
+        'status bar', (tester) async {
+      await openOnShortPhone(tester, 48);
+
+      expect(
+        tester.getRect(find.text('Page size')).top,
+        greaterThanOrEqualTo(48),
+      );
+    });
+
+    testWidgets('on a short phone at text scale 2 the choices scroll', (
+      tester,
+    ) async {
+      await openOnShortPhone(tester, 24);
 
       expect(tester.takeException(), isNull);
       for (final option in ['Auto', 'Custom']) {
