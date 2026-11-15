@@ -14,6 +14,7 @@ import '../ui/export/export_done_screen.dart';
 import '../ui/export/export_flow.dart';
 import '../ui/export/review_export_screen.dart';
 import '../ui/library/library_screen.dart';
+import '../ui/workspace/page_tools.dart';
 import '../ui/workspace/preview_cache.dart';
 import '../ui/workspace/workspace_screen.dart';
 import 'app_services.dart';
@@ -258,7 +259,7 @@ class AppCoordinator {
           final page = doc.pages.where((p) => p.id == pageId).firstOrNull;
           final original = page?.originalPath;
           if (page == null || original == null) {
-            return _tell('Corners cannot be redone after Finish.');
+            return _tell(cornersUnavailable);
           }
           final batch = _inPlace(doc, pageId, redo: page.outline)
             ..photos.add((path: original, owned: false));

@@ -49,7 +49,7 @@ void main() {
   Future<ScanDocument> only() async => (await store.list()).single;
 
   test(
-    'the first page of a new scan creates a dated draft holding it',
+    'the first page of a new scan creates a dated document holding it',
     () async {
       final photo = photoIn(dir, 'shot');
 
@@ -61,7 +61,6 @@ void main() {
 
       final doc = await only();
       expect(doc.name, 'Scan 13 Nov');
-      expect(doc.status, DocumentStatus.draft);
       expect(doc.pageSize, const FixedPageSize(A4()));
       final page = doc.pages.single;
       expect(File(photo).existsSync(), isFalse, reason: 'moved into the store');
@@ -125,22 +124,25 @@ void main() {
     expect(page.quarterTurns, 1);
   });
 
-  test('a failed flatten keeps the photo and leaves no empty draft', () async {
-    final photo = photoIn(dir, 'shot');
-    flattener.failure = const FlattenException(
-      FlattenFailure.sourceUndecodable,
-      'too big',
-    );
+  test(
+    'a failed flatten keeps the photo and leaves no empty document',
+    () async {
+      final photo = photoIn(dir, 'shot');
+      flattener.failure = const FlattenException(
+        FlattenFailure.sourceUndecodable,
+        'too big',
+      );
 
-    await expectLater(
-      save(photo, const NewDocument()),
-      throwsA(isA<FlattenException>()),
-    );
+      await expectLater(
+        save(photo, const NewDocument()),
+        throwsA(isA<FlattenException>()),
+      );
 
-    expect(File(photo).existsSync(), isTrue);
-    expect(await store.list(), isEmpty);
-    expect(dir.listSync().map((e) => e.path), [photo]);
-  });
+      expect(File(photo).existsSync(), isTrue);
+      expect(await store.list(), isEmpty);
+      expect(dir.listSync().map((e) => e.path), [photo]);
+    },
+  );
 
   test('a stale save is applied again on the stored copy', () async {
     final next = await save(photoIn(dir, 'a'), const NewDocument());

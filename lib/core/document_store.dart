@@ -13,10 +13,10 @@ abstract interface class DocumentStore {
 
   Future<ScanDocument?> get(String id);
 
-  /// Persists a new empty draft with the auto page size.
+  /// Persists a new empty document with the auto page size.
   Future<ScanDocument> create({required String name});
 
-  /// Persists [document] stamped later than the stored version, then deletes every file only the stored version referenced (finishing deletes the originals); saves run one at a time and throw [StateError] for an unknown id or a stale [ScanDocument.updatedAt], so edit the returned copy or re-[get] and redo the edit.
+  /// Persists [document] stamped later than the stored version, then deletes every file only the stored version referenced (dropping originals deletes them); saves run one at a time and throw [StateError] for an unknown id or a stale [ScanDocument.updatedAt], so edit the returned copy or re-[get] and redo the edit.
   Future<ScanDocument> save(ScanDocument document);
 
   /// Deletes the document and its whole folder.

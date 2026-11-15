@@ -34,11 +34,11 @@ void main() {
     Future<ScanDocument> withPage(ScanDocument d) =>
         store.save(d.insertPageAfter(-1, pageWith('p', d.id)));
 
-    test('create stores an empty auto-size draft', () async {
+    test('create stores an empty auto-size document', () async {
       final d = await store.create(name: 'Scan');
       expect(
-        (d.name, d.status, d.pageSize, d.pages.length),
-        ('Scan', DocumentStatus.draft, const AutoPageSize(), 0),
+        (d.name, d.pageSize, d.pages.length),
+        ('Scan', const AutoPageSize(), 0),
       );
       expect((d.createdAt, d.updatedAt), (now, now));
       expect((await store.get(d.id))?.name, 'Scan');
@@ -55,10 +55,10 @@ void main() {
       expect([for (final d in await store.list()) d.name], ['a2', 'b']);
     });
 
-    test('saving a finished document deletes its original photos', () async {
+    test('saving without originals deletes the original photos', () async {
       final d = await withPage(await store.create(name: 'a'));
       final page = d.pages.single;
-      await store.save(d.finish());
+      await store.save(d.dropOriginals());
       expect(store.deletedPaths, [page.originalPath]);
     });
 
@@ -91,11 +91,11 @@ void main() {
       expect((await store.save(copy)).name, 'b');
     });
 
-    test('a stale save after finish keeps the document finished', () async {
+    test('a stale save after dropping originals keeps them dropped', () async {
       final d = await withPage(await store.create(name: 'a'));
-      await store.save(d.finish());
+      await store.save(d.dropOriginals());
       expect(store.save(d), throwsStateError);
-      expect((await store.get(d.id))?.status, DocumentStatus.finished);
+      expect((await store.get(d.id))?.pages.single.originalPath, isNull);
       expect(store.deletedPaths, [d.pages.single.originalPath]);
     });
 

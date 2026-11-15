@@ -25,7 +25,7 @@ class DocPage {
 
   final String id;
 
-  /// The captured photo; null once the document is finished.
+  /// The captured photo; null once the person has left the document.
   final String? originalPath;
   final String flatPath;
   final PageOutline outline;

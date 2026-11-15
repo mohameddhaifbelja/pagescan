@@ -54,11 +54,11 @@ void main() {
 
   Directory folderOf(String id) => Directory('${root.path}/$id');
 
-  test('create persists an empty auto-size draft', () async {
+  test('create persists an empty auto-size document', () async {
     final d = await store.create(name: 'Scan');
     expect(
-      (d.name, d.status, d.pageSize, d.pages.length, d.createdAt, d.updatedAt),
-      ('Scan', DocumentStatus.draft, const AutoPageSize(), 0, now, now),
+      (d.name, d.pageSize, d.pages.length, d.createdAt, d.updatedAt),
+      ('Scan', const AutoPageSize(), 0, now, now),
     );
     expect((await store.get(d.id))?.name, 'Scan');
     expect(await store.get('missing'), isNull);
@@ -104,9 +104,9 @@ void main() {
   });
 
   group('save deletes what the stored version no longer references', () {
-    test('finish deletes originals and keeps flattened pages', () async {
+    test('dropping originals deletes them and keeps flattened pages', () async {
       final d = await withPages(2);
-      final saved = await store.save(d.finish());
+      final saved = await store.save(d.dropOriginals());
       for (final p in d.pages) {
         expect((exists(p.originalPath), exists(p.flatPath)), (false, true));
       }
@@ -155,7 +155,7 @@ void main() {
         outline: _outline,
       );
       final saved = await store.save(d.insertPageAfter(-1, page));
-      await store.save(saved.finish());
+      await store.save(saved.dropOriginals());
       expect(exists(outside), true);
     });
 
@@ -226,7 +226,7 @@ void main() {
     final d = await withPages(1);
     now = now.add(const Duration(seconds: 1));
     await store.save(d.rename('newer'));
-    expect(store.save(d.finish()), throwsStateError);
+    expect(store.save(d.dropOriginals()), throwsStateError);
     await pumpEventQueue();
     expect(exists(d.pages.single.originalPath), true);
     expect((await store.get(d.id))?.name, 'newer');
@@ -316,14 +316,14 @@ void main() {
   );
 
   test(
-    'finish deletes originals when the root is reached by another path',
+    'dropping originals deletes them when the root is reached by another path',
     () async {
       final d = await withPages(1);
       final link = Link('${root.path}-link');
       await link.create(root.path);
       addTearDown(link.delete);
       final viaLink = FileDocumentStore(Directory(link.path), clock: () => now);
-      await viaLink.save(d.finish());
+      await viaLink.save(d.dropOriginals());
       final page = d.pages.single;
       expect((exists(page.originalPath), exists(page.flatPath)), (false, true));
     },
@@ -507,11 +507,11 @@ void main() {
     });
   });
 
-  test('sweepOrphans keeps every file of a many-page draft', () async {
+  test('sweepOrphans keeps every file of a many-page document', () async {
     final d = await withPages(4);
-    final finished = await store.save((await withPages(2)).finish());
+    final dropped = await store.save((await withPages(2)).dropOriginals());
     expect(await store.sweepOrphans(), 0);
-    for (final p in [...d.pages, ...finished.pages]) {
+    for (final p in [...d.pages, ...dropped.pages]) {
       if (p.originalPath != null) expect(exists(p.originalPath), true);
       expect(exists(p.flatPath), true);
     }

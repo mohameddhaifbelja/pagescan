@@ -3,7 +3,7 @@ sealed class PageSlot {
   const PageSlot();
 }
 
-/// A new draft, created when its first page is saved.
+/// A new document, created when its first page is saved.
 final class NewDocument extends PageSlot {
   const NewDocument();
 }

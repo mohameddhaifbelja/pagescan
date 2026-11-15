@@ -8,7 +8,7 @@ import '../widgets/tap_surface.dart';
 
 /// Why Corners is disabled on a page without its original photo.
 const cornersUnavailable =
-    'Corners can no longer be adjusted: the original photo was deleted at Finish.';
+    'Corners can be adjusted until you leave the document.';
 
 /// Row width, in unscaled text pixels, below which the tools wrap to two rows; measured with the app font.
 const _oneRowWidth = 256;

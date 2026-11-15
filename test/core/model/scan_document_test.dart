@@ -68,31 +68,12 @@ void main() {
       );
     });
 
-    test('insertPageAfter reopens a finished document for a new photo', () {
-      final finished = doc('a').finish();
-      final reopened = finished.insertPageAfter(0, page('x'));
-      expect(reopened.status, DocumentStatus.draft);
-      expect(reopened.pages.last.originalPath, '/o/x.jpg');
-      final flatOnly = page('y').copyWith(clearOriginal: true);
-      expect(
-        finished.insertPageAfter(0, flatOnly).status,
-        DocumentStatus.finished,
-      );
-    });
-
     test('replacePage swaps the page with the same id in place', () {
       final retaken = page('b').copyWith(flatPath: '/f/b2.jpg');
       final d = doc('abc').replacePage(retaken);
       expect(d.pages[1].flatPath, '/f/b2.jpg');
       expect(ids(d), 'abc');
       expect(() => d.replacePage(page('z')), throwsArgumentError);
-    });
-
-    test('replacePage reopens a finished document for a new photo', () {
-      final finished = doc('ab').finish();
-      expect(finished.replacePage(page('b')).status, DocumentStatus.draft);
-      final flatOnly = page('b').copyWith(clearOriginal: true);
-      expect(finished.replacePage(flatOnly).status, DocumentStatus.finished);
     });
 
     test('removePage and movePage reorder by id and index', () {
@@ -121,20 +102,35 @@ void main() {
       expect(d.pageSize, const FixedPageSize(A4()));
     });
 
-    test('finish drops every original and keeps the flattened pages', () {
-      final d = doc('ab').finish();
-      expect(d.status, DocumentStatus.finished);
-      expect(d.pages.map((p) => p.originalPath), everyElement(isNull));
-      expect(d.pages.map((p) => p.flatPath), ['/f/a.jpg', '/f/b.jpg']);
-    });
+    test(
+      'dropOriginals drops every original and keeps the flattened pages',
+      () {
+        final d = doc('ab').dropOriginals();
+        expect(d.pages.map((p) => p.originalPath), everyElement(isNull));
+        expect(d.pages.map((p) => p.flatPath), ['/f/a.jpg', '/f/b.jpg']);
+      },
+    );
 
     test('survives a JSON round-trip', () {
-      final d = doc('ab').finish().setPageSize(const FixedPageSize(Letter()));
+      final d = doc(
+        'ab',
+      ).dropOriginals().setPageSize(const FixedPageSize(Letter()));
       final json = jsonEncode(d.toJson());
       final decoded = ScanDocument.fromJson(
         jsonDecode(json) as Map<String, Object?>,
       );
       expect(jsonEncode(decoded.toJson()), json);
+      expect(d.toJson().containsKey('status'), isFalse);
+    });
+
+    test('reads a manifest written with the old status field', () {
+      for (final status in ['draft', 'finished']) {
+        final old = {...doc('ab').toJson(), 'status': status};
+        final decoded = ScanDocument.fromJson(
+          jsonDecode(jsonEncode(old)) as Map<String, Object?>,
+        );
+        expect(decoded.toJson(), doc('ab').toJson());
+      }
     });
 
     test('fromJson throws only FormatException on malformed input', () {
@@ -150,7 +146,6 @@ void main() {
         'missing id': (d) => d.remove('id'),
         'name not a string': (d) => d['name'] = 3,
         'bad date': (d) => d['createdAt'] = 'yesterday',
-        'unknown status': (d) => d['status'] = 'lost',
         'unknown page size': (d) => d['pageSize'] = {'kind': 'a9'},
         'pages not a list': (d) => d['pages'] = 'ab',
         'page not a map': (d) => d['pages'] = [1],

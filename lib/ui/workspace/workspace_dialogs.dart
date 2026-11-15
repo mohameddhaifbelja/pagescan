@@ -7,32 +7,6 @@ Future<String?> showRenameDialog(BuildContext context, String current) =>
       builder: (context) => _RenameDialog(current: current),
     );
 
-/// Asks whether to finish the document, explaining what Finish deletes and what stays possible.
-Future<bool> confirmFinish(BuildContext context) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: const Text('Finish this document?'),
-        content: const Text(
-          'The original photos will be deleted to save space. '
-          'Your pages stay: you can still reorder, rotate, filter, delete '
-          'and export them, but you can no longer adjust their corners.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Finish'),
-          ),
-        ],
-      ),
-    ) ??
-    false;
-
 class _RenameDialog extends StatefulWidget {
   const _RenameDialog({required this.current});
 

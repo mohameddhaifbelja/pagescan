@@ -25,11 +25,11 @@ class Harness {
   final idsAtCall = <List<String>>[];
   late ScanDocument doc;
 
-  /// Seeds a document holding pages [ids] and shows its workspace.
+  /// Seeds a document holding pages [ids], with their original photos when [originals], and shows its workspace.
   Future<void> pump(
     WidgetTester tester,
     List<String> ids, {
-    DocumentStatus status = DocumentStatus.draft,
+    bool originals = true,
   }) async {
     tester.view
       ..physicalSize = const Size(390, 844)
@@ -42,10 +42,8 @@ class Harness {
         createdAt: DateTime(2026),
         updatedAt: DateTime(2026),
         pageSize: const AutoPageSize(),
-        status: status,
         pages: [
-          for (final id in ids)
-            realPage(dir, id, withOriginal: status == DocumentStatus.draft),
+          for (final id in ids) realPage(dir, id, withOriginal: originals),
         ],
       ),
     );

@@ -5,7 +5,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pagescan/core/model/scan_document.dart';
 import 'package:pagescan/core/model/scan_filter.dart';
 
 import 'package:pagescan/ui/widgets/buttons.dart';
@@ -27,14 +26,11 @@ void main() {
 
   tearDown(() => h.dir.deleteSync(recursive: true));
 
-  testWidgets('shows the name, page count, draft pill and numbered pages', (
-    tester,
-  ) async {
+  testWidgets('shows the name, page count and numbered pages', (tester) async {
     await h.pump(tester, ['a', 'b', 'c']);
 
     expect(find.text('Rent contract'), findsOneWidget);
     expect(find.text('3 pages · saved a moment ago'), findsOneWidget);
-    expect(find.text('Draft'), findsOneWidget);
     for (final n in ['1', '2', '3']) {
       expect(find.text(n), findsOneWidget);
     }
@@ -159,28 +155,24 @@ void main() {
     );
   });
 
-  testWidgets('corners are disabled with an explanation on a finished document', (
-    tester,
-  ) async {
-    await h.pump(tester, ['a'], status: DocumentStatus.finished);
-    expect(find.text('Finished'), findsOneWidget);
-    expect(find.text('Draft'), findsNothing);
-    expect(find.text('Finish'), findsNothing);
-    await tester.tap(tile('a'));
-    await tester.pump();
+  testWidgets(
+    'corners are disabled with an explanation on a page without its original',
+    (tester) async {
+      await h.pump(tester, ['a'], originals: false);
+      await tester.tap(tile('a'));
+      await tester.pump();
 
-    await tester.tap(find.text('Corners'));
-    await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.text('Corners'));
+      await tester.pump(const Duration(seconds: 1));
 
-    expect(h.calls, isEmpty);
-    expect(
-      find.text(
-        'Corners can no longer be adjusted: the original photo was deleted at Finish.',
-      ),
-      findsOneWidget,
-    );
-    await tester.pumpAndSettle(const Duration(seconds: 2));
-  });
+      expect(h.calls, isEmpty);
+      expect(
+        find.text('Corners can be adjusted until you leave the document.'),
+        findsOneWidget,
+      );
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+    },
+  );
 
   testWidgets('reloads when another screen adds a page underneath', (
     tester,
@@ -259,43 +251,6 @@ void main() {
 
     expect((await h.stored()).name, 'Rent contract');
   });
-
-  testWidgets(
-    'finish asks first, then drops the originals and disables corners',
-    (tester) async {
-      await h.pump(tester, ['a', 'b']);
-      final originals = [for (final p in h.doc.pages) p.originalPath!];
-
-      await tester.tap(find.text('Finish'));
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining('original photos will be deleted'),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      expect((await h.stored()).status, DocumentStatus.draft);
-
-      await tester.tap(find.text('Finish'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(TextButton, 'Finish'));
-      await tester.pumpAndSettle();
-
-      final stored = await h.stored();
-      expect(stored.status, DocumentStatus.finished);
-      expect(stored.pages.every((p) => p.originalPath == null), isTrue);
-      expect(h.store.deletedPaths, unorderedEquals(originals));
-      expect(find.text('Finished'), findsOneWidget);
-      expect(find.text('Finish'), findsNothing);
-
-      await tester.tap(tile('a'));
-      await tester.pump();
-      await tester.tap(find.text('Corners'));
-      await tester.pumpAndSettle(const Duration(seconds: 2));
-      expect(h.calls, isEmpty);
-      expect((await h.stored()).pages[0].filter, ScanFilter.original);
-    },
-  );
 
   testWidgets(
     'a document deleted elsewhere leaves through onBack with a message',
@@ -626,26 +581,6 @@ void main() {
     },
   );
 
-  testWidgets('finish during the undo window saves the removal first', (
-    tester,
-  ) async {
-    await h.pump(tester, ['a', 'b']);
-    await tester.tap(tile('b'));
-    await tester.pump();
-    await tester.tap(find.text('Delete'));
-    await tester.pump();
-
-    await tester.tap(find.text('Finish'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Finish'));
-    await tester.pumpAndSettle();
-
-    final stored = await h.stored();
-    expect(stored.status, DocumentStatus.finished);
-    expect([for (final p in stored.pages) p.id], ['a']);
-    expect(find.text('Page 2 deleted'), findsNothing);
-  });
-
   testWidgets('a removal that cannot be saved shows the page again', (
     tester,
   ) async {
@@ -791,29 +726,22 @@ void main() {
     expect(find.text('Rename document'), findsOneWidget);
   });
 
-  for (final status in DocumentStatus.values) {
-    for (final width in [320.0, 360.0, 393.0, 412.0]) {
-      for (final scale in [1.0, 1.15, 1.3, 1.5, 2.0]) {
-        testWidgets(
-          'header and bottom bar of a ${status.name} document show in full '
-          'at $width px, scale $scale',
-          (tester) async {
-            await loadAppFont();
-            await h.pump(tester, ['a', 'b'], status: status);
-            phone(tester, width: width, textScale: scale);
-            await tester.pumpAndSettle();
+  for (final width in [320.0, 360.0, 393.0, 412.0]) {
+    for (final scale in [1.0, 1.15, 1.3, 1.5, 2.0]) {
+      testWidgets('header and bottom bar show in full at $width px, '
+          'scale $scale', (tester) async {
+        await loadAppFont();
+        await h.pump(tester, ['a', 'b']);
+        phone(tester, width: width, textScale: scale);
+        await tester.pumpAndSettle();
 
-            expect(tester.takeException(), isNull);
-            expectWhole(tester, [
-              'Rent contract',
-              '2 pages · saved a moment ago',
-              status == DocumentStatus.draft ? 'Draft' : 'Finished',
-              if (status == DocumentStatus.draft) 'Finish',
-              'Review and export',
-            ]);
-          },
-        );
-      }
+        expect(tester.takeException(), isNull);
+        expectWhole(tester, [
+          'Rent contract',
+          '2 pages · saved a moment ago',
+          'Review and export',
+        ]);
+      });
     }
   }
 
@@ -831,7 +759,6 @@ void main() {
     expectWhole(tester, [
       'Rent contract',
       '4 pages · saved a moment ago',
-      'Finish',
       'Review and export',
     ]);
     await tester.scrollUntilVisible(

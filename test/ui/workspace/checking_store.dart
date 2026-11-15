@@ -76,7 +76,6 @@ class CheckingStore extends InMemoryDocumentStore {
           createdAt: created.createdAt,
           updatedAt: created.updatedAt,
           pageSize: document.pageSize,
-          status: document.status,
           pages: document.pages,
         ),
       ),

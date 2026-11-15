@@ -20,9 +20,6 @@ const _systemBars = [(top: 24.0, bottom: 48.0), (top: 48.0, bottom: 48.0)];
 
 typedef SystemBars = ({double top, double bottom});
 
-/// The one phone whose tools are taller than the room over the bottom bar; they scroll, bottom edge first.
-const _toolsTooTall = '320 x 568 phone with 48/48 bars at text scale 2.0';
-
 /// Every screen with every pair of system bars, named for a test title.
 final _phones = [
   for (final width in _widths)
@@ -107,20 +104,7 @@ void main() {
             of: tools,
             matching: find.byType(TapSurface),
           );
-          if ('${phone.name} at text scale $scale' == _toolsTooTall) {
-            final body = tester.getRect(
-              find.ancestor(of: tools, matching: find.byType(Scrollable)).first,
-            );
-            expect(tester.getSize(tools).height, greaterThan(body.height));
-            expect(tester.getRect(tools).bottom, closeTo(body.bottom, 0.5));
-            for (var i = 0; i < 9; i++) {
-              await tester.ensureVisible(buttons.at(i));
-              await tester.pumpAndSettle();
-              expectInView(tester, buttons.at(i));
-            }
-          } else {
-            expectInView(tester, tools);
-          }
+          expectInView(tester, tools);
           expect(buttons, findsNWidgets(9));
           for (var i = 0; i < 9; i++) {
             final size = tester.getSize(buttons.at(i));
@@ -138,7 +122,7 @@ void main() {
   for (final phone in _phones) {
     for (final scale in [1.0, 2.0]) {
       testWidgets(
-        'on a ${phone.name} at text scale $scale the undo message sits above Finish and Review and export',
+        'on a ${phone.name} at text scale $scale the undo message sits above Review and export',
         (tester) async {
           await loadAppFont();
           await h.pump(tester, ['a', 'b', 'c']);
@@ -152,15 +136,14 @@ void main() {
           await tester.pumpAndSettle();
 
           final message = tester.getRect(find.byType(SnackBar));
-          for (final button in [
-            find.widgetWithText(TintButton, 'Finish'),
-            find.widgetWithText(PrimaryButton, 'Review and export'),
-          ]) {
-            expect(
-              message.bottom,
-              lessThanOrEqualTo(tester.getRect(button).top + 0.5),
-            );
-          }
+          final button = find.widgetWithText(
+            PrimaryButton,
+            'Review and export',
+          );
+          expect(
+            message.bottom,
+            lessThanOrEqualTo(tester.getRect(button).top + 0.5),
+          );
           await outlastUndo(tester);
         },
       );
