@@ -65,6 +65,19 @@ void main() {
     );
   });
 
+  test(
+    'fails a found page when the truth corners are not a convex quad',
+    () async {
+      const dart = [Pt(100, 200), Pt(900, 200), Pt(500, 600), Pt(500, 1800)];
+      final results = await evaluate(
+        _truth(1000, 2000, dart),
+        FakePageDetector(_detected(1000, 2000, _square)),
+      );
+      expect(results.single.pass, isFalse);
+      expect(results.single.note, 'truth corners are not a convex quad');
+    },
+  );
+
   test('compares corners in pixels of the upright photo', () async {
     final found = PageOutline(
       const Corners(

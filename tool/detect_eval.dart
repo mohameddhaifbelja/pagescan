@@ -1,9 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:opencv_dart/opencv_dart.dart' as cv;
 
 import 'package:pagescan/core/model/corners.dart';
 import 'package:pagescan/core/model/norm_point.dart';
+import 'package:pagescan/core/model/page_outline.dart';
 import 'package:pagescan/core/page_detector.dart';
 import 'package:pagescan/detect/polygon.dart';
 
@@ -50,27 +54,54 @@ typedef PhotoResult = ({
   String note,
 });
 
-/// Runs [detector] on every photo the [truthFile] lists, in the folder holding it.
+/// Bytes of row padding in a frame made from a photo, as camera planes carry.
+const _framePadding = 64;
+
+/// Runs [detector] on every photo the [truthFile] lists, in the folder holding it; with [asFrames], on each photo made into a live frame.
 Future<List<PhotoResult>> evaluate(
   File truthFile,
-  PageDetector detector,
-) async {
+  PageDetector detector, {
+  bool asFrames = false,
+}) async {
   final json = jsonDecode(truthFile.readAsStringSync()) as Map<String, Object?>;
   final tolerance = (json['tolerance'] as num?)?.toDouble() ?? defaultTolerance;
   final truths = [
     for (final p in json['photos']! as List<Object?>)
       PhotoTruth.fromJson(p! as Map<String, Object?>),
   ];
+  Future<PageOutline?> find(String path) =>
+      asFrames ? detector.detectFrame(photoFrame(path)) : detector.detect(path);
   return [
     for (final truth in truths)
       _judge(
         truth,
-        (await detector.detect(
-          '${truthFile.parent.path}/${truth.file}',
-        ))?.corners,
+        (await find('${truthFile.parent.path}/${truth.file}'))?.corners,
         tolerance,
       ),
   ];
+}
+
+/// The photo at [path] as a live frame: upright luma at a quarter of its size, each row padded by [_framePadding] bytes.
+LumaFrame photoFrame(String path) {
+  final gray = cv.imread(path, flags: cv.IMREAD_REDUCED_GRAYSCALE_4);
+  try {
+    if (gray.isEmpty) throw UnreadableImageException(path);
+    final (width, height) = (gray.cols, gray.rows);
+    final stride = width + _framePadding;
+    final bytes = Uint8List(stride * height);
+    final pixels = gray.data;
+    for (var y = 0; y < height; y++) {
+      bytes.setRange(y * stride, y * stride + width, pixels, y * width);
+    }
+    return LumaFrame(
+      bytes: bytes,
+      width: width,
+      height: height,
+      rowStride: stride,
+    );
+  } finally {
+    gray.dispose();
+  }
 }
 
 /// Judges [found] against [truth], allowing a corner miss of [tolerance] times the photo diagonal.
@@ -100,7 +131,13 @@ PhotoResult _judge(PhotoTruth truth, Corners? found, double tolerance) {
     for (final p in expected) Pt(p.x.toDouble(), p.y.toDouble()),
   ]);
   if (hull.length != 4) {
-    throw FormatException('${truth.file}: corners must form a convex quad');
+    return (
+      file: truth.file,
+      pass: false,
+      found: true,
+      worstPx: null,
+      note: 'truth corners are not a convex quad',
+    );
   }
   final pixels = startAtTopLeft(hull);
   final ordered = [
