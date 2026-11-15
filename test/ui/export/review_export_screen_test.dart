@@ -11,6 +11,7 @@ import 'package:pagescan/core/model/scan_document.dart';
 import 'package:pagescan/export/document_exporter.dart';
 import 'package:pagescan/export/export_exception.dart';
 import 'package:pagescan/testing/fakes.dart';
+import 'package:pagescan/ui/export/bar_layout.dart';
 import 'package:pagescan/ui/export/export_done_screen.dart';
 import 'package:pagescan/ui/export/export_flow.dart';
 import 'package:pagescan/ui/export/page_size_field.dart';
@@ -473,6 +474,56 @@ void main() {
         find.widgetWithText(TextButton, 'Cancel'),
       ]);
     });
+
+    testWidgets(
+      'page progress leaves a reader who scrolled up where they are',
+      (tester) async {
+        tester.view.padding = const FakeViewPadding(top: 48, bottom: 48);
+        void Function(int, int)? page;
+        export.next = (onPage) {
+          page = onPage;
+          return Completer<ExportedFiles>().future;
+        };
+        await pump(tester, screen: const Size(320, 568), textScale: 2);
+        await tester.tap(find.byType(PrimaryButton));
+        await tester.pumpAndSettle();
+        final outer = tester
+            .state<ScrollableState>(
+              find
+                  .descendant(
+                    of: find.byType(PinnedBar),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            )
+            .position;
+        expect(outer.pixels, greaterThan(0));
+        await tester.dragFrom(const Offset(160, 130), const Offset(0, 3000));
+        await tester.pumpAndSettle();
+        expect(outer.pixels, 0);
+
+        page!(1, 2);
+        await tester.pumpAndSettle();
+
+        expect(outer.pixels, 0);
+      },
+    );
+  });
+
+  testWidgets('a failure in the frame the screen leaves does not throw', (
+    tester,
+  ) async {
+    final failing = Completer<ExportedFiles>();
+    export.next = (_) => failing.future;
+    await pump(tester);
+    await tester.tap(find.byType(PrimaryButton));
+    await tester.pump();
+
+    failing.completeError(const FileSystemException('full'));
+    await tester.idle();
+    await tester.pumpWidget(const SizedBox());
+
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a share that throws a plain exception shows the error', (
