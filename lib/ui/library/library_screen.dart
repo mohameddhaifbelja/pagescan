@@ -4,18 +4,18 @@ import 'package:flutter/material.dart';
 
 import '../../core/document_store.dart';
 import '../../core/error_text.dart';
+import '../../store/document_search.dart';
 import '../../core/model/scan_document.dart';
 import '../theme/tokens.dart';
 import '../widgets/buttons.dart';
 import '../workspace/preview_cache.dart';
-import 'arrange.dart';
 import 'document_actions.dart';
 import 'document_tiles.dart';
 import 'empty_library.dart';
 import 'library_bottom_bar.dart';
 import 'library_header.dart';
 
-/// The home screen: saved documents, the latest draft to continue, search, and the scan and import actions.
+/// The home screen: saved documents, newest first, search, and the scan and import actions.
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({
     super.key,
@@ -180,39 +180,17 @@ class _LibraryScreenState extends State<LibraryScreen> {
   /// The results, under a [header] that scrolls away with them.
   Widget _results(List<ScanDocument> documents, Widget header) {
     final query = _search.text.trim();
-    final (:draft, :listed) = arrange(
-      documents,
-      query: query,
-      searching: _searchFocus.hasFocus,
-    );
+    final listed = searchDocuments(documents, query);
     final now = widget.clock();
     return CustomScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
         SliverToBoxAdapter(child: header),
-        if (draft != null)
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.s24,
-              AppSpace.s24,
-              AppSpace.s24,
-              0,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: ContinueCard(
-                document: draft,
-                now: now,
-                onOpen: _open,
-                onActions: _actions,
-                previews: widget.previews,
-              ),
-            ),
-          ),
         if (listed.isNotEmpty || query.isNotEmpty)
           SliverPadding(
             padding: EdgeInsets.fromLTRB(
               AppSpace.s24,
-              draft == null ? AppSpace.s24 : AppSpace.s32,
+              AppSpace.s24,
               AppSpace.s24,
               AppSpace.s16,
             ),

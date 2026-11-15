@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../../core/model/scan_document.dart';
@@ -16,143 +14,6 @@ typedef DocumentAction = void Function(ScanDocument document);
 String _pages(int n) => n == 1 ? '1 page' : '$n pages';
 
 String _capitalized(String s) => s[0].toUpperCase() + s.substring(1);
-
-/// The card that reopens the most recently updated draft.
-class ContinueCard extends StatelessWidget {
-  const ContinueCard({
-    super.key,
-    required this.document,
-    required this.now,
-    required this.onOpen,
-    required this.onActions,
-    this.previews,
-  });
-
-  final ScanDocument document;
-  final DateTime now;
-  final DocumentAction onOpen;
-  final DocumentAction onActions;
-
-  /// Renders the first page with its filter when set.
-  final PreviewCache? previews;
-
-  @override
-  Widget build(BuildContext context) {
-    final date = relativeDate(document.updatedAt, now);
-    final pages = _pages(document.pages.length);
-    final text = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: AppSpace.s4,
-      children: [
-        Text(
-          'Continue your draft',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppType.captionStrong.copyWith(color: AppColors.accent),
-        ),
-        Text(
-          document.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppType.title.copyWith(color: AppColors.ink),
-        ),
-        Text(
-          'Draft · $pages · $date',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: AppType.bodySmall.copyWith(color: AppColors.inkMuted),
-        ),
-      ],
-    );
-    return _DocumentButton(
-      label: 'Continue your draft, ${document.name}, $pages, $date',
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: AppRadius.r24,
-        boxShadow: AppShadows.raised,
-      ),
-      onTap: () => onOpen(document),
-      onLongPress: () => onActions(document),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpace.s16),
-        child: stackRows(context)
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: AppSpace.s16,
-                children: [_PageStack(document, previews), text],
-              )
-            : Row(
-                spacing: AppSpace.s16,
-                children: [
-                  _PageStack(document, previews),
-                  Expanded(child: text),
-                  const SizedBox.square(
-                    dimension: 48,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AppColors.accentTint,
-                        borderRadius: AppRadius.r16,
-                      ),
-                      child: Icon(Icons.arrow_forward, color: AppColors.accent),
-                    ),
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
-}
-
-/// The first page in front of a tilted blank sheet, on an accent tint.
-class _PageStack extends StatelessWidget {
-  const _PageStack(this.document, this.previews);
-
-  final ScanDocument document;
-  final PreviewCache? previews;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 88,
-      height: 104,
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          color: AppColors.accentTint,
-          borderRadius: AppRadius.r16,
-        ),
-        child: Stack(
-          children: [
-            Positioned(
-              left: 28,
-              top: 12,
-              width: 48,
-              height: 64,
-              child: Transform.rotate(
-                angle: 8 * math.pi / 180,
-                child: const DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    boxShadow: AppShadows.card,
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 16,
-              top: 20,
-              width: 52,
-              height: 68,
-              child: PageThumbnail(
-                page: document.pages.firstOrNull,
-                previews: previews,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// One document in the Recent grid: its first page, name, date and page count.
 class DocumentTile extends StatelessWidget {
@@ -228,13 +89,11 @@ class _DocumentButton extends StatelessWidget {
     required this.onTap,
     required this.onLongPress,
     required this.child,
-    this.decoration = const BoxDecoration(borderRadius: AppRadius.r16),
   });
 
   final String label;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
-  final BoxDecoration decoration;
   final Widget child;
 
   @override
@@ -243,7 +102,7 @@ class _DocumentButton extends StatelessWidget {
       child: Semantics(
         onLongPressHint: 'Rename or delete',
         child: TapSurface(
-          decoration: decoration,
+          decoration: const BoxDecoration(borderRadius: AppRadius.r16),
           onPressed: onTap,
           onLongPress: onLongPress,
           semanticLabel: label,

@@ -8,7 +8,7 @@ Future<Shelf> seeded() async {
   await shelf.seed('Car insurance', pages: 3, daysAgo: 4);
   await shelf.seed('Scarf receipt', daysAgo: 2);
   await shelf.seed('Payslip', daysAgo: 1);
-  await shelf.seed('Rent contract', pages: 5, finished: false);
+  await shelf.seed('Rent contract', pages: 5);
   return shelf;
 }
 
@@ -24,7 +24,7 @@ void main() {
     expect(find.text('Car insurance'), findsOneWidget);
     expect(find.text('Scarf receipt'), findsOneWidget);
     expect(find.text('Payslip'), findsNothing);
-    expect(find.text('Continue your draft'), findsNothing);
+    expect(find.text('Rent contract'), findsNothing);
   });
 
   testWidgets('a focused empty search shows every document, latest first', (
@@ -33,7 +33,6 @@ void main() {
     await pumpLibrary(tester, (await seeded()).store);
     await tester.tap(searchField);
     await tester.pump();
-    expect(find.text('Continue your draft'), findsNothing);
     expect(find.text('Recent'), findsOneWidget);
     expect(find.text('4 documents'), findsOneWidget);
     final x = [
@@ -51,14 +50,15 @@ void main() {
     expect(find.text('0 documents'), findsOneWidget);
   });
 
-  testWidgets('clearing the search brings the draft card back', (tester) async {
+  testWidgets('clearing the search lists every document again', (tester) async {
     await pumpLibrary(tester, (await seeded()).store);
     await tester.enterText(searchField, 'pay');
     await tester.pump();
     await tester.enterText(searchField, '');
     FocusManager.instance.primaryFocus!.unfocus();
     await tester.pump();
-    expect(find.text('Continue your draft'), findsOneWidget);
+    expect(find.text('Recent'), findsOneWidget);
+    expect(find.text('4 documents'), findsOneWidget);
   });
 
   testWidgets('long-press rename updates the library through the store', (
@@ -89,7 +89,6 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(find.text('Rent contract'), findsNothing);
-    expect(find.text('Continue your draft'), findsNothing);
     expect(find.text('3 documents'), findsOneWidget);
   });
 }

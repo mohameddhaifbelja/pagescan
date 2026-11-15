@@ -53,8 +53,6 @@ List<String> recordPlatform(WidgetTester tester) {
   return calls;
 }
 
-Finder card() => find.text('Continue your draft');
-
 void main() {
   testWidgets('shows a loading state until the documents arrive', (
     tester,
@@ -151,25 +149,28 @@ void main() {
     expect(find.text('Lease'), findsWidgets);
   });
 
-  testWidgets('the latest draft is offered to continue, the rest in Recent', (
+  testWidgets('every document is listed under Recent, newest first', (
     tester,
   ) async {
     final shelf = Shelf();
     await shelf.seed('Lecture notes', pages: 12, daysAgo: 11);
     await shelf.seed('Car insurance', pages: 3, daysAgo: 4);
-    await shelf.seed('Old draft', finished: false, daysAgo: 6);
     await shelf.seed('Pharmacy receipt', daysAgo: 1);
-    final rent = await shelf.seed('Rent contract', pages: 5, finished: false);
+    final rent = await shelf.seed('Rent contract', pages: 5);
     final calls = await pumpLibrary(tester, shelf.store);
 
-    expect(card(), findsOneWidget);
-    expect(find.text('Rent contract'), findsOneWidget);
     expect(find.text('Recent'), findsOneWidget);
     expect(find.text('4 documents'), findsOneWidget);
+    expect(find.text('Today · 5 pages'), findsOneWidget);
     expect(find.text('9 Nov · 3 pages'), findsOneWidget);
     expect(find.text('2 Nov · 12 pages'), findsOneWidget);
+    final y = [
+      for (final name in ['Rent contract', 'Car insurance', 'Lecture notes'])
+        tester.getTopLeft(find.text(name)).dy,
+    ];
+    expect(y, orderedEquals([...y]..sort()));
 
-    await tester.tap(card());
+    await tester.tap(find.text('Rent contract'));
     await tester.tap(find.text('Car insurance'));
     await tester.tap(find.bySemanticsLabel('Settings'));
     await tester.tap(find.text('Import'));
@@ -183,14 +184,11 @@ void main() {
     ]);
   });
 
-  testWidgets('without a draft there is no card and every document is listed', (
-    tester,
-  ) async {
+  testWidgets('without settings there is no settings button', (tester) async {
     final shelf = Shelf();
     await shelf.seed('Car insurance', pages: 3, daysAgo: 4);
     await shelf.seed('Pharmacy receipt', daysAgo: 1);
     await pumpLibrary(tester, shelf.store, settings: false);
-    expect(card(), findsNothing);
     expect(find.text('2 documents'), findsOneWidget);
     expect(find.bySemanticsLabel('Settings'), findsNothing);
   });
@@ -229,12 +227,9 @@ void main() {
       final shelf = Shelf();
       final long = 'Quarterly statement ' * 6;
       await shelf.seed(long, pages: 3, daysAgo: 2);
-      await shelf.seed('$long draft', finished: false);
       await pumpLibrary(tester, shelf.store, width: width, textScale: scale);
       expect(tester.takeException(), isNull);
       Text name(String text) => tester.widget<Text>(find.text(text));
-      expect(name('$long draft').maxLines, 1);
-      expect(name('$long draft').overflow, TextOverflow.ellipsis);
       await tester.scrollUntilVisible(
         find.text(long),
         200,

@@ -10,12 +10,9 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
 
 ## Using the app
 
-1. **Library.** The start screen lists your documents, newest first, each
-   with a preview of its first page, its date and its page count. The
-   newest draft sits on top in a **Continue your draft** card that reads
-   "Draft · 2 pages · date". The tiles under **Recent** show no badge, a
-   finished document's included; the **Draft** or **Finished** badge is on
-   the document screen. **Search by name** filters the list. Tap **Scan a
+1. **Library.** The start screen lists your documents under **Recent**,
+   newest first, each with a preview of its first page, its date and its
+   page count. **Search by name** filters the list. Tap **Scan a
    page** to take a photo, or **Import** (with no documents yet: **Or import
    a photo from your gallery**). Tap a document to open it; long-press it to
    rename or delete it.
