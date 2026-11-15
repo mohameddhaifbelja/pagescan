@@ -38,7 +38,7 @@ void main() {
     expect(lines[2], startsWith('FAIL off_by_50px.jpg: worst corner'));
     expect(
       lines.last,
-      'hit rate 2/3 = 66.7% (bar 90%: not met); wrong page found 1/3',
+      'hit rate 2/3 = 66.7% (bar 90%: not met); wrong page found 1/3; bad truth 0/3',
     );
   });
 }

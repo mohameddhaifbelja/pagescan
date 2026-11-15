@@ -104,6 +104,8 @@ LumaFrame photoFrame(String path) {
   }
 }
 
+const _badTruth = 'bad truth';
+
 /// Judges [found] against [truth], allowing a corner miss of [tolerance] times the photo diagonal.
 PhotoResult _judge(PhotoTruth truth, Corners? found, double tolerance) {
   final expected = truth.corners;
@@ -118,6 +120,25 @@ PhotoResult _judge(PhotoTruth truth, Corners? found, double tolerance) {
           : 'found a page where none is',
     );
   }
+  final hull = convexHull([
+    for (final p in expected) Pt(p.x.toDouble(), p.y.toDouble()),
+  ]);
+  final badTruth = hull.length != 4
+      ? '$_badTruth: not a convex quad'
+      : expected.any(
+          (p) => p.x < 0 || p.x > truth.width || p.y < 0 || p.y > truth.height,
+        )
+      ? '$_badTruth: corner outside the photo'
+      : null;
+  if (badTruth != null) {
+    return (
+      file: truth.file,
+      pass: false,
+      found: found != null,
+      worstPx: null,
+      note: badTruth,
+    );
+  }
   if (found == null) {
     return (
       file: truth.file,
@@ -125,18 +146,6 @@ PhotoResult _judge(PhotoTruth truth, Corners? found, double tolerance) {
       found: false,
       worstPx: null,
       note: 'no page found',
-    );
-  }
-  final hull = convexHull([
-    for (final p in expected) Pt(p.x.toDouble(), p.y.toDouble()),
-  ]);
-  if (hull.length != 4) {
-    return (
-      file: truth.file,
-      pass: false,
-      found: true,
-      worstPx: null,
-      note: 'truth corners are not a convex quad',
     );
   }
   final pixels = startAtTopLeft(hull);
@@ -174,11 +183,13 @@ PhotoResult _judge(PhotoTruth truth, Corners? found, double tolerance) {
 String report(List<PhotoResult> results) {
   final hits = results.where((r) => r.pass).length;
   final wrong = results.where((r) => r.found && !r.pass).length;
+  final bad = results.where((r) => r.note.startsWith(_badTruth)).length;
   final rate = results.isEmpty ? 0.0 : hits / results.length;
   return [
     for (final r in results) '${r.pass ? 'PASS' : 'FAIL'} ${r.file}: ${r.note}',
     'hit rate $hits/${results.length} = ${(rate * 100).toStringAsFixed(1)}% '
         '(bar ${(hitRateBar * 100).round()}%: ${rate >= hitRateBar ? 'met' : 'not met'}); '
-        'wrong page found $wrong/${results.length}',
+        'wrong page found $wrong/${results.length}; '
+        'bad truth $bad/${results.length}',
   ].join('\n');
 }

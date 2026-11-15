@@ -5,13 +5,13 @@ import 'page_lines.dart';
 import 'polygon.dart';
 
 /// A page covers at least this share of the image.
-const _minAreaShare = 0.05;
+const _minAreaShare = 0.1;
 
 /// Every corner angle of a page lies in this range, in degrees.
 const _minAngle = 45.0;
 const _maxAngle = 135.0;
 
-/// Opposite sides lie within this angle of each other, adjacent ones further apart than [_minCrossDeg].
+/// Opposite sides lie within this angle of each other, adjacent ones further apart than 50 degrees.
 final _parallel = cos(30 * pi / 180);
 final _crossing = cos(50 * pi / 180);
 
@@ -36,9 +36,6 @@ const _minThirdSupport = 0.3;
 
 /// The segments found along a side's line must add up to this share of the side: noise has no long straight runs.
 const _minLineShare = 0.2;
-
-/// A page's weakest side must have at least this support.
-const _minSupport = 0.3;
 
 /// The working image's colours, [channels] bytes per pixel, that page sides are judged on.
 class SideEvidence {
@@ -166,9 +163,14 @@ List<Pt>? bestQuad(List<Line> lines, SideEvidence evidence) {
         support(l, j, i),
         support(i, l, k),
       ];
-      if (sides.where((s) => s == _borderSupport).length > 1) continue;
+      final borders = [(k, i, j), (j, k, l), (l, j, i), (i, l, k)]
+          .where(
+            (t) =>
+                evidence._onBorder(corners[t.$1][t.$2]!, corners[t.$1][t.$3]!),
+          )
+          .length;
+      if (borders > 1) continue;
       final weakest = sides.reduce(min);
-      if (weakest < _minSupport) continue;
       final mean = sides.reduce((a, b) => a + b) / 4;
       final score = sqrt(area) * pow(weakest, 3) * mean;
       if (score > bestScore) (best, bestScore) = (ring, score);

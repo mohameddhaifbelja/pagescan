@@ -48,7 +48,10 @@ void main() {
     expect(results[1].pass, isFalse);
     expect(results[1].note, 'found a page where none is');
     expect(results[1].found, isTrue);
-    expect(report([results[1]]), endsWith('wrong page found 1/1'));
+    expect(
+      report([results[1]]),
+      endsWith('wrong page found 1/1; bad truth 0/1'),
+    );
   });
 
   test('rejects ground truth without four corners', () {
@@ -74,9 +77,39 @@ void main() {
         FakePageDetector(_detected(1000, 2000, _square)),
       );
       expect(results.single.pass, isFalse);
-      expect(results.single.note, 'truth corners are not a convex quad');
+      expect(results.single.note, 'bad truth: not a convex quad');
     },
   );
+
+  test(
+    'flags a truth corner outside the photo even when nothing is found',
+    () async {
+      const outside = [
+        Pt(100, 200),
+        Pt(1100, 200),
+        Pt(900, 1800),
+        Pt(100, 1800),
+      ];
+      final [result] = await evaluate(
+        _truth(1000, 2000, outside),
+        FakePageDetector(),
+      );
+      expect(result.pass, isFalse);
+      expect(result.note, 'bad truth: corner outside the photo');
+      expect(report([result]), endsWith('wrong page found 0/1; bad truth 1/1'));
+    },
+  );
+
+  test('keeps truth corners on the photo edge and in crossed order', () async {
+    const edge = [Pt(0, 0), Pt(1000, 0), Pt(1000, 2000), Pt(0, 2000)];
+    final crossed = [edge[0], edge[2], edge[1], edge[3]];
+    final [result] = await evaluate(
+      _truth(1000, 2000, crossed),
+      FakePageDetector(_detected(1000, 2000, edge)),
+    );
+    expect(result.note, isNot(startsWith('bad truth')));
+    expect(result.pass, isTrue);
+  });
 
   test('compares corners in pixels of the upright photo', () async {
     final found = PageOutline(
@@ -147,21 +180,18 @@ void main() {
     expect(await passes(30.5), isFalse);
   });
 
-  test(
-    'reports how many photos got a wrong page beside the hit rate',
-    () async {
-      final lines = report([
-        (file: 'a.jpg', pass: true, found: true, worstPx: 2.0, note: 'ok'),
-        (file: 'b.jpg', pass: false, found: true, worstPx: 90.0, note: 'off'),
-        (file: 'c.jpg', pass: false, found: true, worstPx: null, note: 'extra'),
-        (file: 'd.jpg', pass: false, found: false, worstPx: null, note: 'none'),
-      ]).split('\n');
-      expect(
-        lines.last,
-        'hit rate 1/4 = 25.0% (bar 90%: not met); wrong page found 2/4',
-      );
-    },
-  );
+  test('reports how many photos got a wrong page beside the hit rate', () async {
+    final lines = report([
+      (file: 'a.jpg', pass: true, found: true, worstPx: 2.0, note: 'ok'),
+      (file: 'b.jpg', pass: false, found: true, worstPx: 90.0, note: 'off'),
+      (file: 'c.jpg', pass: false, found: true, worstPx: null, note: 'extra'),
+      (file: 'd.jpg', pass: false, found: false, worstPx: null, note: 'none'),
+    ]).split('\n');
+    expect(
+      lines.last,
+      'hit rate 1/4 = 25.0% (bar 90%: not met); wrong page found 2/4; bad truth 0/4',
+    );
+  });
 
   test('passes a page turned 45 degrees whose top-left corner ties', () async {
     // Truth starts at the top corner, the found outline at the left one: a few px apart either way.

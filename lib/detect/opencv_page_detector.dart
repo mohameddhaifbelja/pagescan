@@ -71,14 +71,36 @@ PageOutline? detectLumaSync(
     small.height,
     small.stride,
   );
-  final gray = grayFromLuma(bytes, width, height, stride);
-  final color = cv.cvtColor(gray, cv.COLOR_GRAY2BGR);
   try {
-    return _traced(traced) ?? _lined(color);
+    return _traced(traced) ?? _linedLuma(bytes, width, height, stride);
   } finally {
-    for (final m in [traced, gray, color]) {
-      m.dispose();
+    traced.dispose();
+  }
+}
+
+/// The page among quads of line segments in a luma frame, shrunk to the working size before it becomes colour.
+PageOutline? _linedLuma(Uint8List bytes, int width, int height, int stride) {
+  final gray = grayFromLuma(bytes, width, height, stride);
+  try {
+    final scale = _workingSide / max(width, height);
+    final small = scale < 1
+        ? cv.resize(gray, (
+            (width * scale).round(),
+            (height * scale).round(),
+          ), interpolation: cv.INTER_AREA)
+        : gray.clone();
+    try {
+      final color = cv.cvtColor(small, cv.COLOR_GRAY2BGR);
+      try {
+        return _lined(color);
+      } finally {
+        color.dispose();
+      }
+    } finally {
+      small.dispose();
     }
+  } finally {
+    gray.dispose();
   }
 }
 
