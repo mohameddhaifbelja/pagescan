@@ -118,7 +118,7 @@ class _Sheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpace.s16),
         child: Column(
           mainAxisSize: MainAxisSize.min,

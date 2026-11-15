@@ -114,5 +114,32 @@ void main() {
         expect(p.didExceedMaxLines, isFalse);
       });
     }
+
+    testWidgets('on a short phone at text scale 2 the choices scroll', (
+      tester,
+    ) async {
+      await tester.runAsync(loadAppFont);
+      tester.view
+        ..physicalSize = const Size(320, 568)
+        ..devicePixelRatio = 1
+        ..padding = const FakeViewPadding(top: 24, bottom: 48);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpField(tester);
+
+      await tester.tap(find.bySemanticsLabel(RegExp('^Page size')));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      for (final option in ['Auto', 'Custom']) {
+        final tile = find.widgetWithText(ListTile, option);
+        await tester.ensureVisible(tile);
+        await tester.pump();
+        expect(tile.hitTestable(), findsOneWidget);
+        expect(tester.getRect(tile).top, greaterThanOrEqualTo(24));
+        expect(tester.getRect(tile).bottom, lessThanOrEqualTo(568 - 48));
+      }
+    });
   });
 }
