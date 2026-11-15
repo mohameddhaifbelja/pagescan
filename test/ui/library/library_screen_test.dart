@@ -10,6 +10,7 @@ import 'package:pagescan/ui/workspace/preview_cache.dart';
 import 'package:pagescan/testing/fakes.dart';
 
 import '../workspace/fakes.dart' show WritingFlattener, writePng;
+import 'captured_log.dart';
 import 'library_host.dart';
 
 class FailingStore extends InMemoryDocumentStore {
@@ -17,7 +18,9 @@ class FailingStore extends InMemoryDocumentStore {
 
   @override
   Future<List<ScanDocument>> list() async {
-    if (failing) throw const FileSystemException('unreadable', '/docs');
+    if (failing) {
+      throw const FileSystemException('unreadable', '/secret_zz/docs');
+    }
     return super.list();
   }
 }
@@ -125,6 +128,15 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     expect(flattener.renders.single.flatPath, flat);
     expect(flattener.renders.single.filter, ScanFilter.grayscale);
+  });
+
+  testWidgets('a failed listing logs its error type, never its path', (
+    tester,
+  ) async {
+    final logged = await capturedLog(() => pumpLibrary(tester, FailingStore()));
+    expect(logged, hasLength(1));
+    expect(logged.single, contains('FileSystemException'));
+    expect(logged.single, isNot(contains('secret_zz')));
   });
 
   testWidgets('a store that throws shows an error and retries', (tester) async {

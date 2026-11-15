@@ -8,11 +8,12 @@ import 'package:pagescan/ui/library/document_actions.dart';
 import 'package:pagescan/ui/theme/app_theme.dart';
 
 import '../app_font.dart';
+import 'captured_log.dart';
 
 class RefusingStore extends InMemoryDocumentStore {
   @override
   Future<void> delete(String id) async =>
-      throw const FileSystemException('read-only', '/docs');
+      throw const FileSystemException('read-only', '/secret_zz/file');
 }
 
 class StaleStore extends InMemoryDocumentStore {
@@ -116,6 +117,33 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Delete'));
     await tester.pumpAndSettle();
     expect(find.text('Could not delete. Try again.'), findsOneWidget);
+  });
+
+  testWidgets('a refused delete logs its error type, never its path', (
+    tester,
+  ) async {
+    final refusing = RefusingStore();
+    final doc = await refusing.create(name: 'Lease');
+    await openActions(tester, refusing, doc);
+    final logged = await capturedLog(() async {
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+      await tester.pumpAndSettle();
+    });
+    expect(logged, hasLength(1));
+    expect(logged.single, contains('FileSystemException'));
+    expect(logged.single, isNot(contains('secret_zz')));
+  });
+
+  testWidgets('a refused rename logs its error type only', (tester) async {
+    final stale = StaleStore();
+    final doc = await stale.create(name: 'Lease');
+    await openActions(tester, stale, doc);
+    final logged = await capturedLog(() => chooseRename(tester, 'Lease 2027'));
+    expect(logged, hasLength(1));
+    expect(logged.single, contains('StateError'));
+    expect(logged.single, isNot(contains('Lease')));
   });
 
   testWidgets('a rename the store refuses is reported', (tester) async {

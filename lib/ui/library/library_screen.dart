@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:developer';
 
 import 'package:flutter/material.dart';
 
 import '../../core/document_store.dart';
+import '../../core/error_text.dart';
 import '../../core/model/scan_document.dart';
 import '../theme/tokens.dart';
 import '../widgets/buttons.dart';
@@ -91,13 +91,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
     try {
       final library = await widget.store.load();
       next = _Loaded(library.documents, library.unreadable);
-    } on Exception catch (error, stack) {
-      log(
-        'listing documents failed',
-        name: 'library',
-        error: error,
-        stackTrace: stack,
-      );
+    } on Exception catch (error) {
+      debugPrint('Listing documents failed: ${describeError(error)}');
       next = _Failed();
     }
     if (!mounted || generation != _generation) return;

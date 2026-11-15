@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:developer';
 import 'dart:io';
 import 'dart:math' show Random;
 
+import 'package:flutter/foundation.dart';
+
 import '../core/document_store.dart';
+import '../core/error_text.dart';
 import '../core/model/page_size_choice.dart';
 import '../core/model/scan_document.dart';
 import '../core/page_flattener.dart';
@@ -207,7 +209,7 @@ class FileDocumentStore implements DocumentStore {
     } on PathNotFoundException {
       return const _Missing();
     } on FileSystemException catch (e) {
-      log('manifest of $folder unreadable: ${e.message}', name: 'store');
+      debugPrint('A manifest could not be read: ${describeError(e)}');
       return const _Unreadable();
     }
     try {
@@ -231,7 +233,7 @@ class FileDocumentStore implements DocumentStore {
     } on PathNotFoundException {
       return;
     } on FileSystemException catch (e) {
-      log('dropped file $path not deleted: ${e.message}', name: 'store');
+      debugPrint('A dropped file was not deleted: ${describeError(e)}');
     }
   }
 
