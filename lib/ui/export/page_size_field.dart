@@ -29,6 +29,7 @@ class PageSizeField extends StatelessWidget {
       context: context,
       backgroundColor: AppColors.surface,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => _Sheet(current: _optionOf(value)),
     );
     if (option == null || !context.mounted) return;
@@ -118,7 +119,7 @@ class _Sheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpace.s16),
         child: Column(
           mainAxisSize: MainAxisSize.min,

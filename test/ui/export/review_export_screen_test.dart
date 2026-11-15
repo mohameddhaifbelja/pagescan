@@ -17,6 +17,7 @@ import 'package:pagescan/ui/export/page_size_field.dart';
 import 'package:pagescan/ui/export/review_export_screen.dart';
 import 'package:pagescan/ui/theme/app_theme.dart';
 import 'package:pagescan/ui/widgets/buttons.dart';
+import 'package:pagescan/ui/widgets/square_icon_button.dart';
 
 import '../app_font.dart';
 import 'export_fakes.dart';
@@ -340,8 +341,10 @@ void main() {
             await expectNothingCut(tester, within: find.byType(PrimaryButton));
             await expectNothingCut(tester, within: find.byType(TintButton));
 
+            await tester.ensureVisible(find.text('Images'));
             await tester.tap(find.text('Images'));
             await tester.pump();
+            expect(find.text('Share images'), findsOneWidget);
             await expectNothingCut(tester, within: find.byType(PrimaryButton));
           },
         );
@@ -398,10 +401,77 @@ void main() {
       await tester.pumpAndSettle();
 
       final field = tester.getRect(find.byType(TextField));
-      final viewport = tester.getRect(find.byType(SingleChildScrollView));
-      expect(viewport.top, lessThanOrEqualTo(field.top));
-      expect(viewport.bottom, greaterThanOrEqualTo(field.bottom));
+      expect(field.top, greaterThanOrEqualTo(0));
+      expect(field.bottom, lessThanOrEqualTo(640 - 300));
+      expect(find.byType(TextField).hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('on a short phone at text scale 2 a failure leaves every '
+        'control within reach', (tester) async {
+      tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+      export.next = (_) async => throw const FileSystemException('disk full');
+      await pump(tester, screen: const Size(320, 568), textScale: 2);
+      shareButton(tester)!();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Try again'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      for (final control in [
+        find.byType(SquareIconButton),
+        find.byType(TextField),
+        find.text('Images'),
+        find.byType(PageSizeField),
+        find.byType(TintButton),
+        find.byType(PrimaryButton),
+        find.text('Try again'),
+      ]) {
+        await tester.ensureVisible(control);
+        await tester.pump();
+        expect(control.hitTestable(), findsOneWidget);
+        expect(tester.getRect(control).top, greaterThanOrEqualTo(24));
+        expect(tester.getRect(control).bottom, lessThanOrEqualTo(568 - 48));
+      }
+    });
+
+    /// Taps Share at text scale 2 on a [screen] with a 48 px navigation bar and expects each of [shown] whole between the system bars, with no scrolling.
+    Future<void> expectShownAfterShare(
+      WidgetTester tester,
+      Size screen,
+      double top,
+      List<Finder> shown,
+    ) async {
+      tester.view.padding = FakeViewPadding(top: top, bottom: 48);
+      await pump(tester, screen: screen, textScale: 2);
+      await tester.tap(find.byType(PrimaryButton));
+      await tester.pumpAndSettle();
+
+      for (final part in shown) {
+        final rect = tester.getRect(part);
+        expect(part.hitTestable(), findsOneWidget);
+        expect(rect.top, greaterThanOrEqualTo(top));
+        expect(rect.bottom, lessThanOrEqualTo(screen.height - 48));
+      }
+    }
+
+    testWidgets('at 360 x 640, text scale 2, a failed Share shows its message '
+        'and Try again without scrolling', (tester) async {
+      sharer.failure = const FileSystemException('full');
+
+      await expectShownAfterShare(tester, const Size(360, 640), 24, [
+        find.textContaining('Could not write the file'),
+        find.widgetWithText(TextButton, 'Try again'),
+      ]);
+    });
+
+    testWidgets('at 320 x 568, text scale 2, a started Share shows its '
+        'progress and Cancel without scrolling', (tester) async {
+      export.next = (_) => Completer<ExportedFiles>().future;
+
+      await expectShownAfterShare(tester, const Size(320, 568), 48, [
+        find.text('Getting ready'),
+        find.widgetWithText(TextButton, 'Cancel'),
+      ]);
     });
   });
 

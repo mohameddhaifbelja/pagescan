@@ -39,8 +39,12 @@ const textScales = [1.0, 1.15, 1.3, 1.5, 2.0];
 /// Text scales from 1.0 to 2.0 in 0.05 steps, for grids that decide row or column.
 final fineTextScales = [for (var i = 0; i <= 20; i++) 1 + i / 20];
 
-/// Expects no overflow, every text [within] (default: the screen) whole and inside its clips up to a scroll view, and every tap target on the screen at least 48 px.
-Future<void> expectNothingCut(WidgetTester tester, {Finder? within}) async {
+/// Expects no overflow and every text [within] (default: the screen) whole and inside its clips up to a scroll view; only a text holding [unbreakable] may break inside a word.
+void expectTextWhole(
+  WidgetTester tester, {
+  Finder? within,
+  String? unbreakable,
+}) {
   expect(tester.takeException(), isNull);
   final texts = within == null
       ? find.byType(RichText)
@@ -54,6 +58,7 @@ Future<void> expectNothingCut(WidgetTester tester, {Finder? within}) async {
       reason: '"$text" is clipped',
     );
     _expectInsideClips(p, text);
+    if (unbreakable != null && text.contains(unbreakable)) continue;
     for (final word in text.split(RegExp(r'\s+'))) {
       final painter = TextPainter(
         text: TextSpan(text: word, style: p.text.style),
@@ -68,6 +73,11 @@ Future<void> expectNothingCut(WidgetTester tester, {Finder? within}) async {
       painter.dispose();
     }
   }
+}
+
+/// Expects [expectTextWhole] of [within], and every tap target on the screen at least 48 px.
+Future<void> expectNothingCut(WidgetTester tester, {Finder? within}) async {
+  expectTextWhole(tester, within: within);
   await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
 }
 

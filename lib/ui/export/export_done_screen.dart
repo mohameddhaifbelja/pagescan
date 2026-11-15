@@ -104,10 +104,8 @@ class ExportDoneScreen extends StatelessWidget {
           children: [
             Semantics(
               header: true,
-              child: Text(
+              child: _Headline(
                 shared ? 'Shared, crisp and flat' : 'Saved to Downloads',
-                textAlign: TextAlign.center,
-                style: AppType.display.copyWith(color: AppColors.ink),
               ),
             ),
             ConstrainedBox(
@@ -139,12 +137,7 @@ class ExportDoneScreen extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: AppSpace.s4,
       children: [
-        Text(
-          title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: AppType.title.copyWith(color: AppColors.ink),
-        ),
+        Text(title, style: AppType.title.copyWith(color: AppColors.ink)),
         Text(
           detail,
           style: AppType.bodySmall.copyWith(color: AppColors.inkMuted),
@@ -205,6 +198,39 @@ class ExportDoneScreen extends StatelessWidget {
 }
 
 String _count(int n, String noun) => '$n $noun${n == 1 ? '' : 's'}';
+
+/// The headline, shrunk only as far as its longest word needs to stay whole on one line.
+class _Headline extends StatelessWidget {
+  const _Headline(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppType.display.copyWith(color: AppColors.ink);
+    final scaler = MediaQuery.textScalerOf(context);
+    return LayoutBuilder(
+      builder: (context, box) {
+        var widest = 0.0;
+        for (final word in text.split(' ')) {
+          final painter = TextPainter(
+            text: TextSpan(text: word, style: style),
+            textDirection: TextDirection.ltr,
+            textScaler: scaler,
+          )..layout();
+          widest = math.max(widest, painter.width);
+          painter.dispose();
+        }
+        final fit = math.min(1.0, box.maxWidth / widest);
+        return Text(
+          text,
+          textAlign: TextAlign.center,
+          style: style.copyWith(fontSize: style.fontSize! * fit),
+        );
+      },
+    );
+  }
+}
 
 /// A page with a check badge in a soft accent glow, from the Done mockup.
 class _DoneIllustration extends StatelessWidget {
