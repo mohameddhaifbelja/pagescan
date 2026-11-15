@@ -21,6 +21,7 @@ Future<List<String>> pump(
   ExportedFiles files = pdf,
   ExportDestination destination = ExportDestination.shared,
   double textScale = 1,
+  String fileName = 'Rent contract',
 }) async {
   final taps = <String>[];
   await tester.pumpWidget(
@@ -34,7 +35,7 @@ Future<List<String>> pump(
       theme: AppTheme.light,
       home: ExportDoneScreen(
         files: files,
-        fileName: 'Rent contract',
+        fileName: fileName,
         destination: destination,
         onShareAgain: () => taps.add('share again'),
         onScanAnother: () => taps.add('scan'),
@@ -108,12 +109,40 @@ void main() {
       WidgetTester tester,
       double width, {
       double textScale = 1,
+      ExportDestination destination = ExportDestination.shared,
+      String fileName = 'Rent contract',
     }) async {
       tester.view.physicalSize = Size(width, 640);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await pump(tester, textScale: textScale);
+      await pump(
+        tester,
+        textScale: textScale,
+        destination: destination,
+        fileName: fileName,
+      );
     }
+
+    testWidgets('a 60 character name reads in full', (tester) async {
+      const name =
+          'Rent contract for the flat on Baker Street signed March 2026';
+      await phone(tester, 360, fileName: name);
+
+      await expectNothingCut(tester, within: find.text('$name.pdf'));
+    });
+
+    testWidgets('at 320 px, text scale 2, no headline word is broken', (
+      tester,
+    ) async {
+      await phone(
+        tester,
+        320,
+        textScale: 2,
+        destination: ExportDestination.downloads,
+      );
+
+      await expectNothingCut(tester, within: find.text('Saved to Downloads'));
+    });
 
     void expectOneLine(WidgetTester tester, String text) {
       final p = tester.renderObject<RenderParagraph>(find.text(text));
