@@ -433,6 +433,46 @@ void main() {
         expect(tester.getRect(control).bottom, lessThanOrEqualTo(568 - 48));
       }
     });
+
+    /// Taps Share at text scale 2 on a [screen] with a 48 px navigation bar and expects each of [shown] whole between the system bars, with no scrolling.
+    Future<void> expectShownAfterShare(
+      WidgetTester tester,
+      Size screen,
+      double top,
+      List<Finder> shown,
+    ) async {
+      tester.view.padding = FakeViewPadding(top: top, bottom: 48);
+      await pump(tester, screen: screen, textScale: 2);
+      await tester.tap(find.byType(PrimaryButton));
+      await tester.pumpAndSettle();
+
+      for (final part in shown) {
+        final rect = tester.getRect(part);
+        expect(part.hitTestable(), findsOneWidget);
+        expect(rect.top, greaterThanOrEqualTo(top));
+        expect(rect.bottom, lessThanOrEqualTo(screen.height - 48));
+      }
+    }
+
+    testWidgets('at 360 x 640, text scale 2, a failed Share shows its message '
+        'and Try again without scrolling', (tester) async {
+      sharer.failure = const FileSystemException('full');
+
+      await expectShownAfterShare(tester, const Size(360, 640), 24, [
+        find.textContaining('Could not write the file'),
+        find.widgetWithText(TextButton, 'Try again'),
+      ]);
+    });
+
+    testWidgets('at 320 x 568, text scale 2, a started Share shows its '
+        'progress and Cancel without scrolling', (tester) async {
+      export.next = (_) => Completer<ExportedFiles>().future;
+
+      await expectShownAfterShare(tester, const Size(320, 568), 48, [
+        find.text('Getting ready'),
+        find.widgetWithText(TextButton, 'Cancel'),
+      ]);
+    });
   });
 
   testWidgets('a share that throws a plain exception shows the error', (

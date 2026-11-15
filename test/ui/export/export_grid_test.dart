@@ -9,6 +9,7 @@ import 'package:pagescan/core/model/page_size_choice.dart';
 import 'package:pagescan/core/model/scan_document.dart';
 import 'package:pagescan/export/document_exporter.dart';
 import 'package:pagescan/testing/fakes.dart';
+import 'package:pagescan/ui/export/bar_layout.dart';
 import 'package:pagescan/ui/export/export_done_screen.dart';
 import 'package:pagescan/ui/export/page_size_field.dart';
 import 'package:pagescan/ui/export/review_export_screen.dart';
@@ -214,9 +215,19 @@ Future<void> tapInView(WidgetTester tester, Finder target) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> share(WidgetTester tester) async {
-  tester.widget<PrimaryButton>(find.byType(PrimaryButton)).onPressed!();
+/// Taps Share and expects the bar it changes to show without scrolling: whole inside the safe area, or from its top where it is taller.
+Future<void> share(WidgetTester tester, Phone phone) async {
+  await tester.tap(find.byType(PrimaryButton));
   await tester.pumpAndSettle();
+  final safe = safeOf(phone);
+  final bar = tester.getRect(
+    find.ancestor(of: find.byType(FitRow), matching: find.byType(Column)).first,
+  );
+  if (bar.height > safe.height) {
+    expect(bar.top, moreOrLessEquals(safe.top, epsilon: 0.5));
+  } else {
+    expect(safe.inflate(0.5).intersect(bar), bar, reason: 'bar outside $safe');
+  }
 }
 
 Future<void> expectReviewFits(
@@ -329,21 +340,21 @@ final states = <String, Future<void> Function(WidgetTester, Phone, double)>{
       onPage!(1, 2);
       return Completer<ExportedFiles>().future;
     };
-    await share(tester);
+    await share(tester, phone);
     expect(find.text('Preparing page 1 of 2'), findsOneWidget);
     await expectReviewFits(tester, phone, more: {'Cancel': button('Cancel')});
   },
   'review while sending images': (tester, phone, _) async {
     final fakes = await pumpReview(tester, images: true);
     fakes.sharer.open = Completer<bool>();
-    await share(tester);
+    await share(tester, phone);
     expect(find.text('Opening the share sheet'), findsOneWidget);
     await expectReviewFits(tester, phone);
   },
   'review with a failure message': (tester, phone, _) async {
     final fakes = await pumpReview(tester);
     fakes.export.next = (_) async => throw const FileSystemException('full');
-    await share(tester);
+    await share(tester, phone);
     await expectReviewFits(
       tester,
       phone,

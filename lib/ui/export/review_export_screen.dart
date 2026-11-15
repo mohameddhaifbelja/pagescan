@@ -61,7 +61,9 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
     sharer: widget.sharer,
     saver: widget.saver,
     onDone: widget.onDone,
-  )..addListener(() => setState(() {}));
+  )..addListener(_onPhase);
+  final _bar = GlobalKey();
+  var _shown = ExportIdle;
   var _format = ExportFormat.pdf;
 
   /// True while a page-size save is in flight, so no export can start on a size the store may refuse.
@@ -74,6 +76,18 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
     _flow.dispose();
     _name.dispose();
     super.dispose();
+  }
+
+  /// Rebuilds, and scrolls a new progress or failure row into view where the bar scrolls with the body.
+  void _onPhase() {
+    final kind = _flow.phase.runtimeType;
+    if (kind != ExportIdle && kind != _shown) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Scrollable.ensureVisible(_bar.currentContext!);
+      });
+    }
+    _shown = kind;
+    setState(() {});
   }
 
   void _run(ExportDestination destination) => _flow.run(
@@ -129,6 +143,7 @@ class _ReviewExportScreenState extends State<ReviewExportScreen> {
               ],
             ),
             bar: Column(
+              key: _bar,
               children: [
                 ...switch (_flow.phase) {
                   ExportIdle() => const <Widget>[],
