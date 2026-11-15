@@ -15,6 +15,7 @@ import '../ui/camera/photo_importer.dart';
 import '../ui/camera/scan_camera.dart';
 import '../ui/export/export_flow.dart';
 import 'error_text.dart';
+import 'originals.dart';
 
 /// Everything the screens need from the device; tests pass fakes.
 class AppServices {
@@ -42,6 +43,7 @@ class AppServices {
       _deleteV1Leftovers(support),
     );
     await _tidy('Sweeping unused files', store.sweepOrphans());
+    await _tidy('Dropping original photos', dropLeftOriginals(store));
     final cache = await getApplicationCacheDirectory();
     final workspacePreviews = Directory('${cache.path}/previews');
     final exportPreviews = Directory('${cache.path}/export-previews');

@@ -65,6 +65,30 @@ void main() {
     expect(services.libraryPreviews.existsSync(), isTrue);
   });
 
+  test('original photos left in a document are dropped at start', () async {
+    final store = FileDocumentStore(documents);
+    final d = await store.create(name: 'Left open');
+    final original = File(store.newOriginalPath(d.id))..writeAsStringSync('x');
+    final flat = File(store.newFlatPath(d.id))..writeAsStringSync('x');
+    await store.save(
+      d.insertPageAfter(
+        -1,
+        DocPage(
+          id: 'p',
+          originalPath: original.path,
+          flatPath: flat.path,
+          outline: PageOutline(Corners.inset()),
+        ),
+      ),
+    );
+
+    final services = await AppServices.open();
+
+    final page = (await services.store.get(d.id))!.pages.single;
+    expect(page.originalPath, isNull);
+    expect((original.existsSync(), flat.existsSync()), (false, true));
+  });
+
   test('a sweep that fails is logged without paths and opens', () async {
     final kept = await FileDocumentStore(documents).create(name: 'Kept');
     final folder = '${documents.path}/${kept.id}';
