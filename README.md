@@ -17,7 +17,9 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    a photo from your gallery**). Tap a document to open it; long-press it to
    rename or delete it.
 2. **Camera.** Point the camera at the page. The outline shows as soon as a page is
-   found and stays through misses shorter than half a second. **One page** saves after one photo; **Many pages** keeps the camera
+   found and stays through misses shorter than half a second. It is drawn
+   straight and steadied: small shifts are smoothed, and a different region
+   replaces it only after three detections in a row. **One page** saves after one photo; **Many pages** keeps the camera
    open for more, and **Done** edits them one after another. The first time,
    Android asks for camera access. The shutter shows a busy state until the
    photo is taken; a second tap then takes no second photo. The flash button
@@ -301,7 +303,7 @@ three-photo example.
   same detector. It misses most on
   stacked sheets, hand-held curved pages and pages with a printed box. When
   it finds no page it shows a default outline to drag.
-- The live outline has not been tried with a real camera feed.
+- The steadied live outline has not been tried with a real camera feed.
 - There is no crash report; see What is logged.
 - Dependency versions are held back by the Dart 3.11 that ships with Flutter
   3.41.2: `image` 4.10.x, `pdf` 3.12, `camera` 0.12.0.

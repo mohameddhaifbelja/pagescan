@@ -12,6 +12,7 @@ import 'camera_controls.dart';
 import 'outline_overlay.dart';
 import 'photo_importer.dart';
 import 'scan_camera.dart';
+import 'steady_outline.dart';
 
 /// The capture screen: live page outline, one or many pages, flash and gallery import; reports events, never navigates.
 class CameraScreen extends StatefulWidget {
@@ -86,6 +87,7 @@ class _CameraScreenState extends State<CameraScreen>
 
   bool _streaming = false;
   bool _detecting = false;
+  final _live = SteadyOutline();
   PageOutline? _outline;
   int _quarterTurns = 0;
   bool _pageFound = false;
@@ -203,29 +205,35 @@ class _CameraScreenState extends State<CameraScreen>
     }
   }
 
-  void _track(PageOutline? outline, int quarterTurns) {
-    if (outline == null) {
+  void _track(PageOutline? detection, int quarterTurns) {
+    if (detection == null) {
       _loseTimer ??= Timer(_loseAfter, () => setState(_forgetPage));
       return;
     }
     _loseTimer?.cancel();
     _loseTimer = null;
+    final (:shown, :match) = _live.track(detection);
+    if (match != null) _hold(match);
+    setState(() {
+      _outline = shown;
+      _quarterTurns = quarterTurns;
+    });
+  }
+
+  /// Times how long [match] stays near where the hold began; a held-back other region never gets here.
+  void _hold(PageOutline match) {
     final anchor = _anchor;
-    if (anchor == null || !_steady(anchor, outline)) {
+    if (anchor == null || !_steady(anchor, match)) {
       _holdTimer?.cancel();
       _holdTimer = null;
     }
     if (_holdTimer?.isActive == false) _pageFound = true;
     if (!_pageFound && _holdTimer == null) {
-      _anchor = outline;
+      _anchor = match;
       _holdTimer = Timer(_holdFor, () {
         if (_loseTimer == null) setState(() => _pageFound = true);
       });
     }
-    setState(() {
-      _outline = outline;
-      _quarterTurns = quarterTurns;
-    });
   }
 
   void _forgetPage() {
@@ -233,6 +241,7 @@ class _CameraScreenState extends State<CameraScreen>
     _loseTimer?.cancel();
     _holdTimer = _loseTimer = null;
     _outline = _anchor = null;
+    _live.reset();
     _pageFound = false;
   }
 

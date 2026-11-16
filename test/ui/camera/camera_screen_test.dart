@@ -258,9 +258,58 @@ void main() {
     expect(tester.widget<PageOutlineOverlay>(overlay).outline, square(0.1));
     expect(find.text('Looking for a page'), findsOneWidget);
 
-    h.detector.outline = square(0.2);
+    h.detector.outline = square(0.11);
     await h.frame(tester);
-    expect(tester.widget<PageOutlineOverlay>(overlay).outline, square(0.2));
+    final followed = tester.widget<PageOutlineOverlay>(overlay).outline;
+    expect(followed.corners.topLeft.x, greaterThan(0.1));
+  });
+
+  testWidgets('a new page replaces the shown one on its third detection', (
+    tester,
+  ) async {
+    final h = Harness()..detector.outline = square(0.1);
+    await h.pump(tester);
+    await h.frame(tester);
+    PageOutline shown() => tester
+        .widget<PageOutlineOverlay>(find.byType(PageOutlineOverlay))
+        .outline;
+
+    h.detector.outline = square(0.25);
+    for (var i = 0; i < 2; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      await h.frame(tester);
+      expect(shown(), square(0.1));
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+    await h.frame(tester);
+    expect(shown(), square(0.25));
+  });
+
+  testWidgets('noisy hits between misses and an outlier still find the page', (
+    tester,
+  ) async {
+    final h = Harness();
+    await h.pump(tester);
+    final script = [
+      square(0.1),
+      null,
+      square(0.108),
+      square(0.3),
+      null,
+      square(0.095),
+      null,
+      square(0.104),
+    ];
+    for (final outline in script) {
+      h.detector.outline = outline;
+      await h.frame(tester);
+      final shown = tester
+          .widget<PageOutlineOverlay>(find.byType(PageOutlineOverlay))
+          .outline;
+      expect((shown.corners.topLeft.x - 0.1).abs(), lessThan(0.01));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Page found. Hold steady'), findsOneWidget);
   });
 
   testWidgets('a missed frame keeps the outline; a longer miss removes it', (
