@@ -367,7 +367,7 @@ void main() {
       shot((x, y) => grey(y < 16 ? 240 : 63), sigma: 4),
       (int x, int y) => y >= 16,
       251,
-      153,
+      147,
     ),
     (
       'dark page under a 16 px strip, slightly noisy',
