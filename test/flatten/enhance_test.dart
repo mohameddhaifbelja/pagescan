@@ -262,4 +262,26 @@ void main() {
     debugPrint('floor: blue $blue');
     expect(blue, lessThan(100));
   });
+
+  test('enhance output is pinned by checksum on two synthetic pages', () {
+    int fnv(Raster r) {
+      var h = 0x811c9dc5;
+      for (final b in r.bytes) {
+        h = ((h ^ b) * 0x01000193) & 0xffffffff;
+      }
+      return h;
+    }
+
+    final tinted = enhance(
+      _page((x, y) => _times(_content(x, y), (242, 228, 175))),
+    );
+    final shaded = enhance(
+      _page((x, y) {
+        final l = 235 - 60 * x ~/ _w;
+        final v = _isInk(x, y) ? 45 * l ~/ 255 : l;
+        return y < 12 ? (90, 70, 50) : (v, v, v + 8);
+      }),
+    );
+    expect([fnv(tinted), fnv(shaded)], [4221518959, 935422502]);
+  });
 }

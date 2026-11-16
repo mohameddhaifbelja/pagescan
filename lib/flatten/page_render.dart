@@ -203,7 +203,7 @@ Raster _sharpen(Raster rgb) {
   final luma = toGrayscale(rgb).bytes;
   final w = rgb.width;
   final h = rgb.height;
-  final out = Uint8List.fromList(rgb.bytes);
+  final out = rgb.bytes;
   for (var y = 1; y < h - 1; y++) {
     for (var x = 1; x < w - 1; x++) {
       var sum = 0;
@@ -216,7 +216,7 @@ Raster _sharpen(Raster rgb) {
       final lift = _sharpenAmount * (d - d.sign * _sharpenCore);
       final k = (y * w + x) * 3;
       for (var c = 0; c < 3; c++) {
-        out[k + c] = (rgb.bytes[k + c] + lift).round().clamp(0, 255);
+        out[k + c] = (out[k + c] + lift).round().clamp(0, 255);
       }
     }
   }
