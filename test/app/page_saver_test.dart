@@ -95,7 +95,7 @@ void main() {
   test('a retake replaces the page and keeps its id and filter', () async {
     final next = await save(photoIn(dir, 'a'), const NewDocument());
     final old = (await only()).pages.single;
-    await store.save((await only()).setFilter(old.id, ScanFilter.grayscale));
+    await store.save((await only()).setFilter(ScanFilter.grayscale));
 
     await save(photoIn(dir, 'b'), InPlaceOf(next.documentId, old.id));
 
@@ -104,6 +104,30 @@ void main() {
     expect(page.filter, ScanFilter.grayscale);
     expect(page.originalPath, isNot(old.originalPath));
     expect(store.deletedPaths, containsAll([old.originalPath, old.flatPath]));
+  });
+
+  test('a page added after a filter pick takes that filter', () async {
+    final next = await save(photoIn(dir, 'a'), const NewDocument());
+    await store.save((await only()).setFilter(ScanFilter.blackWhite));
+
+    await save(photoIn(dir, 'b'), next);
+    await save(photoIn(dir, 'c'), AfterPage(next.documentId, -1));
+
+    final pages = (await only()).pages;
+    expect(pages, hasLength(3));
+    expect(pages.map((p) => p.filter), everyElement(ScanFilter.blackWhite));
+  });
+
+  test('a retake takes the document filter, not its old page filter', () async {
+    final next = await save(photoIn(dir, 'a'), const NewDocument());
+    await save(photoIn(dir, 'b'), next);
+    final gray = (await only()).setFilter(ScanFilter.grayscale);
+    final old = gray.pages[1].copyWith(filter: ScanFilter.blackWhite);
+    await store.save(gray.replacePage(old));
+
+    await save(photoIn(dir, 'c'), InPlaceOf(next.documentId, old.id));
+
+    expect((await only()).pages[1].filter, ScanFilter.grayscale);
   });
 
   test('redone corners keep the stored original and turns', () async {

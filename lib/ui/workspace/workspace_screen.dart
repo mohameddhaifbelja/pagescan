@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../core/document_store.dart';
 import '../../core/model/doc_page.dart';
 import '../../core/model/scan_document.dart';
+import '../../core/model/scan_filter.dart';
 import '../../core/page_flattener.dart';
 import '../theme/tokens.dart';
 import '../widgets/buttons.dart';
@@ -15,10 +16,11 @@ import 'fit_or_scroll.dart';
 import 'page_grid.dart';
 import 'page_tools.dart';
 import 'preview_cache.dart';
+import 'style_picker.dart';
 import 'workspace_dialogs.dart';
 import 'workspace_header.dart';
 
-/// One document's pages to select, filter, turn, retake, reorder and delete, saved after every change.
+/// One document's style, and its pages to select, turn, retake, reorder and delete, saved after every change.
 class WorkspaceScreen extends StatefulWidget {
   const WorkspaceScreen({
     super.key,
@@ -78,6 +80,10 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
   /// Pages deleted on screen whose undo window is still open; the store keeps them, and their files, until it closes.
   final _deleting = <String>{};
+
+  /// Pages drawn so far with the style just picked; null when none are being drawn.
+  StyleProgress? _styleProgress;
+  var _styleTicket = 0;
 
   @override
   void initState() {
@@ -229,6 +235,37 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     widget.onAddPage(selected == -1 ? pages.length - 1 : selected);
   });
 
+  Future<void> _pickStyle(ScanDocument document) async {
+    final style = await showStylePicker(context, document.filter);
+    if (style == null || !mounted) return;
+    if (!await _apply((d) => d.setFilter(style)) || !mounted) return;
+    await _drawAll(style);
+  }
+
+  /// Draws every shown page with [style], counting as it goes, unless a newer pick takes over; the stored document has every page in [style] already.
+  Future<void> _drawAll(ScanFilter style) async {
+    final ticket = ++_styleTicket;
+    final pages = [
+      for (final p in _document!.pages)
+        if (!_deleting.contains(p.id)) p,
+    ];
+    var failed = 0;
+    for (var i = 0; i < pages.length; i++) {
+      setState(() => _styleProgress = (done: i, total: pages.length));
+      final drawn = await Future.sync(
+        () => _previews.render(pages[i]),
+      ).then((_) => true, onError: (Object _) => false);
+      if (!mounted || ticket != _styleTicket) return;
+      if (!drawn) failed++;
+    }
+    setState(() => _styleProgress = null);
+    if (failed > 0) {
+      _tell(
+        'Could not show ${counted(failed, 'page')} with ${styleName(style)}.',
+      );
+    }
+  }
+
   Future<void> _rename(ScanDocument document) async {
     final name = await showRenameDialog(context, document.name);
     if (name == null || name == document.name || !mounted) return;
@@ -281,6 +318,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       pageCount: pages.length,
       onBack: () => _leaveFor(widget.onBack),
       onRename: () => _rename(document),
+      onStyle: () => _pickStyle(document),
+      styleProgress: _styleProgress,
     );
     if (pages.isEmpty) {
       return Column(
@@ -314,7 +353,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       key: _toolsKey,
       child: _padded(
         selected == null
-            ? _hint('Tap a page to filter, turn, retake or delete it.')
+            ? _hint('Tap a page to turn, retake or delete it.')
             : _tools(selected, pages.indexOf(selected) + 1),
       ),
     );
@@ -338,7 +377,6 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
   Widget _tools(DocPage page, int number) => PageTools(
     page: page,
-    onFilter: (f) => _apply(onPage(page.id, (d) => d.setFilter(page.id, f))),
     onCorners: () => _leaveFor(() => widget.onRedoCorners(page.id)),
     onRetake: () => _leaveFor(() => widget.onRetake(page.id)),
     onTurnLeft: () => _apply(onPage(page.id, (d) => d.rotatePageLeft(page.id))),

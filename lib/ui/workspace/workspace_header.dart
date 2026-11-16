@@ -4,8 +4,9 @@ import '../../core/model/scan_document.dart';
 import '../theme/tokens.dart';
 import '../widgets/square_icon_button.dart';
 import '../widgets/tap_surface.dart';
+import 'style_picker.dart';
 
-/// Back button, the document name to tap for renaming and its page count and save time.
+/// Back button, the document name to tap for renaming, its page count and save time, and its style.
 class WorkspaceHeader extends StatelessWidget {
   const WorkspaceHeader({
     super.key,
@@ -13,12 +14,16 @@ class WorkspaceHeader extends StatelessWidget {
     required this.pageCount,
     required this.onBack,
     required this.onRename,
+    required this.onStyle,
+    this.styleProgress,
   });
 
   final ScanDocument document;
   final int pageCount;
   final VoidCallback onBack;
   final VoidCallback onRename;
+  final VoidCallback onStyle;
+  final StyleProgress? styleProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -29,15 +34,26 @@ class WorkspaceHeader extends StatelessWidget {
         AppSpace.s16,
         AppSpace.s24,
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         spacing: AppSpace.s12,
         children: [
-          SquareIconButton(
-            icon: Icons.chevron_left,
-            semanticLabel: 'Back to library',
-            onPressed: onBack,
+          Row(
+            spacing: AppSpace.s12,
+            children: [
+              SquareIconButton(
+                icon: Icons.chevron_left,
+                semanticLabel: 'Back to library',
+                onPressed: onBack,
+              ),
+              Expanded(child: _title()),
+            ],
           ),
-          Expanded(child: _title()),
+          StyleButton(
+            style: document.filter,
+            progress: styleProgress,
+            onPressed: onStyle,
+          ),
         ],
       ),
     );

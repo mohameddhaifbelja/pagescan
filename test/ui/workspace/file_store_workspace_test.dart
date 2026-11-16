@@ -103,7 +103,7 @@ void main() {
 
     await tester.tap(tile('a'));
     await tester.pump();
-    await tester.tap(find.text('Enhance'));
+    await pickStyle(tester, 'Enhance');
     await settle(tester);
     await tester.tap(find.text('Turn right'));
     await settle(tester);
@@ -151,7 +151,11 @@ void main() {
       if (reopened.pages.length < 3 && filesGone && previewsGone) break;
     }
     expect([for (final p in reopened.pages) p.id], ['a', 'b']);
-    expect(reopened.pages.first.filter, ScanFilter.enhance);
+    expect(reopened.filter, ScanFilter.enhance);
+    expect(reopened.pages.map((p) => p.filter), [
+      ScanFilter.enhance,
+      ScanFilter.enhance,
+    ]);
     expect(reopened.pages.first.quarterTurns, 1);
     expect(File(c.flatPath).existsSync(), isFalse);
     expect(File(c.originalPath!).existsSync(), isFalse);

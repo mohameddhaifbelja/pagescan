@@ -4,6 +4,7 @@ import 'scan_filter.dart';
 
 /// A named, ordered set of pages; every operation returns a new document and leaves [updatedAt] to the store.
 class ScanDocument {
+  /// Without [filter], the document takes its first page's filter, as a manifest from before the document filter does.
   ScanDocument({
     required this.id,
     required this.name,
@@ -11,7 +12,9 @@ class ScanDocument {
     required this.updatedAt,
     required this.pageSize,
     List<DocPage> pages = const [],
-  }) : pages = List.unmodifiable(pages);
+    ScanFilter? filter,
+  }) : pages = List.unmodifiable(pages),
+       filter = filter ?? pages.firstOrNull?.filter ?? ScanFilter.original;
 
   /// Parses what [toJson] wrote; any malformed input throws [FormatException].
   factory ScanDocument.fromJson(Map<String, Object?> json) {
@@ -32,6 +35,10 @@ class ScanDocument {
     createdAt: DateTime.parse(json['createdAt'] as String),
     updatedAt: DateTime.parse(json['updatedAt'] as String),
     pageSize: PageSizeChoice.fromJson(json['pageSize'] as Map<String, Object?>),
+    filter: switch (json['filter'] as String?) {
+      final name? => ScanFilter.values.byName(name),
+      null => null,
+    },
     pages: [
       for (final p in json['pages'] as List<Object?>)
         DocPage.fromJson(p as Map<String, Object?>),
@@ -45,13 +52,18 @@ class ScanDocument {
   final PageSizeChoice pageSize;
   final List<DocPage> pages;
 
+  /// The filter of every page, and of pages added later; a document saved before it existed keeps its pages' own filters until the next [setFilter].
+  final ScanFilter filter;
+
   /// Inserts [page] after [index] (-1 = first); page ids are unique per document, made by the caller (e.g. from the page's fresh flat file name), so a duplicate throws [ArgumentError].
   ScanDocument insertPageAfter(int index, DocPage page) {
     RangeError.checkValueInInterval(index, -1, pages.length - 1, 'index');
     if (pages.any((p) => p.id == page.id)) {
       throw ArgumentError.value(page.id, 'page.id', 'already in $id');
     }
-    return _with(pages: [...pages]..insert(index + 1, page));
+    return _with(
+      pages: [...pages]..insert(index + 1, page.copyWith(filter: filter)),
+    );
   }
 
   /// Replaces the page with [page]'s id, keeping its position.
@@ -81,8 +93,10 @@ class ScanDocument {
 
   ScanDocument rotatePageRight(String pageId) => _rotate(pageId, 1);
 
-  ScanDocument setFilter(String pageId, ScanFilter filter) =>
-      replacePage(_page(pageId).copyWith(filter: filter));
+  ScanDocument setFilter(ScanFilter filter) => _with(
+    filter: filter,
+    pages: [for (final p in pages) p.copyWith(filter: filter)],
+  );
 
   /// Drops every original photo path; saving the result deletes the photos.
   ScanDocument dropOriginals() =>
@@ -94,6 +108,7 @@ class ScanDocument {
     'createdAt': createdAt.toUtc().toIso8601String(),
     'updatedAt': updatedAt.toUtc().toIso8601String(),
     'pageSize': pageSize.toJson(),
+    'filter': filter.name,
     'pages': [for (final p in pages) p.toJson()],
   };
 
@@ -115,6 +130,7 @@ class ScanDocument {
     DateTime? updatedAt,
     PageSizeChoice? pageSize,
     List<DocPage>? pages,
+    ScanFilter? filter,
   }) => ScanDocument(
     id: id,
     name: name ?? this.name,
@@ -122,5 +138,6 @@ class ScanDocument {
     updatedAt: updatedAt ?? this.updatedAt,
     pageSize: pageSize ?? this.pageSize,
     pages: pages ?? this.pages,
+    filter: filter ?? this.filter,
   );
 }

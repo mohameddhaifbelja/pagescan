@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pagescan/core/model/scan_filter.dart';
 import 'package:pagescan/ui/widgets/buttons.dart';
 import 'package:pagescan/ui/widgets/tap_surface.dart';
 import 'package:pagescan/ui/workspace/page_tools.dart';
@@ -97,7 +98,7 @@ void main() {
           await tester.tap(tile('a'));
           await tester.pumpAndSettle();
 
-          // Tiles scrolled half off the top fail the tap-target guideline, so the chips and tools are checked on their own.
+          // Tiles scrolled half off the top fail the tap-target guideline, so the tools are checked on their own.
           expect(tester.takeException(), isNull);
           final tools = find.byType(PageTools);
           final buttons = find.descendant(
@@ -105,8 +106,8 @@ void main() {
             matching: find.byType(TapSurface),
           );
           expectInView(tester, tools);
-          expect(buttons, findsNWidgets(9));
-          for (var i = 0; i < 9; i++) {
+          expect(buttons, findsNWidgets(5));
+          for (var i = 0; i < 5; i++) {
             final size = tester.getSize(buttons.at(i));
             expect(size.shortestSide, greaterThanOrEqualTo(48));
           }
@@ -148,6 +149,36 @@ void main() {
         },
       );
     }
+  }
+
+  for (final bars in _systemBars) {
+    testWidgets(
+      'on a 720 x 1280 px screen (360 x 640) at text scale 2.0 with ${bars.top.toInt()}/${bars.bottom.toInt()} bars the style is picked with no page selected',
+      (tester) async {
+        await loadAppFont();
+        await h.pump(tester, ['a', 'b', 'c']);
+        realPhone(tester, const Size(360, 640), 2, bars);
+        await tester.pumpAndSettle();
+
+        expectInView(tester, styleButton);
+        expect(tester.getSize(styleButton).height, greaterThanOrEqualTo(48));
+        await tester.tap(styleButton);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final bw = find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('B&W'),
+        );
+        expectInView(tester, bw);
+        await tester.tap(bw);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Style: B&W'), findsOneWidget);
+        expect((await h.stored()).pages.map((p) => p.filter).toSet(), {
+          ScanFilter.blackWhite,
+        });
+      },
+    );
   }
 
   testWidgets(

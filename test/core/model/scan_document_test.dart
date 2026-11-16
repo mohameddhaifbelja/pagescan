@@ -89,17 +89,50 @@ void main() {
       expect(left.rotatePageRight('a').pages.single.quarterTurns, 0);
     });
 
-    test('rename, setFilter and setPageSize change one field', () {
-      final d = doc('ab')
-          .rename('Receipts')
-          .setFilter('b', ScanFilter.enhance)
-          .setPageSize(const FixedPageSize(A4()));
+    test('rename and setPageSize change one field', () {
+      final d = doc(
+        'ab',
+      ).rename('Receipts').setPageSize(const FixedPageSize(A4()));
       expect(d.name, 'Receipts');
-      expect(
-        [for (final p in d.pages) p.filter],
-        [ScanFilter.original, ScanFilter.enhance],
-      );
       expect(d.pageSize, const FixedPageSize(A4()));
+    });
+
+    test('setFilter sets the filter of the document and every page', () {
+      final d = doc('abc').setFilter(ScanFilter.blackWhite);
+      expect(d.filter, ScanFilter.blackWhite);
+      expect(d.pages.map((p) => p.filter), everyElement(ScanFilter.blackWhite));
+    });
+
+    test('a page added later takes the document filter', () {
+      final d = doc('ab').setFilter(ScanFilter.grayscale);
+      final added = d.insertPageAfter(0, page('x')).pages[1];
+      expect(added.filter, ScanFilter.grayscale);
+      final first = doc('').setFilter(ScanFilter.enhance);
+      expect(
+        first.insertPageAfter(-1, page('x')).pages.single.filter,
+        ScanFilter.enhance,
+      );
+    });
+
+    test('an old manifest with a filter per page keeps each page filter', () {
+      final mixed = doc(
+        'abc',
+      ).replacePage(page('b').copyWith(filter: ScanFilter.blackWhite));
+      final old = mixed.toJson()..remove('filter');
+      final decoded = ScanDocument.fromJson(
+        jsonDecode(jsonEncode(old)) as Map<String, Object?>,
+      );
+      expect(decoded.pages.map((p) => p.filter), [
+        ScanFilter.original,
+        ScanFilter.blackWhite,
+        ScanFilter.original,
+      ]);
+      expect(decoded.filter, ScanFilter.original);
+      final gray = decoded.setFilter(ScanFilter.grayscale);
+      expect(
+        gray.pages.map((p) => p.filter),
+        everyElement(ScanFilter.grayscale),
+      );
     });
 
     test(
@@ -111,16 +144,20 @@ void main() {
       },
     );
 
-    test('survives a JSON round-trip', () {
-      final d = doc(
-        'ab',
-      ).dropOriginals().setPageSize(const FixedPageSize(Letter()));
-      final json = jsonEncode(d.toJson());
-      final decoded = ScanDocument.fromJson(
-        jsonDecode(json) as Map<String, Object?>,
-      );
-      expect(jsonEncode(decoded.toJson()), json);
-      expect(d.toJson().containsKey('status'), isFalse);
+    test('survives a JSON round-trip, with no pages too', () {
+      for (final ids in ['ab', '']) {
+        final d = doc(ids)
+            .dropOriginals()
+            .setPageSize(const FixedPageSize(Letter()))
+            .setFilter(ScanFilter.enhance);
+        final json = jsonEncode(d.toJson());
+        final decoded = ScanDocument.fromJson(
+          jsonDecode(json) as Map<String, Object?>,
+        );
+        expect(jsonEncode(decoded.toJson()), json);
+        expect(decoded.filter, ScanFilter.enhance);
+        expect(d.toJson().containsKey('status'), isFalse);
+      }
     });
 
     test('reads a manifest written with the old status field', () {
@@ -150,6 +187,7 @@ void main() {
         'pages not a list': (d) => d['pages'] = 'ab',
         'page not a map': (d) => d['pages'] = [1],
         'unknown filter': (d) => firstPage(d)['filter'] = 'sepia',
+        'unknown document filter': (d) => d['filter'] = 'sepia',
         'quarter turns out of range': (d) => firstPage(d)['quarterTurns'] = 7,
         'three corners': (d) =>
             (outline(d)['corners']! as List<Object?>).removeLast(),
