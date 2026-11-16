@@ -24,13 +24,20 @@ class OpenCvPageDetector implements PageDetector {
 
   @override
   Future<PageOutline?> detectFrame(LumaFrame frame) {
-    final (bytes, width, height, stride) = (
-      frame.bytes,
+    final (width, height, stride) = (
       frame.width,
       frame.height,
       frame.rowStride,
     );
-    return Isolate.run(() => detectLumaSync(bytes, width, height, stride));
+    final plane = TransferableTypedData.fromList([frame.bytes]);
+    return Isolate.run(
+      () => detectLumaSync(
+        plane.materialize().asUint8List(),
+        width,
+        height,
+        stride,
+      ),
+    );
   }
 }
 

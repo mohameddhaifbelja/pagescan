@@ -37,9 +37,9 @@ class FakeScanCamera implements ScanCamera {
   bool get streaming => onFrame != null;
 
   /// Delivers one landscape sensor frame needing a quarter turn, as a Pixel back camera does.
-  void emit([LumaFrame? luma]) => onFrame?.call(
+  void emit() => onFrame?.call(
     CameraFrame(
-      luma ?? LumaFrame(bytes: Uint8List(8), width: 4, height: 2, rowStride: 4),
+      LumaFrame(bytes: Uint8List(8), width: 4, height: 2, rowStride: 4),
       1,
     ),
   );
@@ -95,7 +95,6 @@ class GatedDetector implements PageDetector {
   PageOutline? outline;
   Completer<void>? gate;
   int frameCalls = 0;
-  LumaFrame? lastFrame;
   bool throws = false;
 
   @override
@@ -104,7 +103,6 @@ class GatedDetector implements PageDetector {
   @override
   Future<PageOutline?> detectFrame(LumaFrame frame) async {
     frameCalls++;
-    lastFrame = frame;
     await gate?.future;
     if (throws) throw const FormatException('bad frame /secret/a.jpg');
     return outline;
@@ -168,8 +166,8 @@ class Harness {
   }
 
   /// Emits a frame, lets the detection finish, then builds its result.
-  Future<void> frame(WidgetTester tester, [LumaFrame? luma]) async {
-    camera.emit(luma);
+  Future<void> frame(WidgetTester tester) async {
+    camera.emit();
     await tester.pump();
     await tester.pump();
   }
@@ -309,36 +307,34 @@ void main() {
     expect(find.text('Page found. Hold steady'), findsOneWidget);
   });
 
-  testWidgets('the detector gets a frame shrunk to 480 by block average', (
+  testWidgets('one stray detection never reports the page as found', (
     tester,
   ) async {
-    final (width, height, stride, factor) = (1000, 600, 1008, 3);
-    int base(int bx, int by) => (bx * 7 + by * 13) % 200;
-    final bytes = Uint8List(stride * height)
-      ..fillRange(0, stride * height, 255);
-    for (var y = 0; y < height; y++) {
-      for (var x = 0; x < width; x++) {
-        bytes[y * stride + x] =
-            base(x ~/ factor, y ~/ factor) + x % factor * 10 + y % factor * 10;
-      }
-    }
-    final h = Harness();
+    final h = Harness()..detector.outline = square(0.1);
     await h.pump(tester);
-    await h.frame(
-      tester,
-      LumaFrame(bytes: bytes, width: width, height: height, rowStride: stride),
-    );
-
-    final sent = h.detector.lastFrame!;
-    expect((sent.width, sent.height, sent.rowStride), (333, 200, 333));
-    expect(sent.bytes.length, 333 * 200);
-    for (var y = 0; y < 200; y++) {
-      for (var x = 0; x < 333; x++) {
-        if (sent.bytes[y * 333 + x] != base(x, y) + 20) {
-          fail('pixel ($x, $y) is ${sent.bytes[y * 333 + x]}');
-        }
-      }
+    await h.frame(tester);
+    h.detector.outline = null;
+    for (var i = 0; i < 12; i++) {
+      await h.frame(tester);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Page found. Hold steady'), findsNothing);
     }
+  });
+
+  testWidgets('returning from a covering route shows no old outline', (
+    tester,
+  ) async {
+    final h = Harness()..detector.outline = square(0.1);
+    await h.pumpOverLibrary(tester);
+    await h.frame(tester);
+    await tester.pump(const Duration(milliseconds: 450));
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.push(MaterialPageRoute<void>(builder: (_) => const Text('editor')));
+    await tester.pumpAndSettle();
+    nav.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(PageOutlineOverlay), findsNothing);
+    expect(find.text('Looking for a page'), findsOneWidget);
   });
 
   testWidgets('draws the corner dots where the page sits on screen', (

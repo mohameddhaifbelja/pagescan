@@ -12,7 +12,6 @@ import 'camera_controls.dart';
 import 'outline_overlay.dart';
 import 'photo_importer.dart';
 import 'scan_camera.dart';
-import 'small_frame.dart';
 
 /// The capture screen: live page outline, one or many pages, flash and gallery import; reports events, never navigates.
 class CameraScreen extends StatefulWidget {
@@ -193,9 +192,7 @@ class _CameraScreenState extends State<CameraScreen>
   Future<void> _detect(CameraFrame frame) async {
     _detecting = true;
     try {
-      final outline = await widget.detector.detectFrame(
-        shrinkForDetection(frame.luma),
-      );
+      final outline = await widget.detector.detectFrame(frame.luma);
       if (mounted && _streaming) _track(outline, frame.quarterTurns);
     } on Exception catch (e) {
       if (!_detectFailed) debugPrint('Page detection failed: ${e.runtimeType}');
@@ -220,7 +217,10 @@ class _CameraScreenState extends State<CameraScreen>
     }
     if (!_pageFound && _holdTimer == null) {
       _anchor = outline;
-      _holdTimer = Timer(_holdFor, () => setState(() => _pageFound = true));
+      _holdTimer = Timer(_holdFor, () {
+        _holdTimer = null;
+        if (_loseTimer == null) setState(() => _pageFound = true);
+      });
     }
     setState(() {
       _outline = outline;
