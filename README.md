@@ -16,8 +16,8 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    page** to take a photo, or **Import** (with no documents yet: **Or import
    a photo from your gallery**). Tap a document to open it; long-press it to
    rename or delete it.
-2. **Camera.** Point the camera at the page. The outline shows when a page is
-   found. **One page** saves after one photo; **Many pages** keeps the camera
+2. **Camera.** Point the camera at the page. The outline shows as soon as a page is
+   found and stays through misses shorter than half a second. **One page** saves after one photo; **Many pages** keeps the camera
    open for more, and **Done** edits them one after another. The first time,
    Android asks for camera access. The shutter shows a busy state until the
    photo is taken; a second tap then takes no second photo. The flash button
@@ -182,6 +182,14 @@ along each side against clutter beside it, at most one side on the frame
 border) and returns null when nothing qualifies; `side_fit.dart` adds one to
 three control points to a side that bows. Calls run on a background isolate.
 
+When no traced boundary qualifies, a line search takes over:
+`page_lines.dart` finds line segments (OpenCV LSD at 512 px, the 30 longest
+after joining), and `quad_search.dart` builds four-sided shapes from
+near-parallel line pairs and the image edges and keeps the one whose sides
+separate two colours best. A shape under a tenth of the image, or with a
+corner outside 45 to 135 degrees, is dropped. Photos are read in colour;
+live frames use the brightness plane only.
+
 The package compiles OpenCV from source on the first build of each target,
 including the Linux host build that `flutter test` needs. Measured on this
 laptop: first arm64 release build 912 s, rebuild 47 s; first host test run
@@ -261,6 +269,8 @@ is 30 px on a 3072 x 4080 photo (0.00587). Then run:
 tool/flutter.sh test tool/eval_photos_test.dart --dart-define=truth=/abs/path/truth.json
 ```
 
+Add `--dart-define=frames=true` to run each photo as a live camera frame.
+
 It prints PASS or FAIL per photo with the worst corner miss in pixels, then
 the hit rate and how many photos got a wrong page (a page off by more than the
 tolerance, or one found where there is none), and fails below the 90% bar. `test/detect/fixtures/eval/` is a
@@ -284,8 +294,14 @@ three-photo example.
   document (screen polled every few seconds), took 6.9 to 10.7 s for a
   camera photo, 15.0 to 17.4 s for a retaken page and 80.6 to 84.0 s for a
   3000 x 4000 imported photo.
-- Automatic page detection was tuned on synthetic images and has seen few real
-  photos. When it finds no page it shows a default outline to drag.
+- Automatic page detection is right on about half of real photos. On 300
+  public photos with marked corners (tuning set, `3de2dfa`) it found the page
+  on 142 (47.3%) and a wrong outline on 135; as live frames, 127 (42.3%) and
+  145. A held-out 200 gave 91 (45.5%) on an earlier commit of the
+  same detector. It misses most on
+  stacked sheets, hand-held curved pages and pages with a printed box. When
+  it finds no page it shows a default outline to drag.
+- The live outline has not been tried with a real camera feed.
 - There is no crash report; see What is logged.
 - Dependency versions are held back by the Dart 3.11 that ships with Flutter
   3.41.2: `image` 4.10.x, `pdf` 3.12, `camera` 0.12.0.
