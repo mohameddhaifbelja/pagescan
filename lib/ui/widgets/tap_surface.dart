@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 
 /// A decorated tap area with a clipped ripple and button semantics.
 class TapSurface extends StatelessWidget {
@@ -36,6 +37,9 @@ class TapSurface extends StatelessWidget {
       excludeSemantics: excludeSemantics,
       onTap: excludeSemantics ? onPressed : null,
       onLongPress: excludeSemantics ? onLongPress : null,
+      customSemanticsActions: onDoubleTap == null
+          ? null
+          : {const CustomSemanticsAction(label: 'Zoom'): onDoubleTap!},
       child: DecoratedBox(
         decoration: decoration,
         child: Material(

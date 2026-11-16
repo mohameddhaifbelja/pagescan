@@ -9,8 +9,8 @@ import 'package:pagescan/core/model/scan_filter.dart';
 
 import 'package:pagescan/ui/widgets/buttons.dart';
 import 'package:pagescan/ui/widgets/paper_thumbnail.dart';
-import 'package:pagescan/ui/widgets/tap_surface.dart';
 import 'package:pagescan/ui/workspace/page_grid.dart';
+import 'package:pagescan/ui/workspace/page_tools.dart';
 import 'package:pagescan/ui/workspace/workspace_header.dart';
 import 'package:pagescan/ui/workspace/workspace_screen.dart';
 
@@ -337,12 +337,65 @@ void main() {
 
     expect(tile('cam'), findsOneWidget);
     expect(find.text('2 pages · saved a moment ago'), findsOneWidget);
-    expect(isSelected(tester, 'a'), isTrue);
+    expect(isSelected(tester, 'cam'), isTrue);
 
     await pickStyle(tester, 'Enhance');
     await tester.pump();
     expect(await h.storedIds(), ['a', 'cam']);
-    expect((await h.stored()).pages[0].filter, ScanFilter.enhance);
+    expect((await h.stored()).pages[1].filter, ScanFilter.enhance);
+  });
+
+  testWidgets('deleting the selected page hides its tools', (tester) async {
+    await h.pump(tester, ['a', 'b']);
+    await tapPage(tester, 'b');
+
+    await tester.tap(find.text('Delete'));
+    await tester.pump();
+
+    expect(find.byType(PageTools), findsNothing);
+    expect(find.text('Tap a page to edit it.'), findsOneWidget);
+    await outlastUndo(tester);
+  });
+
+  testWidgets('after Add after, the tools turn the new page, not the old one', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b', 'c']);
+    await tapPage(tester, 'b');
+    await tester.tap(find.text('Add after'));
+    await writeBehind(
+      h.store,
+      h.doc.id,
+      (d) => d.insertPageAfter(1, realPage(h.dir, 'cam')),
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('Turn left'));
+    await tester.pump();
+
+    final turns = [for (final p in (await h.stored()).pages) p.quarterTurns];
+    expect(await h.storedIds(), ['a', 'b', 'cam', 'c']);
+    expect(turns, [0, 0, 3, 0]);
+  });
+
+  testWidgets('a newer style pick stops the drawing of the older one', (
+    tester,
+  ) async {
+    await h.pump(tester, [for (var i = 0; i < 8; i++) 'p$i']);
+    tester.view.physicalSize = const Size(412, 915);
+    await tester.pumpAndSettle();
+    h.flattener.gate = Completer<void>();
+
+    await pickStyle(tester, 'Enhance');
+    await pickStyle(tester, 'Gray');
+    h.flattener.gate!.complete();
+    await tester.pumpAndSettle();
+
+    final enhanced = h.flattener.renders.where(
+      (r) => r.filter == ScanFilter.enhance,
+    );
+    expect(enhanced.length, lessThan(8));
+    await outlastUndo(tester);
   });
 
   testWidgets('an edit racing another save is re-applied, not lost', (
@@ -657,14 +710,7 @@ void main() {
     await tester.pumpAndSettle();
     await tapPage(tester, 'b');
 
-    tester
-        .widget<TapSurface>(
-          find.ancestor(
-            of: find.text('Delete'),
-            matching: find.byType(TapSurface),
-          ),
-        )
-        .onPressed!();
+    await tester.tap(find.text('Delete'));
     await tester.pump();
     tester.widget<PrimaryButton>(find.byType(PrimaryButton)).onPressed!();
     await tester.pumpAndSettle();
@@ -685,15 +731,7 @@ void main() {
       if (route.endsWith(' c')) {
         await tapPage(tester, 'c');
         final tool = route == 'corners c' ? 'Corners' : 'Retake';
-        // The undo message now lies over the tools; press the tool itself.
-        tester
-            .widget<TapSurface>(
-              find.ancestor(
-                of: find.text(tool),
-                matching: find.byType(TapSurface),
-              ),
-            )
-            .onPressed!();
+        await tester.tap(find.text(tool));
       } else {
         await tester.tap(switch (route) {
           'export' => find.text('Review and export'),

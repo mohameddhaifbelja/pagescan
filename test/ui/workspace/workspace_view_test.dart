@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'checking_store.dart';
@@ -59,6 +60,26 @@ void main() {
       expect(h.calls, isEmpty);
     });
   }
+
+  testWidgets('a screen reader can zoom a page with its Zoom action', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await h.pump(tester, ['a', 'b']);
+    final id = CustomSemanticsAction.getIdentifier(
+      const CustomSemanticsAction(label: 'Zoom'),
+    );
+
+    tester.semantics.performAction(
+      find.semantics.byLabel('Page 2 of 2'),
+      SemanticsAction.customAction,
+      args: id,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    semantics.dispose();
+  });
 
   testWidgets('a single tap selects only once a double tap is ruled out', (
     tester,

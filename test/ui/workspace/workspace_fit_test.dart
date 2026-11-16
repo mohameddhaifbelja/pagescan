@@ -150,6 +150,27 @@ void main() {
     }
   }
 
+  testWidgets(
+    'on a 412 x 915 phone a real tap on Corners works while the undo message shows',
+    (tester) async {
+      await loadAppFont();
+      await h.pump(tester, ['a', 'b', 'c']);
+      realPhone(tester, const Size(412, 915), 1, _systemBars.first);
+      await tester.pumpAndSettle();
+      await tapPage(tester, 'a');
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      await tapPage(tester, 'b');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Corners'));
+      await tester.pumpAndSettle();
+
+      expect(h.calls, ['corners b']);
+      await outlastUndo(tester);
+    },
+  );
+
   for (final screen in [const Size(360, 640), const Size(412, 915)]) {
     for (final bars in _systemBars) {
       final name =

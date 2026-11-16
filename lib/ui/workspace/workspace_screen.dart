@@ -125,7 +125,10 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         : document.pages.where((p) => !shown.contains(p.flatPath)).firstOrNull;
     setState(() {
       _document = document;
-      if (fresh != null) _revealId = fresh.id;
+      if (fresh != null) {
+        _revealId = fresh.id;
+        _selectedId = fresh.id;
+      }
     });
   }
 
@@ -306,8 +309,14 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                 ignoring: _leaving,
                 child: SafeArea(
                   top: false,
-                  child: _bottomBar(
-                    document.pages.any((p) => !_deleting.contains(p.id)),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ?_pinned(document),
+                      _bottomBar(
+                        document.pages.any((p) => !_deleting.contains(p.id)),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -315,12 +324,46 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     );
   }
 
-  /// The header and pages, with the tools for the selected page, or the way to reorder, pinned under them.
+  List<DocPage> _shown(ScanDocument document) => [
+    for (final p in document.pages)
+      if (!_deleting.contains(p.id)) p,
+  ];
+
+  /// The tools for the selected page, or the way to reorder, above the bottom bar so the undo message sits over neither.
+  Widget? _pinned(ScanDocument document) {
+    final pages = _shown(document);
+    if (pages.isEmpty) return null;
+    if (_reordering) {
+      return _strip(
+        'Hold and drag a page to move it.',
+        TintButton(
+          label: 'Done',
+          onPressed: () => setState(() => _reordering = false),
+        ),
+      );
+    }
+    final selected = pageOf(document, _selectedId);
+    if (selected != null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: AppSpace.s8),
+        child: _padded(_tools(selected, pages.indexOf(selected) + 1)),
+      );
+    }
+    return _strip(
+      'Tap a page to edit it.',
+      pages.length < 2
+          ? null
+          : TintButton(
+              label: 'Reorder',
+              icon: Icons.swap_vert,
+              onPressed: () => setState(() => _reordering = true),
+            ),
+    );
+  }
+
+  /// The header and pages, or the reorder grid.
   Widget _workspace(ScanDocument document) {
-    final pages = [
-      for (final p in document.pages)
-        if (!_deleting.contains(p.id)) p,
-    ];
+    final pages = _shown(document);
     final selected = pageOf(document, _selectedId);
     final header = WorkspaceHeader(
       document: document,
@@ -339,77 +382,41 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       );
     }
     if (_reordering) {
-      return Column(
-        children: [
-          Expanded(
-            child: SingleChildScrollView(
-              child: Column(
-                children: [
-                  header,
-                  _padded(
-                    PageGrid(
-                      pages: pages,
-                      previews: _previews,
-                      onMove: (id, before) => _apply(moveBefore(id, before)),
-                    ),
-                  ),
-                ],
+      return SingleChildScrollView(
+        child: Column(
+          children: [
+            header,
+            _padded(
+              PageGrid(
+                pages: pages,
+                previews: _previews,
+                onMove: (id, before) => _apply(moveBefore(id, before)),
               ),
             ),
-          ),
-          _strip(
-            'Hold and drag a page to move it.',
-            TintButton(
-              label: 'Done',
-              onPressed: () => setState(() => _reordering = false),
-            ),
-          ),
-        ],
+          ],
+        ),
       );
     }
-    return Column(
-      children: [
-        Expanded(
-          child: PageList(
-            header: header,
-            pages: pages,
-            selectedId: selected?.id,
-            previews: _previews,
-            onTap: _select,
-            onTapOutside: () => setState(() => _selectedId = null),
-            onDoubleTap: (id) => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    ZoomView(page: pageOf(document, id)!, previews: _previews),
-              ),
-            ),
-            revealId: ModalRoute.isCurrentOf(context) == false
-                ? null
-                : _revealId,
-            onRevealed: () => setState(() => _revealId = null),
-            footer: TintButton(
-              label: 'Add page',
-              icon: Icons.add,
-              onPressed: () => _addAfter(null),
-            ),
-          ),
+    return PageList(
+      header: header,
+      pages: pages,
+      selectedId: selected?.id,
+      previews: _previews,
+      onTap: _select,
+      onTapOutside: () => setState(() => _selectedId = null),
+      onDoubleTap: (id) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              ZoomView(page: pageOf(document, id)!, previews: _previews),
         ),
-        selected == null
-            ? _strip(
-                'Tap a page to edit it.',
-                pages.length < 2
-                    ? null
-                    : TintButton(
-                        label: 'Reorder',
-                        icon: Icons.swap_vert,
-                        onPressed: () => setState(() => _reordering = true),
-                      ),
-              )
-            : Padding(
-                padding: const EdgeInsets.only(top: AppSpace.s8),
-                child: _padded(_tools(selected, pages.indexOf(selected) + 1)),
-              ),
-      ],
+      ),
+      revealId: _revealId,
+      onRevealed: () => setState(() => _revealId = null),
+      footer: TintButton(
+        label: 'Add page',
+        icon: Icons.add,
+        onPressed: () => _addAfter(null),
+      ),
     );
   }
 

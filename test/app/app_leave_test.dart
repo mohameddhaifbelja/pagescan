@@ -149,7 +149,6 @@ void main() {
     await h.tapText(tester, 'Flatten page');
     final added = (await store.get(doc.id))!.pages[1];
     await tester.runAsync(() => precache(added.originalPath!));
-    await tapPage(tester, added.id);
     await tester.pumpAndSettle();
     await h.tapText(tester, 'Corners');
     expect(find.text('Adjust page 2'), findsOneWidget);
