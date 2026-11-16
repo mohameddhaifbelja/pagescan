@@ -206,19 +206,23 @@ class _CameraScreenState extends State<CameraScreen>
   }
 
   void _track(PageOutline? detection, int quarterTurns) {
-    if (detection == null) {
+    final tracked = detection == null ? null : _live.track(detection);
+    final match = tracked?.match;
+    if (tracked == null || match == null) {
       _loseTimer ??= Timer(_loseAfter, () => setState(_forgetPage));
+      if (tracked != null) _show(tracked.shown, quarterTurns);
       return;
     }
     _loseTimer?.cancel();
     _loseTimer = null;
-    final (:shown, :match) = _live.track(detection);
-    if (match != null) _hold(match);
-    setState(() {
-      _outline = shown;
-      _quarterTurns = quarterTurns;
-    });
+    _hold(match);
+    _show(tracked.shown, quarterTurns);
   }
+
+  void _show(PageOutline shown, int quarterTurns) => setState(() {
+    _outline = shown;
+    _quarterTurns = quarterTurns;
+  });
 
   /// Times how long [match] stays near where the hold began; a held-back other region never gets here.
   void _hold(PageOutline match) {

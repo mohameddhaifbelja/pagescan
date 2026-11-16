@@ -398,6 +398,36 @@ void main() {
     }
   });
 
+  testWidgets('other regions that never agree lose the page', (tester) async {
+    final h = Harness()..detector.outline = square(0.1);
+    await h.pump(tester);
+    for (var i = 0; i < 6; i++) {
+      await h.frame(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    for (var i = 0; i < 5; i++) {
+      h.detector.outline = i.isEven ? square(0.3) : square(0.45);
+      await h.frame(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(PageOutlineOverlay), findsNothing);
+    expect(find.text('Looking for a page'), findsOneWidget);
+  });
+
+  testWidgets('one sighting then other regions is not Page found', (
+    tester,
+  ) async {
+    final h = Harness()..detector.outline = square(0.1);
+    await h.pump(tester);
+    await h.frame(tester);
+    for (var i = 1; i <= 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      h.detector.outline = i.isEven ? square(0.3) : square(0.45);
+      await h.frame(tester);
+      if (i >= 4) expect(find.text('Page found. Hold steady'), findsNothing);
+    }
+  });
+
   testWidgets('returning from a covering route shows no old outline', (
     tester,
   ) async {
