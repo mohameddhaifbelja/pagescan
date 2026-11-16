@@ -87,6 +87,12 @@ int Function(int i)? _bandDepth(List<int> runs, int maxDepth) {
       if ((runs[at(s)] - smooth[at(s)]).abs() <= 3) agree++;
     }
     if (agree < 0.8 * (step - start)) continue;
+    final depths = [for (var s = start; s < step; s++) smooth[at(s)]];
+    // A full-length band of one even depth is print (bar, frame, rule), not desk.
+    if (step - start >= 0.9 * n &&
+        depths.reduce(math.max) - depths.reduce(math.min) <= 1) {
+      continue;
+    }
     final (from, to) = forward ? (start, step - 1) : (n - step, n - 1 - start);
     return (i) => i < from || i > to ? 0 : smooth[i] + 2;
   }

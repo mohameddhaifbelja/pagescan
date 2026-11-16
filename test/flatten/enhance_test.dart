@@ -126,8 +126,8 @@ void main() {
   final bands = <(String, Raster, bool Function(int, int))>[
     (
       'desk strip along the left side',
-      _page((x, y) => x < 14 ? desk : paper(x, y)),
-      (x, y) => x < 14,
+      _page((x, y) => x < 16 - 6 * y ~/ _h ? desk : paper(x, y)),
+      (x, y) => x < 16 - 6 * y ~/ _h,
     ),
     (
       'desk wedge along the top, 18 px to nothing',
@@ -137,8 +137,9 @@ void main() {
     (
       'shadow fading out over 16 px on the right',
       _page((x, y) {
-        if (x < _w - 16) return paper(x, y);
-        final v = 80 + 155 * (_w - 1 - x) ~/ 16;
+        final edge = 16 - 4 * y ~/ _h;
+        if (x < _w - edge) return paper(x, y);
+        final v = 80 + 155 * (_w - 1 - x) ~/ edge;
         return (v, v, v);
       }),
       (x, y) => x >= _w - 12,
@@ -192,6 +193,44 @@ void main() {
       3,
       400,
     ),
+    (
+      'header bar across the whole top',
+      _page((x, y) => y < 30 ? (40, 40, 40) : paper(x, y)),
+      300,
+      15,
+    ),
+    (
+      'frame printed on the edge',
+      _page(
+        (x, y) => x < 4 || y < 4 || x >= _w - 4 || y >= _h - 4
+            ? (20, 20, 20)
+            : paper(x, y),
+      ),
+      1,
+      400,
+    ),
+    (
+      'bar along the top away from both corners',
+      _page(
+        (x, y) => y < 30 && x >= 100 && x < 500 ? (40, 40, 40) : paper(x, y),
+      ),
+      300,
+      15,
+    ),
+    (
+      'text row 8 px deep on the left half of the top edge',
+      _page(
+        (x, y) => y < 8 && x < 300 && x % 12 < 8 ? (40, 40, 40) : paper(x, y),
+      ),
+      3,
+      3,
+    ),
+    (
+      'text row cut by the top edge',
+      _page((x, y) => y < 6 && x % 12 < 8 ? (40, 40, 40) : paper(x, y)),
+      3,
+      3,
+    ),
   ];
   for (final (name, src, x, y) in kept) {
     test('enhance keeps a $name', () {
@@ -201,4 +240,26 @@ void main() {
       expect(value, lessThan(120));
     });
   }
+
+  test('enhance caps the gain on a strongly tinted page', () {
+    final out = enhance(
+      _page((x, y) => _times(_content(x, y), (250, 235, 120))),
+    );
+    final blue = _at(out, 300, 22).$3;
+    debugPrint('gain cap: blue $blue');
+    expect(blue, inInclusiveRange(190, 235));
+  });
+
+  test('enhance leaves a page white when under 5% of it is paper', () {
+    final out = enhance(
+      _page(
+        (x, y) => y % 80 >= 30 && y % 80 < 33 && x > 60 && x < 500
+            ? (250, 220, 60)
+            : (30, 40, 80),
+      ),
+    );
+    final blue = _at(out, 300, 60).$3;
+    debugPrint('floor: blue $blue');
+    expect(blue, lessThan(100));
+  });
 }
