@@ -100,6 +100,16 @@ void main() {
     },
   );
 
+  test('does not count a found page on a bad truth as a wrong page', () async {
+    const outside = [Pt(100, 200), Pt(1100, 200), Pt(900, 1800), Pt(100, 1800)];
+    final [result] = await evaluate(
+      _truth(1000, 2000, outside),
+      FakePageDetector(_detected(1000, 2000, _square)),
+    );
+    expect(result.found, isTrue);
+    expect(report([result]), endsWith('wrong page found 0/1; bad truth 1/1'));
+  });
+
   test('keeps truth corners on the photo edge and in crossed order', () async {
     const edge = [Pt(0, 0), Pt(1000, 0), Pt(1000, 2000), Pt(0, 2000)];
     final crossed = [edge[0], edge[2], edge[1], edge[3]];

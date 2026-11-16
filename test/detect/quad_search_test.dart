@@ -76,13 +76,12 @@ void main() {
     });
 
     test('gives null for a region under a tenth of the image', () {
-      final small = [
-        _line(const Pt(90, 70), const Pt(110, 70)),
-        _line(const Pt(110, 70), const Pt(110, 90)),
-        _line(const Pt(90, 90), const Pt(110, 90)),
-        _line(const Pt(90, 70), const Pt(90, 90)),
-      ];
-      expect(bestQuad(small, _evidence()), isNull);
+      final pixels = Uint8List(_w * _h)..fillRange(0, _w * _h, 40);
+      for (var y = 60; y <= 98; y++) {
+        pixels.fillRange(y * _w + 70, y * _w + 131, 230);
+      }
+      final lines = _rect(70, 60, 130, 98);
+      expect(bestQuad(lines, SideEvidence(pixels, _w, _h, 1)), isNull);
     });
 
     test('closes a page cut by the frame with the image edge', () {
@@ -159,26 +158,64 @@ void main() {
       }
     });
 
+    for (final (name, corners) in [
+      ('under 45 degrees', [Pt(25, 15), Pt(148, 15), Pt(64, 91), Pt(8, 61)]),
+      ('over 135 degrees', [Pt(20, 20), Pt(104, 20), Pt(167, 77), Pt(60, 132)]),
+    ]) {
+      test('gives null for a quad whose only bad corner is $name', () {
+        final angles = cornerAnglesDeg(corners);
+        expect(angles.where((a) => a < 45 || a > 135), hasLength(1));
+        final sides = [
+          for (var i = 0; i < 4; i++) _line(corners[i], corners[(i + 1) % 4]),
+        ];
+        final evidence = _polygonEvidence(corners);
+        for (final lines in _orders(sides)) {
+          expect(bestQuad(lines, evidence), isNull);
+        }
+      });
+    }
+
     test('gives null for a sliver whose corner is under 45 degrees', () {
       const sliver = [Pt(110, 10), Pt(169, 112), Pt(25, 36), Pt(10, 10)];
-      final pixels = Uint8List(_w * _h)..fillRange(0, _w * _h, 40);
-      for (var y = 0; y < _h; y++) {
-        for (var x = 0; x < _w; x++) {
-          final turns = [
-            for (var i = 0; i < 4; i++)
-              (sliver[(i + 1) % 4].x - sliver[i].x) * (y - sliver[i].y) -
-                  (sliver[(i + 1) % 4].y - sliver[i].y) * (x - sliver[i].x),
-          ];
-          if (turns.every((t) => t >= 0) || turns.every((t) => t <= 0)) {
-            pixels[y * _w + x] = 230;
-          }
-        }
-      }
       final sides = [
         for (var i = 0; i < 4; i++) _line(sliver[i], sliver[(i + 1) % 4]),
       ];
-      final lines = [sides[3], sides[1], sides[0], sides[2]];
-      expect(bestQuad(lines, SideEvidence(pixels, _w, _h, 1)), isNull);
+      final evidence = _polygonEvidence(sliver);
+      for (final lines in _orders(sides)) {
+        expect(bestQuad(lines, evidence), isNull);
+      }
     });
   });
+}
+
+/// A grey image with the convex [polygon] painted bright.
+SideEvidence _polygonEvidence(List<Pt> polygon) {
+  final pixels = Uint8List(_w * _h)..fillRange(0, _w * _h, 40);
+  for (var y = 0; y < _h; y++) {
+    for (var x = 0; x < _w; x++) {
+      final turns = [
+        for (var i = 0; i < 4; i++)
+          (polygon[(i + 1) % 4].x - polygon[i].x) * (y - polygon[i].y) -
+              (polygon[(i + 1) % 4].y - polygon[i].y) * (x - polygon[i].x),
+      ];
+      if (turns.every((t) => t >= 0) || turns.every((t) => t <= 0)) {
+        pixels[y * _w + x] = 230;
+      }
+    }
+  }
+  return SideEvidence(pixels, _w, _h, 1);
+}
+
+/// Every order of [items].
+Iterable<List<T>> _orders<T>(List<T> items) sync* {
+  if (items.length <= 1) {
+    yield items;
+    return;
+  }
+  for (var i = 0; i < items.length; i++) {
+    final rest = [...items.sublist(0, i), ...items.sublist(i + 1)];
+    for (final tail in _orders(rest)) {
+      yield [items[i], ...tail];
+    }
+  }
 }

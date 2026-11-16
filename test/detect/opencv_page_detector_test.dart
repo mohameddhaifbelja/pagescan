@@ -281,6 +281,28 @@ void main() {
       expect(_cornerError(outline!, _skewed), lessThan(2 * _tolerance));
     });
 
+    test(
+      'finds a page a bright bar touches, which only the line search finds, in a padded 960x1280 frame',
+      () async {
+        const page = [
+          NormPoint(0.25, 0.2),
+          NormPoint(0.75, 0.2),
+          NormPoint(0.75, 0.8),
+          NormPoint(0.25, 0.8),
+        ];
+        final image = block(
+          scene(page, width: 960, height: 1280),
+          245,
+          x0: 0.75,
+          y0: 0.45,
+          x1: 1,
+          y1: 0.55,
+        );
+        final outline = await _detector.detectFrame(frame(image, padding: 64));
+        expect(_cornerError(outline!, page), lessThan(_tolerance));
+      },
+    );
+
     test('returns null for an empty frame', () async {
       final image = scene(const [], width: 640, height: 480);
       expect(await _detector.detectFrame(frame(image)), isNull);

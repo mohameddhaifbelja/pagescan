@@ -182,7 +182,9 @@ PhotoResult _judge(PhotoTruth truth, Corners? found, double tolerance) {
 /// One line per photo, then the hit rate against [hitRateBar] and the count of wrong pages found.
 String report(List<PhotoResult> results) {
   final hits = results.where((r) => r.pass).length;
-  final wrong = results.where((r) => r.found && !r.pass).length;
+  final wrong = results
+      .where((r) => r.found && !r.pass && !r.note.startsWith(_badTruth))
+      .length;
   final bad = results.where((r) => r.note.startsWith(_badTruth)).length;
   final rate = results.isEmpty ? 0.0 : hits / results.length;
   return [
