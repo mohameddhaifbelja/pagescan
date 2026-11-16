@@ -20,24 +20,24 @@ const _minWorkingSide = 640;
 /// The edges and boundaries one OpenCV pass finds in a grayscale image, and a copy of its pixels.
 typedef Trace = ({List<List<Pt>> boundaries, EdgeMap edges, Uint8List gray});
 
-/// Reads the photo at [path] as grayscale, upright per its EXIF tag, shrunk by the JPEG decoder; null when unreadable or a cut-short JPEG.
-cv.Mat? readGray(String path) {
+/// Reads the photo at [path] in colour, upright per its EXIF tag, shrunk by the JPEG decoder; null when unreadable or a cut-short JPEG.
+cv.Mat? readColor(String path) {
   if (_isTruncatedJpeg(path)) return null;
   for (final flags in [
-    cv.IMREAD_REDUCED_GRAYSCALE_4,
-    cv.IMREAD_REDUCED_GRAYSCALE_2,
-    cv.IMREAD_GRAYSCALE,
+    cv.IMREAD_REDUCED_COLOR_4,
+    cv.IMREAD_REDUCED_COLOR_2,
+    cv.IMREAD_COLOR,
   ]) {
-    final gray = cv.imread(path, flags: flags);
-    if (gray.isEmpty) {
-      gray.dispose();
+    final image = cv.imread(path, flags: flags);
+    if (image.isEmpty) {
+      image.dispose();
       return null;
     }
-    if (max(gray.rows, gray.cols) >= _minWorkingSide ||
-        flags == cv.IMREAD_GRAYSCALE) {
-      return gray;
+    if (max(image.rows, image.cols) >= _minWorkingSide ||
+        flags == cv.IMREAD_COLOR) {
+      return image;
     }
-    gray.dispose();
+    image.dispose();
   }
   throw StateError('unreachable');
 }

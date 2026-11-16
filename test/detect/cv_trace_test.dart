@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:opencv_dart/opencv_dart.dart' as cv;
 import 'package:pagescan/detect/cv_trace.dart';
 import 'package:pagescan/detect/polygon.dart';
 
@@ -53,32 +54,30 @@ void main() {
   setUpAll(() => _dir = Directory.systemTemp.createTempSync('cv_trace'));
   tearDownAll(() => _dir.deleteSync(recursive: true));
 
-  group('readGray', () {
+  group('readColor', () {
     test('reads a small photo at full size', () {
-      final gray = readGray(_save(_scene(), 'small'))!;
-      expect((gray.cols, gray.rows), (_w, _h));
-      gray.dispose();
+      final image = readColor(_save(_scene(), 'small'))!;
+      expect((image.cols, image.rows), (_w, _h));
+      image.dispose();
     });
 
     test('lets the decoder shrink a camera-size photo by four', () {
       final path = _save(_scene(width: 3072, height: 4080), 'big');
-      final gray = readGray(path)!;
-      expect((gray.cols, gray.rows), (768, 1020));
-      gray.dispose();
+      final image = readColor(path)!;
+      expect((image.cols, image.rows), (768, 1020));
+      image.dispose();
     });
 
     test('turns an EXIF-rotated photo upright', () {
       // Orientation 6 means the viewer rotates the stored pixels 90 degrees clockwise.
       final stored = img.copyRotate(_scene(), angle: -90)
         ..exif.imageIfd.orientation = 6;
-      final gray = readGray(_save(stored, 'rotated'))!;
-      expect((gray.cols, gray.rows), (_w, _h));
-      final topLeftOfPage = gray.at<int>(
-        (0.13 * _h).round(),
-        (0.26 * _w).round(),
-      );
+      final color = readColor(_save(stored, 'rotated'))!;
+      expect((color.cols, color.rows), (_w, _h));
+      final topLeftOfPage =
+          color.data[((0.13 * _h).round() * _w + (0.26 * _w).round()) * 3];
       expect(topLeftOfPage, greaterThan(200));
-      gray.dispose();
+      color.dispose();
     });
 
     test(
@@ -87,7 +86,7 @@ void main() {
         final bytes = img.encodeJpg(_scene());
         final cut = File('${_dir.path}/cut.jpg')
           ..writeAsBytesSync(bytes.sublist(0, (bytes.length * 0.4).round()));
-        expect(readGray(cut.path), isNull);
+        expect(readColor(cut.path), isNull);
       },
     );
 
@@ -95,9 +94,9 @@ void main() {
       final padded = File(
         '${_dir.path}/padded.jpg',
       )..writeAsBytesSync([...img.encodeJpg(_scene()), ...List.filled(512, 0)]);
-      final gray = readGray(padded.path)!;
-      expect((gray.cols, gray.rows), (_w, _h));
-      gray.dispose();
+      final image = readColor(padded.path)!;
+      expect((image.cols, image.rows), (_w, _h));
+      image.dispose();
     });
 
     group('reads a photo with data after the image, as the plain file', () {
@@ -126,10 +125,10 @@ void main() {
       };
       for (final MapEntry(key: name, value: bytes) in trailers.entries) {
         test(name, () {
-          final reference = readGray(_saveBytes(plain, 'plain'))!;
-          final gray = readGray(_saveBytes(bytes(), 'trailer'))!;
-          expect(gray.data, reference.data);
-          gray.dispose();
+          final reference = readColor(_saveBytes(plain, 'plain'))!;
+          final image = readColor(_saveBytes(bytes(), 'trailer'))!;
+          expect(image.data, reference.data);
+          image.dispose();
           reference.dispose();
         });
       }
@@ -156,7 +155,7 @@ void main() {
           0,
           (withThumbnail.length * 0.6).round(),
         );
-        expect(readGray(_saveBytes(cut, 'thumb_cut')), isNull);
+        expect(readColor(_saveBytes(cut, 'thumb_cut')), isNull);
       },
     );
 
@@ -175,10 +174,10 @@ void main() {
             ...stray,
             ...plain.sublist(app0End),
           ];
-          final reference = readGray(_saveBytes(plain, 'plain'))!;
-          final gray = readGray(_saveBytes(bytes, 'stray'))!;
-          expect(gray.data, reference.data);
-          gray.dispose();
+          final reference = readColor(_saveBytes(plain, 'plain'))!;
+          final image = readColor(_saveBytes(bytes, 'stray'))!;
+          expect(image.data, reference.data);
+          image.dispose();
           reference.dispose();
         });
       }
@@ -196,13 +195,13 @@ void main() {
         'short_app1': [0xFF, 0xD8, 0xFF, 0xE1, 0x00, 0x01, 0xFF, 0xD9],
       };
       for (final MapEntry(key: name, value: bytes) in files.entries) {
-        expect(readGray(_saveBytes(bytes, name)), isNull, reason: name);
+        expect(readColor(_saveBytes(bytes, name)), isNull, reason: name);
       }
     });
 
     test('gives null for a file that is not an image', () {
       final file = File('${_dir.path}/notes.jpg')..writeAsStringSync('text');
-      expect(readGray(file.path), isNull);
+      expect(readColor(file.path), isNull);
     });
   });
 
@@ -214,7 +213,9 @@ void main() {
   });
 
   test('traceGray finds the page edges and a boundary around them', () {
-    final gray = readGray(_save(_scene(), 'trace'))!;
+    final image = readColor(_save(_scene(), 'trace'))!;
+    final gray = cv.cvtColor(image, cv.COLOR_BGR2GRAY);
+    image.dispose();
     final trace = traceGray(gray);
     gray.dispose();
     expect(trace.edges.width, _w);

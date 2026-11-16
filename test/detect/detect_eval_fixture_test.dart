@@ -18,6 +18,18 @@ void main() {
     expect(results.last.worstPx, greaterThan(40));
   });
 
+  test('judges the fixture photos made into live frames', () async {
+    final results = await evaluate(
+      _fixture,
+      const OpenCvPageDetector(),
+      asFrames: true,
+    );
+    expect(
+      {for (final r in results) r.file: r.pass},
+      {'page.jpg': true, 'blank.jpg': true, 'off_by_50px.jpg': false},
+    );
+  });
+
   test('reports each photo and the hit rate against the bar', () async {
     final results = await evaluate(_fixture, const OpenCvPageDetector());
     final lines = report(results).split('\n');
@@ -26,7 +38,7 @@ void main() {
     expect(lines[2], startsWith('FAIL off_by_50px.jpg: worst corner'));
     expect(
       lines.last,
-      'hit rate 2/3 = 66.7% (bar 90%: not met); wrong page found 1/3',
+      'hit rate 2/3 = 66.7% (bar 90%: not met); wrong page found 1/3; bad truth 0/3',
     );
   });
 }
