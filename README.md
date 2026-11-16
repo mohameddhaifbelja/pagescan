@@ -297,7 +297,8 @@ three-photo example.
 - Automatic page detection is right on about half of real photos. On 300
   public photos with marked corners (tuning set, `3de2dfa`) it found the page
   on 142 (47.3%) and a wrong outline on 135; as live frames, 127 (42.3%) and
-  145. A held-out 200 gave 91 (45.5%) one commit earlier. It misses most on
+  145. A held-out 200 gave 91 (45.5%) on an earlier commit of the
+  same detector. It misses most on
   stacked sheets, hand-held curved pages and pages with a printed box. When
   it finds no page it shows a default outline to drag.
 - The live outline has not been tried with a real camera feed.
