@@ -51,7 +51,12 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    with **Original**, **Enhance**, **Gray** and **B&W**. Enhance evens out
    the light, makes the paper the same plain white on every page, sharpens
    the text and clears a thin dark strip of desk or shadow along an edge;
-   photos, stamps and highlights keep their colours. The style you pick
+   photos, stamps and highlights keep their colours on white or evenly tinted
+   paper. Coloured paper comes out white, and so does a tint that covers most
+   of the page, such as a shaded form or a page that is one photo. A dark
+   band that starts at a corner but does not span the whole side, a short
+   photo strip from a corner, or a rule on the very edge with text touching
+   it looks like a strip of desk and is whitened. The style you pick
    is saved for every page, pages added, retaken or imported later take it,
    and the preview, the library tile and the export all show it. While the
    pages are drawn in the new style, "Applying B&W to 3 pages" shows with a
