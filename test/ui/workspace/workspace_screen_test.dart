@@ -123,6 +123,58 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsNothing);
   });
 
+  testWidgets('a style picked while another is drawn ends in the newer one', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b', 'c']);
+    h.flattener.gate = Completer<void>();
+
+    await pickStyle(tester, 'Enhance');
+    await tester.pump();
+    await tester.pump();
+    await pickStyle(tester, 'Gray');
+    await tester.pump();
+    await tester.pump();
+    h.flattener.gate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Applying'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text('Style: Gray'), findsOneWidget);
+    final stored = await h.stored();
+    expect(
+      stored.pages.map((p) => p.filter),
+      everyElement(ScanFilter.grayscale),
+    );
+    final gray = {
+      for (final r in h.flattener.renders)
+        if (r.filter == ScanFilter.grayscale)
+          r.flatPath: r.outputPath.replaceFirst('.part.jpg', '.jpg'),
+    };
+    final shown = [
+      for (final p in stored.pages)
+        if (tile(p.id).evaluate().isNotEmpty) p,
+    ];
+    expect(shown, isNotEmpty);
+    for (final p in shown) {
+      expect(shownPath(tester, p.id), gray[p.flatPath], reason: p.id);
+    }
+  });
+
+  testWidgets('leaving while a style is drawn throws nothing', (tester) async {
+    await h.pump(tester, ['a', 'b', 'c']);
+    h.flattener.gate = Completer<void>();
+
+    await pickStyle(tester, 'B&W');
+    await tester.pump();
+    await tester.pump();
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+    h.flattener.gate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a style that fails to save leaves every page as it was', (
     tester,
   ) async {
