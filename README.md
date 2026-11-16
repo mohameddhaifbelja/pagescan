@@ -48,7 +48,10 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
 4. **Document.** Back leads to the library. The flattened pages show one below
    the other, each as wide as the screen (up to 600 dp) at its own shape,
    numbered "2 / 5". **Style**, under the name, opens a sheet
-   with **Original**, **Enhance**, **Gray** and **B&W**; the style you pick
+   with **Original**, **Enhance**, **Gray** and **B&W**. Enhance evens out
+   the light, makes the paper the same plain white on every page, sharpens
+   the text and clears a thin dark strip of desk or shadow along an edge;
+   photos, stamps and highlights keep their colours. The style you pick
    is saved for every page, pages added, retaken or imported later take it,
    and the preview, the library tile and the export all show it. While the
    pages are drawn in the new style, "Applying B&W to 3 pages" shows with a

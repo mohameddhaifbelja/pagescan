@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../core/model/scan_filter.dart';
 import '../imaging/raster.dart';
+import 'border_band.dart';
 
 /// The page as shown and exported: shrunk to fit [maxDimension] if given, filtered, then turned clockwise.
 Raster renderPage(
@@ -98,26 +99,113 @@ const _grid = 48;
 const _paperPercentile = 0.9;
 const _black = 40.0;
 const _white = 250.0;
+const _paperLuma = 200;
+const _maxPaperGain = 1.6;
+const _sharpenAmount = 1.0;
+const _sharpenCore = 4;
 
-/// Whitens the paper and deepens the ink of an RGB page, keeping its colours.
-///
-/// Divides out a smooth illumination surface fitted to the paper, then stretches
-/// [_black].. [_white] to the full range with one gain per pixel for all channels.
+/// Evens the light, maps the paper colour to white, stretches [_black].. [_white], sharpens and whitens border bands.
 Raster enhance(Raster rgb) {
   final light = _illumination(toGrayscale(rgb));
   final w = rgb.width;
   final h = rgb.height;
+  double paperAt(int x, int y) =>
+      math.max(light((x + 0.5) / w, (y + 0.5) / h), 1.0);
+  final gains = [
+    for (final c in _paperColour(rgb, paperAt))
+      math.min(255 / math.max(c, 1), _maxPaperGain),
+  ];
   final out = Uint8List(rgb.bytes.length);
   for (var y = 0; y < h; y++) {
     for (var x = 0; x < w; x++) {
-      final paper = math.max(light((x + 0.5) / w, (y + 0.5) / h), 1.0);
+      final paper = paperAt(x, y);
       final k = (y * w + x) * 3;
       for (var c = 0; c < 3; c++) {
-        final flat = rgb.bytes[k + c] * 255 / paper;
+        final flat = rgb.bytes[k + c] * 255 / paper * gains[c];
         out[k + c] = ((flat - _black) * 255 / (_white - _black)).round().clamp(
           0,
           255,
         );
+      }
+    }
+  }
+  return whitenBorderBands(_sharpen(Raster(w, h, 3, out)));
+}
+
+/// Per-channel medians of the light-corrected pixels above [_paperLuma] near a first median; white when under 5% qualify.
+List<int> _paperColour(Raster rgb, double Function(int x, int y) paperAt) {
+  final samples = Int32List((rgb.width + 1) * (rgb.height + 1) ~/ 4 + 1);
+  var n = 0;
+  var total = 0;
+  for (var y = 0; y < rgb.height; y += 2) {
+    for (var x = 0; x < rgb.width; x += 2) {
+      total++;
+      final k = (y * rgb.width + x) * 3;
+      final scale = 255 / paperAt(x, y);
+      final r = math.min(255, (rgb.bytes[k] * scale).round());
+      final g = math.min(255, (rgb.bytes[k + 1] * scale).round());
+      final b = math.min(255, (rgb.bytes[k + 2] * scale).round());
+      if ((77 * r + 150 * g + 29 * b) >> 8 >= _paperLuma) {
+        samples[n++] = r << 16 | g << 8 | b;
+      }
+    }
+  }
+  if (n < total * 0.05) return [255, 255, 255];
+  final guess = _medians(samples, n, null)!;
+  return _medians(samples, n, guess) ?? guess;
+}
+
+/// Per-channel medians of [n] packed RGB samples, only those within 24 of [near] when given; null if none are.
+List<int>? _medians(Int32List samples, int n, List<int>? near) {
+  final counts = List.generate(3, (_) => Int32List(256));
+  var kept = 0;
+  for (var i = 0; i < n; i++) {
+    final s = samples[i];
+    final r = s >> 16, g = s >> 8 & 255, b = s & 255;
+    if (near != null &&
+        ((r - near[0]).abs() > 24 ||
+            (g - near[1]).abs() > 24 ||
+            (b - near[2]).abs() > 24)) {
+      continue;
+    }
+    kept++;
+    counts[0][r]++;
+    counts[1][g]++;
+    counts[2][b]++;
+  }
+  if (kept == 0) return null;
+  return [
+    for (final hist in counts)
+      () {
+        var below = kept ~/ 2;
+        var v = 0;
+        while (below >= hist[v]) {
+          below -= hist[v++];
+        }
+        return v;
+      }(),
+  ];
+}
+
+/// Unsharp mask on luma: adds back the difference from a 3 x 3 mean, less a [_sharpenCore] dead zone for noise.
+Raster _sharpen(Raster rgb) {
+  final luma = toGrayscale(rgb).bytes;
+  final w = rgb.width;
+  final h = rgb.height;
+  final out = Uint8List.fromList(rgb.bytes);
+  for (var y = 1; y < h - 1; y++) {
+    for (var x = 1; x < w - 1; x++) {
+      var sum = 0;
+      for (var dy = -w; dy <= w; dy += w) {
+        final i = y * w + x + dy;
+        sum += luma[i - 1] + luma[i] + luma[i + 1];
+      }
+      final d = luma[y * w + x] - sum / 9;
+      if (d.abs() <= _sharpenCore) continue;
+      final lift = _sharpenAmount * (d - d.sign * _sharpenCore);
+      final k = (y * w + x) * 3;
+      for (var c = 0; c < 3; c++) {
+        out[k + c] = (rgb.bytes[k + c] + lift).round().clamp(0, 255);
       }
     }
   }
