@@ -101,15 +101,13 @@ void main() {
     final (store, seeded) = await seed(tester);
     await show(tester, store, seeded.id);
 
-    await tester.tap(tile('a'));
-    await tester.pump();
+    await tapPage(tester, 'a');
     await pickStyle(tester, 'Enhance');
     await settle(tester);
     await tester.tap(find.text('Turn right'));
     await settle(tester);
 
-    await tester.tap(tile('c'));
-    await tester.pump();
+    await tapPage(tester, 'c');
     await tester.tap(find.text('Turn right'));
     final previewsOfC = Directory('${root.path}/previews/c');
     Future<int?> storedTurnsOfC() async {
@@ -160,6 +158,9 @@ void main() {
     expect(File(c.flatPath).existsSync(), isFalse);
     expect(File(c.originalPath!).existsSync(), isFalse);
     expect(previewsOfC.existsSync(), isFalse);
-    expect(find.text('2 pages · saved a moment ago'), findsOneWidget);
+    expect(
+      find.text('2 pages · saved a moment ago', skipOffstage: false),
+      findsOneWidget,
+    );
   });
 }

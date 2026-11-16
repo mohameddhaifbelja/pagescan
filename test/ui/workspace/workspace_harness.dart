@@ -25,14 +25,14 @@ class Harness {
   final idsAtCall = <List<String>>[];
   late ScanDocument doc;
 
-  /// Seeds a document holding pages [ids], with their original photos when [originals], and shows its workspace.
+  /// Seeds a document holding pages [ids], with their original photos when [originals], and shows its workspace on a screen tall enough for the header and three pages.
   Future<void> pump(
     WidgetTester tester,
     List<String> ids, {
     bool originals = true,
   }) async {
     tester.view
-      ..physicalSize = const Size(390, 844)
+      ..physicalSize = const Size(390, 2400)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     doc = await store.seed(

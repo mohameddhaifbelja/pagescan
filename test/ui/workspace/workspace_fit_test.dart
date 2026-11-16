@@ -86,19 +86,17 @@ void main() {
   for (final phone in _phones) {
     for (final scale in textScales) {
       testWidgets(
-        'on a ${phone.name} at text scale $scale a selected page shows its tools in full',
+        'on a ${phone.name} at text scale $scale a tapped page shows its tools in full beside it',
         (tester) async {
           await loadAppFont();
           await h.pump(tester, ['a', 'b', 'c']);
           realPhone(tester, phone.screen, scale, phone.bars);
           await tester.pumpAndSettle();
-          await expectNothingCut(tester);
+          expectTextWhole(tester);
 
-          await tester.ensureVisible(tile('a'));
-          await tester.tap(tile('a'));
+          await tapPage(tester, 'b');
           await tester.pumpAndSettle();
 
-          // Tiles scrolled half off the top fail the tap-target guideline, so the tools are checked on their own.
           expect(tester.takeException(), isNull);
           final tools = find.byType(PageTools);
           final buttons = find.descendant(
@@ -111,10 +109,12 @@ void main() {
             final size = tester.getSize(buttons.at(i));
             expect(size.shortestSide, greaterThanOrEqualTo(48));
           }
+          final page = tester.getRect(tile('b'));
+          expect(page.overlaps(tester.getRect(pageScroll.first)), isTrue);
 
-          await tester.ensureVisible(tile('a'));
+          await tester.tap(find.text('Turn right'));
           await tester.pumpAndSettle();
-          expectInView(tester, tile('a'));
+          expect((await h.stored()).pages[1].quarterTurns, 1);
         },
       );
     }
@@ -129,8 +129,7 @@ void main() {
           await h.pump(tester, ['a', 'b', 'c']);
           realPhone(tester, phone.screen, scale, phone.bars);
           await tester.pumpAndSettle();
-          await tester.ensureVisible(tile('b'));
-          await tester.tap(tile('b'));
+          await tapPage(tester, 'b');
           await tester.pumpAndSettle();
 
           await tester.tap(find.text('Delete'));
@@ -151,13 +150,16 @@ void main() {
     }
   }
 
-  for (final bars in _systemBars) {
-    testWidgets(
-      'on a 720 x 1280 px screen (360 x 640) at text scale 2.0 with ${bars.top.toInt()}/${bars.bottom.toInt()} bars the style is picked with no page selected',
-      (tester) async {
+  for (final screen in [const Size(360, 640), const Size(412, 915)]) {
+    for (final bars in _systemBars) {
+      final name =
+          '${screen.width.toInt()} x ${screen.height.toInt()} phone at text scale 2.0 with ${bars.top.toInt()}/${bars.bottom.toInt()} bars';
+      testWidgets('on a $name the style is picked with no page selected', (
+        tester,
+      ) async {
         await loadAppFont();
         await h.pump(tester, ['a', 'b', 'c']);
-        realPhone(tester, const Size(360, 640), 2, bars);
+        realPhone(tester, screen, 2, bars);
         await tester.pumpAndSettle();
 
         expectInView(tester, styleButton);
@@ -177,12 +179,42 @@ void main() {
         expect((await h.stored()).pages.map((p) => p.filter).toSet(), {
           ScanFilter.blackWhite,
         });
-      },
-    );
+      });
+
+      testWidgets(
+        'on a $name the last page, its tools, Reorder and Add page take real taps',
+        (tester) async {
+          await loadAppFont();
+          await h.pump(tester, ['a', 'b', 'c']);
+          realPhone(tester, screen, 2, bars);
+          await tester.pumpAndSettle();
+
+          expectInView(tester, find.text('Reorder'));
+          await tester.tap(find.text('Reorder'));
+          await tester.pumpAndSettle();
+          expectInView(tester, find.text('Done'));
+          await tester.tap(find.text('Done'));
+          await tester.pumpAndSettle();
+
+          await tapPage(tester, 'c');
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Turn left'));
+          await tester.pumpAndSettle();
+          expect((await h.stored()).pages[2].quarterTurns, 3);
+          await tester.tap(find.text('Add after'));
+          await tester.pumpAndSettle();
+
+          await tapInList(tester, addTile);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(h.calls, ['add 2', 'add 2']);
+        },
+      );
+    }
   }
 
   testWidgets(
-    'on a 393 x 844 phone at text scale 1.0 the tools stay pinned over the bottom bar and nothing scrolls',
+    'on a 393 x 844 phone at text scale 1.0 Reorder and the tools sit just above the bottom bar',
     (tester) async {
       await loadAppFont();
       await h.pump(tester, ['a', 'b', 'c']);
@@ -192,16 +224,12 @@ void main() {
       for (final select in [false, true]) {
         if (select) await tester.tap(tile('a'));
         await tester.pumpAndSettle();
-        final scrolls = find.byType(Scrollable);
-        for (final body in tester.stateList<ScrollableState>(scrolls)) {
-          expect(body.position.maxScrollExtent, 0);
-        }
         final bar = find.widgetWithText(PrimaryButton, 'Review and export');
-        final tools = select
+        final strip = select
             ? find.byType(PageTools)
-            : find.textContaining('Tap a page');
+            : find.widgetWithText(TintButton, 'Reorder');
         expect(
-          tester.getRect(bar).top - tester.getRect(tools).bottom,
+          tester.getRect(bar).top - tester.getRect(strip).bottom,
           inInclusiveRange(16, 32),
         );
       }

@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/scan_filter.dart';
 
 import 'package:pagescan/ui/widgets/buttons.dart';
+import 'package:pagescan/ui/widgets/paper_thumbnail.dart';
+import 'package:pagescan/ui/widgets/tap_surface.dart';
 import 'package:pagescan/ui/workspace/page_grid.dart';
 import 'package:pagescan/ui/workspace/workspace_header.dart';
 import 'package:pagescan/ui/workspace/workspace_screen.dart';
@@ -16,6 +18,13 @@ import '../app_font.dart';
 import 'checking_store.dart';
 import 'fakes.dart';
 import 'workspace_harness.dart';
+
+/// Whether page [id] shows the selection ring.
+bool isSelected(WidgetTester tester, String id) => tester
+    .widget<PaperThumbnail>(
+      find.descendant(of: tile(id), matching: find.byType(PaperThumbnail)),
+    )
+    .selected;
 
 void main() {
   late Harness h;
@@ -26,21 +35,24 @@ void main() {
 
   tearDown(() => h.dir.deleteSync(recursive: true));
 
-  testWidgets('shows the name, page count and numbered pages', (tester) async {
+  testWidgets('shows the name, page count and pages numbered n of N', (
+    tester,
+  ) async {
     await h.pump(tester, ['a', 'b', 'c']);
 
     expect(find.text('Rent contract'), findsOneWidget);
     expect(find.text('3 pages · saved a moment ago'), findsOneWidget);
-    for (final n in ['1', '2', '3']) {
-      expect(find.text(n), findsOneWidget);
-    }
+    expect(find.text('1 / 3'), findsOneWidget);
     expect(addTile, findsOneWidget);
-    expect(
-      find.text(
-        'Hold and drag to reorder. A new page lands after the selected one.',
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Tap a page to edit it.'), findsOneWidget);
+    expect(find.text('Reorder'), findsOneWidget);
+  });
+
+  testWidgets('one page offers no reorder', (tester) async {
+    await h.pump(tester, ['a']);
+
+    expect(find.text('1 / 1'), findsOneWidget);
+    expect(find.text('Reorder'), findsNothing);
   });
 
   testWidgets('tapping a page selects it, tapping again deselects it', (
@@ -48,19 +60,26 @@ void main() {
   ) async {
     await h.pump(tester, ['a', 'b']);
     expect(find.text('Turn left'), findsNothing);
-    expect(
-      find.text('Tap a page to turn, retake or delete it.'),
-      findsOneWidget,
-    );
 
-    await tester.tap(tile('b'));
-    await tester.pump();
-    expect(find.text('2 selected'), findsOneWidget);
+    await tapPage(tester, 'b');
+    expect(isSelected(tester, 'b'), isTrue);
+    expect(isSelected(tester, 'a'), isFalse);
     expect(find.text('Turn left'), findsOneWidget);
+    expect(find.text('Reorder'), findsNothing);
 
-    await tester.tap(tile('b'));
+    await tapPage(tester, 'b');
+    expect(isSelected(tester, 'b'), isFalse);
+    expect(find.text('Turn left'), findsNothing);
+  });
+
+  testWidgets('a tap beside the pages unselects the page', (tester) async {
+    await h.pump(tester, ['a', 'b']);
+    await tapPage(tester, 'a');
+
+    await tester.tapAt(tester.getTopLeft(tile('a')) - const Offset(8, -40));
     await tester.pump();
-    expect(find.text('2 selected'), findsNothing);
+
+    expect(isSelected(tester, 'a'), isFalse);
     expect(find.text('Turn left'), findsNothing);
   });
 
@@ -223,8 +242,7 @@ void main() {
     'the unfiltered flat page shows, turned, until the preview is ready',
     (tester) async {
       await h.pump(tester, ['a']);
-      await tester.tap(tile('a'));
-      await tester.pump();
+      await tapPage(tester, 'a');
       h.flattener.gate = Completer<void>();
 
       await tester.tap(find.text('Turn right'));
@@ -247,8 +265,7 @@ void main() {
 
   testWidgets('turn left and turn right are saved', (tester) async {
     await h.pump(tester, ['a']);
-    await tester.tap(tile('a'));
-    await tester.pump();
+    await tapPage(tester, 'a');
 
     await tester.tap(find.text('Turn left'));
     await tester.pump();
@@ -266,22 +283,13 @@ void main() {
     await h.pump(tester, ['a', 'b', 'c']);
 
     await tester.tap(addTile);
-    await tester.tap(tile('b'));
-    await tester.pump();
-    await tester.tap(addTile);
+    await tapPage(tester, 'b');
+    await tester.tap(find.text('Add after'));
     await tester.tap(find.text('Corners'));
     await tester.tap(find.text('Retake'));
-    await tester.tap(find.text('Add after'));
     await tester.tap(find.text('Review and export'));
 
-    expect(h.calls, [
-      'add 2',
-      'add 1',
-      'corners b',
-      'retake b',
-      'add 1',
-      'export',
-    ]);
+    expect(h.calls, ['add 2', 'add 1', 'corners b', 'retake b', 'export']);
   });
 
   testWidgets('Review and export carries a forward arrow', (tester) async {
@@ -300,8 +308,7 @@ void main() {
     'corners are disabled with an explanation on a page without its original',
     (tester) async {
       await h.pump(tester, ['a'], originals: false);
-      await tester.tap(tile('a'));
-      await tester.pump();
+      await tapPage(tester, 'a');
 
       await tester.tap(find.text('Corners'));
       await tester.pump(const Duration(seconds: 1));
@@ -319,8 +326,7 @@ void main() {
     tester,
   ) async {
     await h.pump(tester, ['a']);
-    await tester.tap(tile('a'));
-    await tester.pump();
+    await tapPage(tester, 'a');
 
     await writeBehind(
       h.store,
@@ -331,7 +337,7 @@ void main() {
 
     expect(tile('cam'), findsOneWidget);
     expect(find.text('2 pages · saved a moment ago'), findsOneWidget);
-    expect(find.text('1 selected'), findsOneWidget);
+    expect(isSelected(tester, 'a'), isTrue);
 
     await pickStyle(tester, 'Enhance');
     await tester.pump();
@@ -343,8 +349,7 @@ void main() {
     tester,
   ) async {
     await h.pump(tester, ['a', 'b']);
-    await tester.tap(tile('a'));
-    await tester.pump();
+    await tapPage(tester, 'a');
     h.store.beforeSave = () => writeBehind(
       h.store,
       h.doc.id,
@@ -435,8 +440,7 @@ void main() {
     'delete hides the page and keeps its files until undo time is up',
     (tester) async {
       await h.pump(tester, ['a', 'b', 'c']);
-      await tester.tap(tile('b'));
-      await tester.pump();
+      await tapPage(tester, 'b');
 
       await tester.tap(find.text('Delete'));
       await tester.pump();
@@ -461,8 +465,7 @@ void main() {
     tester,
   ) async {
     await h.pump(tester, ['a', 'b']);
-    await tester.tap(tile('a'));
-    await tester.pump();
+    await tapPage(tester, 'a');
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
 
@@ -478,19 +481,18 @@ void main() {
     tester,
   ) async {
     await h.pump(tester, ['a', 'b']);
-    await tester.tap(tile('a'));
-    await tester.pump();
+    await tapPage(tester, 'a');
     await tester.tap(find.text('Delete'));
     await tester.pump();
 
-    await tester.tap(tile('b'));
-    await tester.pump();
+    await tapPage(tester, 'b');
     await pickStyle(tester, 'Enhance');
     await tester.pump();
 
     expect(await h.storedIds(), ['a', 'b']);
     expect(h.store.deletedPaths, isEmpty);
-    expect(find.text('1 selected'), findsOneWidget);
+    expect(isSelected(tester, 'b'), isTrue);
+    expect(find.text('1 / 1'), findsOneWidget);
     await outlastUndo(tester);
     expect(await h.storedIds(), ['b']);
     expect((await h.stored()).pages.single.filter, ScanFilter.enhance);
@@ -501,8 +503,7 @@ void main() {
       tester,
     ) async {
       await h.pump(tester, ['a', 'b', 'c']);
-      await tester.tap(tile('b'));
-      await tester.pump();
+      await tapPage(tester, 'b');
       await tester.tap(find.text('Delete'));
       await tester.pump();
       final hold = Completer<void>();
@@ -550,8 +551,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(tile('b'));
-        await tester.pump();
+        await tapPage(tester, 'b');
         final hold = Completer<void>();
         if (held == 'removal') {
           await tester.tap(find.text('Delete'));
@@ -592,8 +592,7 @@ void main() {
     tester,
   ) async {
     await h.pump(tester, ['a', 'b']);
-    await tester.tap(tile('a'));
-    await tester.pump();
+    await tapPage(tester, 'a');
     h.store.failNextSave = const FileSystemException('disk full');
     await pickStyle(tester, 'Enhance');
     await outlastUndo(tester);
@@ -608,8 +607,7 @@ void main() {
 
   testWidgets('page tools are ignored while leaving', (tester) async {
     await h.pump(tester, ['a', 'b', 'c']);
-    await tester.tap(tile('b'));
-    await tester.pump();
+    await tapPage(tester, 'b');
     final hold = Completer<void>();
     h.store.beforeSave = () => hold.future;
     await pickStyle(tester, 'Enhance');
@@ -632,12 +630,10 @@ void main() {
     'an error queued behind a delete message still shows after leaving',
     (tester) async {
       await h.pump(tester, ['a', 'b', 'c']);
-      await tester.tap(tile('a'));
-      await tester.pump();
+      await tapPage(tester, 'a');
       await tester.tap(find.text('Delete'));
       await tester.pump();
-      await tester.tap(tile('b'));
-      await tester.pump();
+      await tapPage(tester, 'b');
       h.store.failNextSave = const FileSystemException('disk full');
       await pickStyle(tester, 'Enhance');
       await tester.pump();
@@ -655,15 +651,20 @@ void main() {
     tester,
   ) async {
     await h.pump(tester, ['a', 'b', 'c']);
-    await tester.tap(tile('a'));
-    await tester.pump();
+    await tapPage(tester, 'a');
     h.store.failNextSave = const FileSystemException('disk full');
     await pickStyle(tester, 'Enhance');
     await tester.pumpAndSettle();
-    await tester.tap(tile('b'));
-    await tester.pump();
+    await tapPage(tester, 'b');
 
-    await tester.tap(find.text('Delete'));
+    tester
+        .widget<TapSurface>(
+          find.ancestor(
+            of: find.text('Delete'),
+            matching: find.byType(TapSurface),
+          ),
+        )
+        .onPressed!();
     await tester.pump();
     tester.widget<PrimaryButton>(find.byType(PrimaryButton)).onPressed!();
     await tester.pumpAndSettle();
@@ -678,13 +679,11 @@ void main() {
       tester,
     ) async {
       await h.pump(tester, ['a', 'b', 'c']);
-      await tester.tap(tile('b'));
-      await tester.pump();
+      await tapPage(tester, 'b');
       await tester.tap(find.text('Delete'));
       await tester.pump();
       if (route.endsWith(' c')) {
-        await tester.tap(tile('c'));
-        await tester.pump();
+        await tapPage(tester, 'c');
       }
 
       await tester.tap(switch (route) {
@@ -708,8 +707,7 @@ void main() {
     'system back during the undo window saves the removal, then leaves',
     (tester) async {
       await h.pump(tester, ['a', 'b']);
-      await tester.tap(tile('b'));
-      await tester.pump();
+      await tapPage(tester, 'b');
       await tester.tap(find.text('Delete'));
       await tester.pump();
 
@@ -727,8 +725,7 @@ void main() {
     tester,
   ) async {
     await h.pump(tester, ['a', 'b']);
-    await tester.tap(tile('b'));
-    await tester.pump();
+    await tapPage(tester, 'b');
     await tester.tap(find.text('Delete'));
     await tester.pump();
 
@@ -742,8 +739,7 @@ void main() {
 
   testWidgets('deleting the last page shows the empty state', (tester) async {
     await h.pump(tester, ['a']);
-    await tester.tap(tile('a'));
-    await tester.pump();
+    await tapPage(tester, 'a');
     await tester.tap(find.text('Delete'));
     await outlastUndo(tester);
 
@@ -755,11 +751,11 @@ void main() {
     expect(h.calls, ['add -1']);
   });
 
-  testWidgets('long-press drag reorders the pages and saves the order', (
+  testWidgets('in Reorder a long-press drag moves pages; Done shows the list', (
     tester,
   ) async {
     await h.pump(tester, ['a', 'b', 'c']);
-    await tester.tap(tile('a'));
+    await tester.tap(find.text('Reorder'));
     await tester.pump();
 
     final drag = await tester.startGesture(tester.getCenter(tile('a')));
@@ -770,27 +766,47 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(await h.storedIds(), ['b', 'c', 'a']);
-    expect(find.text('3 selected'), findsOneWidget);
 
-    final page = await tester.startGesture(tester.getCenter(tile('a')));
-    await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
-    await page.moveTo(tester.getCenter(tile('b')));
+    await tester.tap(find.text('Done'));
     await tester.pump();
-    await page.up();
-    await tester.pumpAndSettle();
+    expect(find.byType(PageGrid), findsNothing);
+    expect(
+      find.descendant(of: tile('b'), matching: find.byType(PagePreview)),
+      findsOneWidget,
+    );
+    expect(find.text('1 / 3'), findsOneWidget);
+    expect(
+      tester.getTopLeft(tile('b')).dy,
+      lessThan(tester.getTopLeft(tile('c')).dy),
+    );
+  });
 
-    expect(await h.storedIds(), ['a', 'b', 'c']);
-    expect(find.text('1 selected'), findsOneWidget);
+  testWidgets('system back in Reorder returns to the list, not the library', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b']);
+    await tester.tap(find.text('Reorder'));
+    await tester.pump();
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+
+    expect(find.byType(PageGrid), findsNothing);
+    expect(find.text('Reorder'), findsOneWidget);
+    expect(h.calls, isEmpty);
   });
 
   testWidgets('screen readers move a page with its custom actions', (
     tester,
   ) async {
     await h.pump(tester, ['a', 'b', 'c']);
+    await tester.tap(find.text('Reorder'));
+    await tester.pump();
     Map<CustomSemanticsAction, VoidCallback> actions(String id) => tester
         .widget<Semantics>(
           find.descendant(
             of: tile(id),
+            matchRoot: true,
             matching: find.byWidgetPredicate(
               (w) =>
                   w is Semantics && w.properties.customSemanticsActions != null,
@@ -814,8 +830,7 @@ void main() {
     tester,
   ) async {
     await h.pump(tester, ['a']);
-    await tester.tap(tile('a'));
-    await tester.pump();
+    await tapPage(tester, 'a');
     h.store.failNextSave = const FileSystemException('No space left');
 
     await tester.tap(find.text('Turn right'));
@@ -927,8 +942,7 @@ void main() {
     tester,
   ) async {
     await h.pump(tester, ['a']);
-    await tester.tap(tile('a'));
-    await tester.pump();
+    await tapPage(tester, 'a');
     h.store.staleEveryTime = true;
 
     await tester.tap(find.text('Turn right'));
@@ -944,8 +958,7 @@ void main() {
     tester,
   ) async {
     await h.pump(tester, ['a']);
-    await tester.tap(tile('a'));
-    await tester.pump();
+    await tapPage(tester, 'a');
     final hold = Completer<void>();
     h.store.beforeSave = () => hold.future;
 
@@ -959,7 +972,7 @@ void main() {
     expect(find.textContaining('No space left'), findsOneWidget);
     expect((await h.stored()).pages.single.quarterTurns, 1);
     expect(shownTurns(tester, 'a'), 1);
-    expect(find.text('1 selected'), findsOneWidget);
+    expect(isSelected(tester, 'a'), isTrue);
     await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
@@ -967,8 +980,7 @@ void main() {
     tester,
   ) async {
     await h.pump(tester, ['a']);
-    await tester.tap(tile('a'));
-    await tester.pump();
+    await tapPage(tester, 'a');
     h.store.afterSave = () async {
       await writeBehind(
         h.store,
@@ -991,8 +1003,7 @@ void main() {
     tester,
   ) async {
     await h.pump(tester, ['a']);
-    await tester.tap(tile('a'));
-    await tester.pump();
+    await tapPage(tester, 'a');
     final stored = await h.stored();
     final hold = Completer<void>();
     h.store.holdNextGet = hold;
@@ -1012,8 +1023,7 @@ void main() {
     tester,
   ) async {
     await h.pump(tester, ['a']);
-    await tester.tap(tile('a'));
-    await tester.pump();
+    await tapPage(tester, 'a');
     final hold = Completer<void>();
     h.store.beforeSave = () async {
       await writeBehind(h.store, h.doc.id, (d) => d.rename('Lease'));
@@ -1036,8 +1046,7 @@ void main() {
     tester,
   ) async {
     await h.pump(tester, ['a']);
-    await tester.tap(tile('a'));
-    await tester.pump();
+    await tapPage(tester, 'a');
     final first = Completer<void>();
     final second = Completer<void>();
     h.store.beforeSave = () => first.future;
@@ -1057,8 +1066,7 @@ void main() {
 
   testWidgets('edits are saved in the order they were made', (tester) async {
     await h.pump(tester, ['a']);
-    await tester.tap(tile('a'));
-    await tester.pump();
+    await tapPage(tester, 'a');
     final hold = Completer<void>();
     h.store.beforeSave = () => hold.future;
 

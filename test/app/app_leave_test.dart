@@ -115,7 +115,7 @@ void main() {
     await tester.runAsync(() => precache(doc.pages.first.originalPath!));
 
     await h.tap(tester, tile('a'));
-    await h.tap(tester, addTile);
+    await h.tapText(tester, 'Add after');
     expect(find.byType(CameraScreen), findsOneWidget);
     await h.back(tester);
     await h.tapText(tester, 'Corners');
@@ -144,12 +144,13 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 2));
 
     await h.nextShot(tester, 'shot');
-    await h.tap(tester, addTile);
+    await h.tapText(tester, 'Add after');
     await h.shoot(tester);
     await h.tapText(tester, 'Flatten page');
     final added = (await store.get(doc.id))!.pages[1];
     await tester.runAsync(() => precache(added.originalPath!));
-    await h.tap(tester, tile(added.id));
+    await tapPage(tester, added.id);
+    await tester.pumpAndSettle();
     await h.tapText(tester, 'Corners');
     expect(find.text('Adjust page 2'), findsOneWidget);
   });
