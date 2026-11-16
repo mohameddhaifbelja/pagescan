@@ -28,6 +28,7 @@ class PageList extends StatefulWidget {
     required this.onTap,
     required this.onTapOutside,
     required this.footer,
+    this.bottomInset = 0,
     required this.onDoubleTap,
     this.revealId,
     this.onRevealed,
@@ -44,6 +45,9 @@ class PageList extends StatefulWidget {
 
   /// Shown after the last page.
   final Widget footer;
+
+  /// Space kept free under the footer, for a message laid over the list's end.
+  final double bottomInset;
 
   /// A double tap on page [pageId], to zoom it.
   final ValueChanged<String> onDoubleTap;
@@ -146,7 +150,12 @@ class _PageListState extends State<PageList> {
               ),
             ),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(side, 0, side, AppSpace.s16),
+              padding: EdgeInsets.fromLTRB(
+                side,
+                0,
+                side,
+                AppSpace.s16 + widget.bottomInset,
+              ),
               sliver: SliverToBoxAdapter(child: widget.footer),
             ),
           ],

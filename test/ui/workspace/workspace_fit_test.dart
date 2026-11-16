@@ -171,6 +171,39 @@ void main() {
     },
   );
 
+  for (final (screen, scale) in [
+    (const Size(412, 915), 1.0),
+    (const Size(360, 640), 1.0),
+    (const Size(360, 640), 2.0),
+  ]) {
+    testWidgets(
+      'on a ${screen.width.toInt()} x ${screen.height.toInt()} phone at text scale $scale Add page takes a real tap at the end of the list while the undo message shows',
+      (tester) async {
+        await loadAppFont();
+        await h.pump(tester, ['a', 'b', 'c', 'd']);
+        realPhone(tester, screen, scale, _systemBars.first);
+        await tester.pumpAndSettle();
+        await tapPage(tester, 'a');
+        await tester.tap(find.text('Delete'));
+        await tester.pumpAndSettle();
+
+        await tester.drag(pageScroll.first, const Offset(0, -6000));
+        await tester.pump(const Duration(milliseconds: 600));
+        final add = find.widgetWithText(TintButton, 'Add page');
+        final message = tester.getRect(find.byType(SnackBar));
+        expect(
+          tester.getRect(add).bottom,
+          lessThanOrEqualTo(message.top + 0.5),
+        );
+        await tester.tap(add);
+        await tester.pumpAndSettle();
+
+        expect(h.calls, ['add 2']);
+        await outlastUndo(tester);
+      },
+    );
+  }
+
   for (final screen in [const Size(360, 640), const Size(412, 915)]) {
     for (final bars in _systemBars) {
       final name =

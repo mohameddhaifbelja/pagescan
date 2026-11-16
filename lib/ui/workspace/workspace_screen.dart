@@ -86,6 +86,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
   /// Pages deleted on screen whose undo window is still open; the store keeps them, and their files, until it closes.
   final _deleting = <String>{};
+  BuildContext? _undoContext;
+  double _undoHeight = 0;
 
   /// Pages drawn so far with the style just picked; null when none are being drawn.
   StyleProgress? _styleProgress;
@@ -187,7 +189,12 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     messenger
         .showSnackBar(
           SnackBar(
-            content: Text('Page $number deleted'),
+            content: Builder(
+              builder: (context) {
+                _undoContext = context;
+                return Text('Page $number deleted');
+              },
+            ),
             persist: false,
             action: undo,
           ),
@@ -196,6 +203,32 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         .then((reason) {
           if (reason != SnackBarClosedReason.action) _remove(page.id);
         });
+    _measureUndo();
+  }
+
+  RenderBox? _undoBox() {
+    final context = _undoContext;
+    if (context == null || !context.mounted) return null;
+    RenderBox? box;
+    context.visitAncestorElements((element) {
+      if (element.widget is! SnackBar) return true;
+      box = element.renderObject as RenderBox?;
+      return false;
+    });
+    return box;
+  }
+
+  /// Follows the height of the undo message as it slides in, so the list can end above it.
+  void _measureUndo([double? last]) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _deleting.isEmpty) return;
+      final height = _undoBox()?.size.height ?? 0;
+      if (height != _undoHeight) setState(() => _undoHeight = height);
+      if (height == 0 || height != last) {
+        WidgetsBinding.instance.scheduleFrame();
+        _measureUndo(height);
+      }
+    });
   }
 
   /// Saves the removal of page [pageId] if it is still in its undo window; a failed save shows the page again.
@@ -410,6 +443,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
               ZoomView(page: pageOf(document, id)!, previews: _previews),
         ),
       ),
+      bottomInset: _deleting.isEmpty ? 0 : _undoHeight,
       revealId: _revealId,
       onRevealed: () => setState(() => _revealId = null),
       footer: TintButton(
