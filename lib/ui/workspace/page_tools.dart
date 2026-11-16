@@ -8,8 +8,8 @@ import '../widgets/tap_surface.dart';
 const cornersUnavailable =
     'Corners can be adjusted until you leave the document.';
 
-/// Row width, in unscaled text pixels, below which the tools wrap to two rows; measured with the app font.
-const _oneRowWidth = 256;
+/// Row width, in unscaled text pixels, below which the tools wrap to two rows; six tools at the measured 256 for five.
+const _oneRowWidth = 308;
 
 /// The tool bar acting on the selected [page].
 class PageTools extends StatelessWidget {
@@ -20,6 +20,7 @@ class PageTools extends StatelessWidget {
     required this.onRetake,
     required this.onTurnLeft,
     required this.onTurnRight,
+    required this.onAddAfter,
     required this.onDelete,
   });
 
@@ -28,6 +29,7 @@ class PageTools extends StatelessWidget {
   final VoidCallback onRetake;
   final VoidCallback onTurnLeft;
   final VoidCallback onTurnRight;
+  final VoidCallback onAddAfter;
   final VoidCallback onDelete;
 
   @override
@@ -57,6 +59,7 @@ class PageTools extends StatelessWidget {
         label: 'Turn right',
         onPressed: onTurnRight,
       ),
+      _Tool(icon: Icons.post_add, label: 'Add after', onPressed: onAddAfter),
       _Tool(
         icon: Icons.delete_outline,
         label: 'Delete',

@@ -106,8 +106,8 @@ void main() {
             matching: find.byType(TapSurface),
           );
           expectInView(tester, tools);
-          expect(buttons, findsNWidgets(5));
-          for (var i = 0; i < 5; i++) {
+          expect(buttons, findsNWidgets(6));
+          for (var i = 0; i < 6; i++) {
             final size = tester.getSize(buttons.at(i));
             expect(size.shortestSide, greaterThanOrEqualTo(48));
           }

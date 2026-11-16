@@ -54,7 +54,8 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    it was. A document saved before this version, whose pages have different
    filters, keeps them until you pick a style. Tap a page to turn, retake or
    delete it; **Undo** in the message brings a deleted page back.
-   Hold and drag to reorder. **Add page** adds a page after the selected one.
+   Hold and drag to reorder. **Add page** adds a page after the selected one,
+   and **Add after** in the page's tools does the same.
    **Corners** opens the original photo again to redo the outline. The pencil
    button renames the document. When you leave the document (back to the
    library, or **Back to your scans** or **Scan something else** after an

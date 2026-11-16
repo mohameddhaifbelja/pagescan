@@ -229,11 +229,14 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     });
   }
 
-  Future<void> _addPage() => _leaveFor(() {
+  /// Scans a new page in after page [pageId], or at the end when it is not in the document, once removals are saved.
+  Future<void> _addAfter(String? pageId) => _leaveFor(() {
     final pages = _document!.pages;
-    final selected = pages.indexWhere((p) => p.id == _selectedId);
-    widget.onAddPage(selected == -1 ? pages.length - 1 : selected);
+    final index = pages.indexWhere((p) => p.id == pageId);
+    widget.onAddPage(index == -1 ? pages.length - 1 : index);
   });
+
+  Future<void> _addPage() => _addAfter(_selectedId);
 
   Future<void> _pickStyle(ScanDocument document) async {
     final style = await showStylePicker(context, document.filter);
@@ -382,6 +385,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     onTurnLeft: () => _apply(onPage(page.id, (d) => d.rotatePageLeft(page.id))),
     onTurnRight: () =>
         _apply(onPage(page.id, (d) => d.rotatePageRight(page.id))),
+    onAddAfter: () => _addAfter(page.id),
     onDelete: () => _delete(page, number),
   );
 

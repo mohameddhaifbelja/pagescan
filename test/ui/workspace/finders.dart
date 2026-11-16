@@ -7,6 +7,12 @@ Finder tile(String id) => find.byKey(ValueKey('page-$id'));
 /// The add-page tile.
 Finder get addTile => find.byIcon(Icons.add);
 
+/// The scroll view of the page list.
+Finder get pageScroll => find.descendant(
+  of: find.byKey(const PageStorageKey('pages')),
+  matching: find.byType(Scrollable),
+);
+
 /// The file the tile of page [id] shows.
 String shownPath(WidgetTester tester, String id) {
   final image = tester

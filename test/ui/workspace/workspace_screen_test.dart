@@ -271,9 +271,17 @@ void main() {
     await tester.tap(addTile);
     await tester.tap(find.text('Corners'));
     await tester.tap(find.text('Retake'));
+    await tester.tap(find.text('Add after'));
     await tester.tap(find.text('Review and export'));
 
-    expect(h.calls, ['add 2', 'add 1', 'corners b', 'retake b', 'export']);
+    expect(h.calls, [
+      'add 2',
+      'add 1',
+      'corners b',
+      'retake b',
+      'add 1',
+      'export',
+    ]);
   });
 
   testWidgets('Review and export carries a forward arrow', (tester) async {

@@ -96,7 +96,11 @@ class PageGrid extends StatelessWidget {
           child: PaperThumbnail(
             selected: selected,
             child: SizedBox.expand(
-              child: PagePreview(page: page, previews: previews),
+              child: PagePreview(
+                page: page,
+                previews: previews,
+                decodeWidth: thumbnailWidth,
+              ),
             ),
           ),
         ),
@@ -113,7 +117,11 @@ class PageGrid extends StatelessWidget {
           child: PaperThumbnail(
             selected: true,
             child: SizedBox.expand(
-              child: PagePreview(page: page, previews: previews),
+              child: PagePreview(
+                page: page,
+                previews: previews,
+                decodeWidth: thumbnailWidth,
+              ),
             ),
           ),
         ),
@@ -186,17 +194,25 @@ class PageGrid extends StatelessWidget {
 
 /// [page] as it will export: the flat image, turned, until its filtered preview is ready.
 class PagePreview extends StatefulWidget {
-  const PagePreview({super.key, required this.page, required this.previews});
+  const PagePreview({
+    super.key,
+    required this.page,
+    required this.previews,
+    required this.decodeWidth,
+  });
 
   final DocPage page;
   final PreviewCache previews;
+
+  /// The width in pixels the picture is decoded at: its width on screen, never the file's.
+  final int decodeWidth;
 
   @override
   State<PagePreview> createState() => _PagePreviewState();
 }
 
-/// Decode width of a tile picture, flat or preview.
-const _tileWidth = 360;
+/// Decode width of a grid tile's picture, flat or preview.
+const thumbnailWidth = 360;
 
 class _PagePreviewState extends State<PagePreview> {
   File? _preview;
@@ -214,7 +230,10 @@ class _PagePreviewState extends State<PagePreview> {
     super.didChangeDependencies();
     // Decodes the flat picture now, so a later turn or filter change never shows the old preview turned again.
     precacheImage(
-      ResizeImage(FileImage(File(widget.page.flatPath)), width: _tileWidth),
+      ResizeImage(
+        FileImage(File(widget.page.flatPath)),
+        width: widget.decodeWidth,
+      ),
       context,
       onError: (_, _) {},
     );
@@ -269,7 +288,7 @@ class _PagePreviewState extends State<PagePreview> {
       child: Image.file(
         preview ?? File(widget.page.flatPath),
         fit: BoxFit.contain,
-        cacheWidth: _tileWidth,
+        cacheWidth: widget.decodeWidth,
         gaplessPlayback: true,
         errorBuilder: (context, error, stack) => const _Unavailable(),
       ),
