@@ -111,9 +111,7 @@ void main() {
     writePng(flat);
     final shelf = Shelf();
     final doc = await shelf.seed('Receipts', flatPath: flat);
-    await shelf.store.save(
-      doc.setFilter(doc.pages.first.id, ScanFilter.grayscale),
-    );
+    await shelf.store.save(doc.setFilter(ScanFilter.grayscale));
     final flattener = WritingFlattener();
     await pumpLibrary(
       tester,

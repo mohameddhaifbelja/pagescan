@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/model/doc_page.dart';
-import '../../core/model/scan_filter.dart';
 import '../theme/tokens.dart';
-import '../widgets/chip_selector.dart';
 import '../widgets/tap_surface.dart';
 
 /// Why Corners is disabled on a page without its original photo.
@@ -13,12 +11,11 @@ const cornersUnavailable =
 /// Row width, in unscaled text pixels, below which the tools wrap to two rows; measured with the app font.
 const _oneRowWidth = 256;
 
-/// The filter row and tool bar acting on the selected [page].
+/// The tool bar acting on the selected [page].
 class PageTools extends StatelessWidget {
   const PageTools({
     super.key,
     required this.page,
-    required this.onFilter,
     required this.onCorners,
     required this.onRetake,
     required this.onTurnLeft,
@@ -27,7 +24,6 @@ class PageTools extends StatelessWidget {
   });
 
   final DocPage page;
-  final ValueChanged<ScanFilter> onFilter;
   final VoidCallback onCorners;
   final VoidCallback onRetake;
   final VoidCallback onTurnLeft;
@@ -69,39 +65,23 @@ class PageTools extends StatelessWidget {
       ),
     ];
     final split = (tools.length + 1) ~/ 2;
-    return Column(
-      spacing: AppSpace.s12,
-      children: [
-        ChipSelector<ScanFilter>(
-          options: ScanFilter.values,
-          selected: page.filter,
-          labelOf: (filter) => switch (filter) {
-            ScanFilter.original => 'Original',
-            ScanFilter.enhance => 'Enhance',
-            ScanFilter.grayscale => 'Gray',
-            ScanFilter.blackWhite => 'B&W',
-          },
-          onSelected: onFilter,
-        ),
-        DecoratedBox(
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: AppRadius.r24,
-            boxShadow: AppShadows.raised,
-          ),
-          child: Padding(
-            padding: EdgeInsets.all(wrap ? AppSpace.s4 : AppSpace.s8),
-            child: wrap
-                ? Column(
-                    children: [
-                      Row(children: tools.sublist(0, split)),
-                      Row(children: tools.sublist(split)),
-                    ],
-                  )
-                : Row(children: tools),
-          ),
-        ),
-      ],
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: AppRadius.r24,
+        boxShadow: AppShadows.raised,
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(wrap ? AppSpace.s4 : AppSpace.s8),
+        child: wrap
+            ? Column(
+                children: [
+                  Row(children: tools.sublist(0, split)),
+                  Row(children: tools.sublist(split)),
+                ],
+              )
+            : Row(children: tools),
+      ),
     );
   }
 }

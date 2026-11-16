@@ -49,7 +49,7 @@ void main() {
     await h.pump(tester, ['a', 'b']);
     expect(find.text('Turn left'), findsNothing);
     expect(
-      find.text('Tap a page to filter, turn, retake or delete it.'),
+      find.text('Tap a page to turn, retake or delete it.'),
       findsOneWidget,
     );
 
@@ -57,7 +57,6 @@ void main() {
     await tester.pump();
     expect(find.text('2 selected'), findsOneWidget);
     expect(find.text('Turn left'), findsOneWidget);
-    expect(find.text('Original'), findsOneWidget);
 
     await tester.tap(tile('b'));
     await tester.pump();
@@ -65,25 +64,107 @@ void main() {
     expect(find.text('Turn left'), findsNothing);
   });
 
-  testWidgets('a filter change is saved and the preview is rendered with it', (
+  testWidgets('a style picked with no page selected is saved for every page', (
     tester,
   ) async {
-    await h.pump(tester, ['a', 'b']);
-    await tester.tap(tile('b'));
+    final semantics = tester.ensureSemantics();
+    await h.pump(tester, ['a', 'b', 'c']);
+
+    await pickStyle(tester, 'B&W');
+    await tester.pump();
     await tester.pump();
 
-    await tester.tap(find.text('B&W'));
-    await tester.pump();
-
-    expect((await h.stored()).pages[1].filter, ScanFilter.blackWhite);
-    final render = h.flattener.renders.last;
-    expect(render.filter, ScanFilter.blackWhite);
-    expect(render.flatPath, (await h.stored()).pages[1].flatPath);
-    await tester.pump();
+    expect(find.text('Style: B&W'), findsOneWidget);
+    final stored = await h.stored();
+    expect(stored.filter, ScanFilter.blackWhite);
     expect(
-      shownPath(tester, 'b'),
-      render.outputPath.replaceFirst('.part.jpg', '.jpg'),
+      stored.pages.map((p) => p.filter),
+      everyElement(ScanFilter.blackWhite),
     );
+    final rendered = {
+      for (final r in h.flattener.renders)
+        if (r.filter == ScanFilter.blackWhite)
+          r.flatPath: r.outputPath.replaceFirst('.part.jpg', '.jpg'),
+    };
+    for (final p in stored.pages) {
+      expect(shownPath(tester, p.id), rendered[p.flatPath], reason: p.id);
+    }
+    await tester.tap(styleButton);
+    await tester.pumpAndSettle();
+    final options = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.byType(ListTile),
+    );
+    expect(tester.getSemantics(options.last), isSemantics(isSelected: true));
+    semantics.dispose();
+  });
+
+  testWidgets('pages show progress while they are drawn with a new style', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b', 'c']);
+    h.flattener.gate = Completer<void>();
+
+    await pickStyle(tester, 'Enhance');
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Applying Enhance to 3 pages'), findsOneWidget);
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value,
+      0,
+    );
+    h.flattener.gate!.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Applying Enhance to 3 pages'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
+  testWidgets('a style that fails to save leaves every page as it was', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b', 'c']);
+    h.store.failNextSave = const FileSystemException('No space left');
+
+    await pickStyle(tester, 'B&W');
+    await tester.pump();
+    await tester.pump();
+
+    expect(
+      find.text('Could not save the change. No space left'),
+      findsOneWidget,
+    );
+    final stored = await h.stored();
+    expect(
+      stored.pages.map((p) => p.filter),
+      everyElement(ScanFilter.original),
+    );
+    expect(find.text('Style: Original'), findsOneWidget);
+    expect(find.textContaining('Applying'), findsNothing);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('a page that cannot be drawn with the style is named', (
+    tester,
+  ) async {
+    await h.pump(tester, ['a', 'b', 'c']);
+    File((await h.stored()).pages[1].flatPath).deleteSync();
+
+    await pickStyle(tester, 'Gray');
+    await tester.pump();
+    await tester.pump();
+
+    expect(tester.takeException(), isA<FileSystemException>());
+    expect(find.text('Could not show 1 page with Gray.'), findsOneWidget);
+    expect(find.textContaining('Applying'), findsNothing);
+    expect(
+      (await h.stored()).pages.map((p) => p.filter),
+      everyElement(ScanFilter.grayscale),
+    );
+    await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
   testWidgets(
@@ -192,7 +273,7 @@ void main() {
     expect(find.text('2 pages · saved a moment ago'), findsOneWidget);
     expect(find.text('1 selected'), findsOneWidget);
 
-    await tester.tap(find.text('Enhance'));
+    await pickStyle(tester, 'Enhance');
     await tester.pump();
     expect(await h.storedIds(), ['a', 'cam']);
     expect((await h.stored()).pages[0].filter, ScanFilter.enhance);
@@ -210,7 +291,7 @@ void main() {
       (d) => d.insertPageAfter(1, realPage(h.dir, 'cam')),
     );
 
-    await tester.tap(find.text('Gray'));
+    await pickStyle(tester, 'Gray');
     await tester.pump();
 
     expect(h.store.staleSaves, 1);
@@ -344,7 +425,7 @@ void main() {
 
     await tester.tap(tile('b'));
     await tester.pump();
-    await tester.tap(find.text('Enhance'));
+    await pickStyle(tester, 'Enhance');
     await tester.pump();
 
     expect(await h.storedIds(), ['a', 'b']);
@@ -418,9 +499,10 @@ void main() {
           h.store.beforeSave = () => hold.future;
         } else {
           h.store.beforeSave = () => hold.future;
-          await tester.tap(find.text('Enhance'));
+          await pickStyle(tester, 'Enhance');
           await tester.pump();
         }
+        final popsBefore = pops.count;
 
         for (final back in backs) {
           if (back == 'system') {
@@ -436,7 +518,7 @@ void main() {
         hold.complete();
         await tester.pumpAndSettle();
 
-        expect(pops.count, 1);
+        expect(pops.count - popsBefore, 1);
         expect(find.text('library'), findsOneWidget);
         expect(
           await h.storedIds(),
@@ -453,7 +535,7 @@ void main() {
     await tester.tap(tile('a'));
     await tester.pump();
     h.store.failNextSave = const FileSystemException('disk full');
-    await tester.tap(find.text('Enhance'));
+    await pickStyle(tester, 'Enhance');
     await outlastUndo(tester);
     expect(find.text('Could not save the change. disk full'), findsNothing);
 
@@ -470,7 +552,7 @@ void main() {
     await tester.pump();
     final hold = Completer<void>();
     h.store.beforeSave = () => hold.future;
-    await tester.tap(find.text('Enhance'));
+    await pickStyle(tester, 'Enhance');
     await tester.pump();
 
     await tester.tap(find.text('Review and export'));
@@ -497,7 +579,7 @@ void main() {
       await tester.tap(tile('b'));
       await tester.pump();
       h.store.failNextSave = const FileSystemException('disk full');
-      await tester.tap(find.text('Enhance'));
+      await pickStyle(tester, 'Enhance');
       await tester.pump();
 
       tester.widget<PrimaryButton>(find.byType(PrimaryButton)).onPressed!();
@@ -516,7 +598,7 @@ void main() {
     await tester.tap(tile('a'));
     await tester.pump();
     h.store.failNextSave = const FileSystemException('disk full');
-    await tester.tap(find.text('Enhance'));
+    await pickStyle(tester, 'Enhance');
     await tester.pumpAndSettle();
     await tester.tap(tile('b'));
     await tester.pump();
@@ -759,6 +841,7 @@ void main() {
     expectWhole(tester, [
       'Rent contract',
       '4 pages · saved a moment ago',
+      'Style: Original',
       'Review and export',
     ]);
     await tester.scrollUntilVisible(
@@ -767,7 +850,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    expectWhole(tester, ['Original', 'Enhance', 'Corners', 'Turn right']);
+    expectWhole(tester, ['Corners', 'Turn right']);
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     semantics.dispose();
@@ -806,7 +889,7 @@ void main() {
     final hold = Completer<void>();
     h.store.beforeSave = () => hold.future;
 
-    await tester.tap(find.text('Gray'));
+    await pickStyle(tester, 'Gray');
     await tester.tap(find.text('Turn right'));
     await tester.pump();
     h.store.failNextSave = const FileSystemException('No space left');
@@ -837,7 +920,7 @@ void main() {
       }
     };
 
-    await tester.tap(find.text('Gray'));
+    await pickStyle(tester, 'Gray');
     await tester.pump();
     await tester.pump();
 
@@ -919,8 +1002,8 @@ void main() {
     final hold = Completer<void>();
     h.store.beforeSave = () => hold.future;
 
-    await tester.tap(find.text('Enhance'));
-    await tester.tap(find.text('Gray'));
+    await pickStyle(tester, 'Enhance');
+    await pickStyle(tester, 'Gray');
     await tester.pump();
     hold.complete();
     await tester.pump();

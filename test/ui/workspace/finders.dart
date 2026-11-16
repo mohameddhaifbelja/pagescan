@@ -16,3 +16,18 @@ String shownPath(WidgetTester tester, String id) {
       .image;
   return ((image as ResizeImage).imageProvider as FileImage).file.path;
 }
+
+/// The document's style button.
+Finder get styleButton => find.byKey(const ValueKey('style'));
+
+/// Opens the style sheet with a real tap and picks [name] in it.
+Future<void> pickStyle(WidgetTester tester, String name) async {
+  await tester.tap(styleButton);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.tap(
+    find.descendant(of: find.byType(BottomSheet), matching: find.text(name)),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}

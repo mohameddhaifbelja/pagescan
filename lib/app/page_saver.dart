@@ -114,7 +114,7 @@ class PageSaver {
     }
   }
 
-  /// A retake keeps the page's id and filter; redone corners keep everything but the flat image and outline.
+  /// A retake keeps the page's id and takes the document filter; redone corners keep everything but the flat image and outline.
   static ScanDocument _place(
     ScanDocument doc,
     PageSlot slot,
@@ -135,7 +135,7 @@ class PageSaver {
                   originalPath: page.originalPath,
                   flatPath: page.flatPath,
                   outline: page.outline,
-                  filter: old.filter,
+                  filter: doc.filter,
                 )
               : old.copyWith(flatPath: page.flatPath, outline: page.outline),
         );

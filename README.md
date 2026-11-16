@@ -44,9 +44,16 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    or a gallery import goes back to where the scan started (library or
    document) without asking.
 4. **Document.** Back leads to the library. The flattened pages show in a
-   grid, up to three to a row. Tap a
-   page to filter it (**Original**, **Enhance**, **Gray**, **B&W**), turn,
-   retake or delete it; **Undo** in the message brings a deleted page back.
+   grid, up to three to a row. **Style**, under the name, opens a sheet
+   with **Original**, **Enhance**, **Gray** and **B&W**; the style you pick
+   is saved for every page, pages added, retaken or imported later take it,
+   and the preview, the library tile and the export all show it. While the
+   pages are drawn in the new style, "Applying B&W to 3 pages" shows with a
+   progress bar; a page that cannot be drawn is counted in "Could not show
+   1 page with B&W.", and a style that cannot be saved leaves every page as
+   it was. A document saved before this version, whose pages have different
+   filters, keeps them until you pick a style. Tap a page to turn, retake or
+   delete it; **Undo** in the message brings a deleted page back.
    Hold and drag to reorder. **Add page** adds a page after the selected one.
    **Corners** opens the original photo again to redo the outline. The pencil
    button renames the document. When you leave the document (back to the
@@ -85,7 +92,7 @@ The app runs in portrait only.
   are original photos left behind when the app was closed inside a
   document.
 - The app cache holds what can be rebuilt, each folder empty until used:
-  `cache/previews` (pages shown with a filter or turned),
+  `cache/previews` (pages shown in a style or turned),
   `cache/library-previews` (library tiles of such pages),
   `cache/export-previews` (the export screen's pages) and `cache/export-work`
   and `cache/exports` (files being shared). Android may clear them.

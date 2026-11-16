@@ -44,7 +44,7 @@ void main() {
       final saved = await saveEdit(
         store,
         doc.id,
-        (d) => d.setFilter('b', ScanFilter.enhance),
+        (d) => d.setFilter(ScanFilter.enhance),
       );
 
       expect(store.staleSaves, 1);
