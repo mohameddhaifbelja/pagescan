@@ -215,10 +215,10 @@ class _CameraScreenState extends State<CameraScreen>
       _holdTimer?.cancel();
       _holdTimer = null;
     }
+    if (_holdTimer?.isActive == false) _pageFound = true;
     if (!_pageFound && _holdTimer == null) {
       _anchor = outline;
       _holdTimer = Timer(_holdFor, () {
-        _holdTimer = null;
         if (_loseTimer == null) setState(() => _pageFound = true);
       });
     }

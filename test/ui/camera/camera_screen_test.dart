@@ -307,6 +307,34 @@ void main() {
     expect(find.text('Page found. Hold steady'), findsOneWidget);
   });
 
+  testWidgets('a hit after a miss finishes a hold that ran out meanwhile', (
+    tester,
+  ) async {
+    final h = Harness()..detector.outline = square(0.1);
+    await h.pump(tester);
+    await h.frame(tester);
+    await tester.pump(const Duration(milliseconds: 380));
+    h.detector.outline = null;
+    await h.frame(tester);
+    await tester.pump(const Duration(milliseconds: 50));
+    h.detector.outline = square(0.1);
+    await h.frame(tester);
+    expect(find.text('Page found. Hold steady'), findsOneWidget);
+  });
+
+  testWidgets('strictly alternating hits and misses still find the page', (
+    tester,
+  ) async {
+    final h = Harness();
+    await h.pump(tester);
+    for (var i = 0; i < 6; i++) {
+      h.detector.outline = i.isEven ? square(0.1) : null;
+      await h.frame(tester);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Page found. Hold steady'), findsOneWidget);
+  });
+
   testWidgets('one stray detection never reports the page as found', (
     tester,
   ) async {
