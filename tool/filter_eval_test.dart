@@ -14,13 +14,7 @@ void main() {
 
   test('page style scores', () {
     expect(truth, isNotEmpty, reason: 'pass --dart-define=truth=<truth.json>');
-    final outDir = out.isEmpty ? null : Directory(out).absolute;
-    expect(
-      outDir == null || !outDir.path.startsWith('${Directory.current.path}/'),
-      isTrue,
-      reason: 'out must be outside the repo',
-    );
-    outDir?.createSync(recursive: true);
+    final outDir = out.isEmpty ? null : outsideRepo(out);
     final results = evaluateStyles(
       File(truth),
       limit: limit,

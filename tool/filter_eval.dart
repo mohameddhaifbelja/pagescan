@@ -29,7 +29,7 @@ typedef StyleScore = ({
 /// A page style the eval renders: the app's [ScanFilter]s plus the old hard threshold.
 typedef Style = ({String name, Raster Function(Raster flat) render});
 
-/// The old Black & white, kept only for comparison: ink is 15% below the mean of a window 1/8 of the page wide.
+/// The old Black & white, kept only for comparison and slower than the code it replaced: ink is 15% below the mean of a window 1/8 of the page wide.
 Raster oldBlackWhite(Raster flat) {
   final gray = toGrayscale(flat);
   final mean = boxMean(gray, max(gray.width, gray.height) ~/ 16 + 1);
@@ -54,6 +54,20 @@ const _cells = 16;
 const _dark = 128;
 const _nearBlack = 32;
 const _nearWhite = 224;
+
+/// Creates [path] and returns it, or throws if it resolves into [repo] (default: the working directory); a folder this call made is removed again.
+Directory outsideRepo(String path, {Directory? repo}) {
+  final root = (repo ?? Directory.current).resolveSymbolicLinksSync();
+  final dir = Directory(path).absolute;
+  final made = !dir.existsSync();
+  dir.createSync(recursive: true);
+  final target = dir.resolveSymbolicLinksSync();
+  if (target == root || target.startsWith('$root/')) {
+    if (made && dir.listSync().isEmpty) dir.deleteSync();
+    throw ArgumentError.value(path, 'out', 'must be outside the repo');
+  }
+  return dir;
+}
 
 /// Scores [page], which took [ms] to render.
 StyleScore measure(Raster page, {double ms = 0}) {
