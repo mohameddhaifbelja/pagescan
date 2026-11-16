@@ -32,18 +32,13 @@ Raster blackWhite(Raster rgb) {
   final radius = math.max(w, h) ~/ 16 + 1;
   final mean = boxMean(lit, radius);
   // Ink raised to its neighbourhood mean no longer drags the second mean below the paper.
-  final paperNear = boxMean(
-    Raster(
-      w,
-      h,
-      1,
-      Uint8List.fromList([
-        for (var i = 0; i < mean.length; i++)
-          math.max(lit.bytes[i], mean[i].round()),
-      ]),
-    ),
-    radius,
-  );
+  final raised = Uint8List(w * h);
+  for (var i = 0; i < raised.length; i++) {
+    final m = mean[i].round();
+    final v = lit.bytes[i];
+    raised[i] = v > m ? v : m;
+  }
+  final paperNear = boxMean(Raster(w, h, 1, raised), radius);
   final local = Uint8List(w * h);
   for (var i = 0; i < local.length; i++) {
     final v =

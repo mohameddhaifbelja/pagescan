@@ -75,4 +75,27 @@ void main() {
     page.bytes.fillRange(_h * 2 ~/ 10 * _w * 3, page.bytes.length, 0);
     expect(blackWhite(page).bytes.length, _w * _h);
   });
+
+  test('the output of two synthetic pages is pinned', () {
+    final shadow = _page();
+    for (var y = 0; y < _h; y++) {
+      for (var x = _w ~/ 2; x < _w; x++) {
+        final k = (y * _w + x) * 3;
+        for (var c = 0; c < 3; c++) {
+          shadow.bytes[k + c] = (shadow.bytes[k + c] * 0.6).round();
+        }
+      }
+    }
+    expect(_checksum(blackWhite(_page())), 662168962);
+    expect(_checksum(blackWhite(shadow)), 300959696);
+  });
+}
+
+/// FNV-1a over [page]'s bytes.
+int _checksum(Raster page) {
+  var hash = 0x811c9dc5;
+  for (final b in page.bytes) {
+    hash = ((hash ^ b) * 0x01000193) & 0xffffffff;
+  }
+  return hash;
 }
