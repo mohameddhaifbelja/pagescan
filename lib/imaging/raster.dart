@@ -60,8 +60,9 @@ Raster toGrayscale(Raster rgb) {
   return Raster(rgb.width, rgb.height, 1, out);
 }
 
-/// Blobs below [dark] that fit a 1/400-of-the-page square with nothing else below [dark] within 1/100 of the page, as pixel indices.
-List<List<int>> isolatedSpecks(Raster gray, int dark) {
+/// Blobs below [dark] that fit a 1/400-of-the-page square with nothing else below [near] within 1/100 of the page beyond 2 pixels of them, as pixel indices.
+List<List<int>> isolatedSpecks(Raster gray, int dark, {int? near}) {
+  final nearLevel = near ?? dark;
   final w = gray.width;
   final h = gray.height;
   final long = math.max(w, h);
@@ -71,8 +72,13 @@ List<List<int>> isolatedSpecks(Raster gray, int dark) {
   for (var i = 0; i < mask.length; i++) {
     if (gray.bytes[i] < dark) mask[i] = 1;
   }
-  final sums = _integral(Raster(w, h, 1, mask));
-  double darkIn(int x0, int y0, int x1, int y1) {
+  final nearMask = Uint8List(w * h);
+  for (var i = 0; i < nearMask.length; i++) {
+    if (gray.bytes[i] < nearLevel) nearMask[i] = 1;
+  }
+  final darkSums = _integral(Raster(w, h, 1, mask));
+  final nearSums = _integral(Raster(w, h, 1, nearMask));
+  double countIn(Float64List sums, int x0, int y0, int x1, int y1) {
     final (a, b) = (math.max(0, x0), math.max(0, y0));
     final (c, d) = (math.min(w, x1), math.min(h, y1));
     return sums[d * (w + 1) + c] -
@@ -100,8 +106,22 @@ List<List<int>> isolatedSpecks(Raster gray, int dark) {
       }
     }
     if (blob.length <= maxArea &&
-        darkIn(x0 - margin, y0 - margin, x1 + 1 + margin, y1 + 1 + margin) ==
-            blob.length) {
+        countIn(
+              darkSums,
+              x0 - margin,
+              y0 - margin,
+              x1 + 1 + margin,
+              y1 + 1 + margin,
+            ) ==
+            blob.length &&
+        countIn(
+              nearSums,
+              x0 - margin,
+              y0 - margin,
+              x1 + 1 + margin,
+              y1 + 1 + margin,
+            ) ==
+            countIn(nearSums, x0 - 2, y0 - 2, x1 + 3, y1 + 3)) {
       specks.add(blob);
     }
   }

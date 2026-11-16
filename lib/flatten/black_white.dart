@@ -88,7 +88,11 @@ void _clearSpecks(Raster page) {
   final w = page.width;
   final h = page.height;
   for (final dark in [128, 255]) {
-    for (final speck in isolatedSpecks(page, dark)) {
+    for (final speck in isolatedSpecks(
+      page,
+      dark,
+      near: dark == 128 ? 224 : null,
+    )) {
       for (final i in speck) {
         final (x, y) = (i % w, i ~/ w);
         for (var ny = math.max(0, y - 2); ny <= math.min(h - 1, y + 2); ny++) {
