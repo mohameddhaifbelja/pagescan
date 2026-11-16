@@ -32,32 +32,16 @@ typedef Style = ({String name, Raster Function(Raster flat) render});
 /// The old Black & white, kept only for comparison: ink is 15% below the mean of a window 1/8 of the page wide.
 Raster oldBlackWhite(Raster flat) {
   final gray = toGrayscale(flat);
-  final w = gray.width;
-  final h = gray.height;
-  final r = max(w, h) ~/ 16 + 1;
-  final sums = Float64List((w + 1) * (h + 1));
-  for (var y = 0; y < h; y++) {
-    var row = 0.0;
-    for (var x = 0; x < w; x++) {
-      row += gray.bytes[y * w + x];
-      sums[(y + 1) * (w + 1) + x + 1] = sums[y * (w + 1) + x + 1] + row;
-    }
-  }
-  final out = Uint8List(w * h);
-  for (var y = 0; y < h; y++) {
-    final (ya, yb) = (max(0, y - r), min(h, y + r + 1));
-    for (var x = 0; x < w; x++) {
-      final (xa, xb) = (max(0, x - r), min(w, x + r + 1));
-      final sum =
-          sums[yb * (w + 1) + xb] -
-          sums[ya * (w + 1) + xb] -
-          sums[yb * (w + 1) + xa] +
-          sums[ya * (w + 1) + xa];
-      final v = gray.bytes[y * w + x];
-      out[y * w + x] = v * (xb - xa) * (yb - ya) <= sum * 0.85 ? 0 : 255;
-    }
-  }
-  return Raster(w, h, 1, out);
+  final mean = boxMean(gray, max(gray.width, gray.height) ~/ 16 + 1);
+  return Raster(
+    gray.width,
+    gray.height,
+    1,
+    Uint8List.fromList([
+      for (var i = 0; i < mean.length; i++)
+        gray.bytes[i] <= mean[i] * 0.85 ? 0 : 255,
+    ]),
+  );
 }
 
 final styles = <Style>[

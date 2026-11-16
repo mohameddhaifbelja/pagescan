@@ -50,7 +50,8 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    numbered "2 / 5". **Style**, under the name, opens a sheet
    with **Original**, **Enhance**, **Gray** and **B&W**; the style you pick
    is saved for every page, pages added, retaken or imported later take it,
-   and the preview, the library tile and the export all show it. While the
+   and the preview, the library tile and the export all show it (see
+   [Page styles](#page-styles)). While the
    pages are drawn in the new style, "Applying B&W to 3 pages" shows with a
    progress bar; a page that cannot be drawn is counted in "Could not show
    1 page with B&W.", and a style that cannot be saved leaves every page as
@@ -295,6 +296,50 @@ It prints PASS or FAIL per photo with the worst corner miss in pixels, then
 the hit rate and how many photos got a wrong page (a page off by more than the
 tolerance, or one found where there is none), and fails below the 90% bar. `test/detect/fixtures/eval/` is a
 three-photo example.
+
+## Page styles
+
+`lib/flatten/page_render.dart` draws a flat page in its style.
+
+- **Original** is the page as flattened.
+- **Enhance** divides out the light, whitens the paper and keeps the colours.
+- **Gray** is plain grayscale.
+- **B&W** (`black_white.dart`) is one gray channel. It divides out the light
+  as Enhance does, then again against the paper around each pixel, so a hard
+  shadow goes white too. The page's own ink level (its darkest 2%) becomes
+  black and its paper level white on a steep curve, so letter edges and faint
+  pencil keep soft grays. Small isolated specks on the paper are cleared.
+  Large dark areas, such as a photo, stay dark.
+
+### Measuring them on real photos
+
+Use a `truth.json` like the detector's (photos without `corners` are left
+out), then run:
+
+```sh
+tool/flutter.sh test tool/filter_eval_test.dart --dart-define=truth=/abs/path/truth.json --dart-define=out=/abs/outdir
+```
+
+Each photo is flattened with its truth corners as the app does it, shrunk to
+1600 px like the preview (`--dart-define=max=0` keeps the full size), and
+drawn in every style, plus the old hard-threshold B&W (`oldBlackWhite`, kept
+only in the tool for comparison). `--dart-define=limit=N` stops after N
+photos. With `out`, which must be outside the repo, the first 10 photos
+(`--dart-define=sheets=N`) each get a JPEG sheet: Original, old B&W, new B&W.
+It prints one line per photo, numbered, then the mean of each number per
+style:
+
+- **paper**: the median of the brightest half of the pixels; higher is a
+  brighter page.
+- **even**: how far apart the paper levels of a 16 x 16 grid of cells are
+  (90th minus 10th percentile); lower is more even. A dark area kept dark
+  also raises it.
+- **specks**: dark blobs (below 128) that fit in a square 1/400 of the page
+  wide with no other dark pixel within 1/100 of the page, per megapixel.
+  B&W clears exactly these, so it scores near 0 by design.
+- **mid**: the share of pixels neither near black (32 or less) nor near white
+  (224 or more); for B&W, above 0 means soft letter edges.
+- **ms**: the time to draw the style; the summary gives the median.
 
 ## Known limits
 
