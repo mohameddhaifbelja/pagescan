@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'homography.dart';
@@ -85,6 +86,54 @@ Raster binarize(Raster gray, {double darkness = 0.15}) {
     }
   }
   return Raster(w, h, 1, out);
+}
+
+/// Blobs below [dark] that fit a 1/400-of-the-page square with nothing else below [dark] within 1/100 of the page, as pixel indices.
+List<List<int>> isolatedSpecks(Raster gray, int dark) {
+  final w = gray.width;
+  final h = gray.height;
+  final long = math.max(w, h);
+  final maxArea = math.pow(math.max(2, long ~/ 400), 2);
+  final margin = math.max(2, long ~/ 100);
+  final mask = Uint8List(w * h);
+  for (var i = 0; i < mask.length; i++) {
+    if (gray.bytes[i] < dark) mask[i] = 1;
+  }
+  final sums = _integral(Raster(w, h, 1, mask));
+  double darkIn(int x0, int y0, int x1, int y1) {
+    final (a, b) = (math.max(0, x0), math.max(0, y0));
+    final (c, d) = (math.min(w, x1), math.min(h, y1));
+    return sums[d * (w + 1) + c] -
+        sums[b * (w + 1) + c] -
+        sums[d * (w + 1) + a] +
+        sums[b * (w + 1) + a];
+  }
+
+  final specks = <List<int>>[];
+  for (var start = 0; start < mask.length; start++) {
+    if (mask[start] != 1) continue;
+    mask[start] = 2;
+    final blob = [start];
+    var (x0, y0, x1, y1) = (w, h, 0, 0);
+    for (var k = 0; k < blob.length; k++) {
+      final (x, y) = (blob[k] % w, blob[k] ~/ w);
+      (x0, y0) = (math.min(x0, x), math.min(y0, y));
+      (x1, y1) = (math.max(x1, x), math.max(y1, y));
+      for (var ny = math.max(0, y - 1); ny <= math.min(h - 1, y + 1); ny++) {
+        for (var nx = math.max(0, x - 1); nx <= math.min(w - 1, x + 1); nx++) {
+          if (mask[ny * w + nx] != 1) continue;
+          mask[ny * w + nx] = 2;
+          blob.add(ny * w + nx);
+        }
+      }
+    }
+    if (blob.length <= maxArea &&
+        darkIn(x0 - margin, y0 - margin, x1 + 1 + margin, y1 + 1 + margin) ==
+            blob.length) {
+      specks.add(blob);
+    }
+  }
+  return specks;
 }
 
 /// Summed-area table with a zero first row and column, (w+1) x (h+1).
