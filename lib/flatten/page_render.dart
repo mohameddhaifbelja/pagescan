@@ -100,6 +100,7 @@ const _paperPercentile = 0.9;
 const _black = 40.0;
 const _white = 250.0;
 const _paperLuma = 200;
+const _minPaperRaw = 80;
 const _maxPaperGain = 1.6;
 const _sharpenAmount = 1.0;
 const _sharpenCore = 4;
@@ -132,9 +133,10 @@ Raster enhance(Raster rgb) {
   return whitenBorderBands(_sharpen(Raster(w, h, 3, out)));
 }
 
-/// Per-channel medians of the light-corrected pixels above [_paperLuma] near a first median; white when under 5% qualify.
+/// Per-channel medians of the light-corrected pixels above [_paperLuma] near a first median; white when under 5% qualify or the paper is dark in the photo itself.
 List<int> _paperColour(Raster rgb, double Function(int x, int y) paperAt) {
   final samples = Int32List((rgb.width + 1) * (rgb.height + 1) ~/ 4 + 1);
+  final rawLuma = Int32List(256);
   var n = 0;
   var total = 0;
   for (var y = 0; y < rgb.height; y += 2) {
@@ -147,10 +149,19 @@ List<int> _paperColour(Raster rgb, double Function(int x, int y) paperAt) {
       final b = math.min(255, (rgb.bytes[k + 2] * scale).round());
       if ((77 * r + 150 * g + 29 * b) >> 8 >= _paperLuma) {
         samples[n++] = r << 16 | g << 8 | b;
+        rawLuma[(77 * rgb.bytes[k] +
+                150 * rgb.bytes[k + 1] +
+                29 * rgb.bytes[k + 2]) >>
+            8]++;
       }
     }
   }
   if (n < total * 0.05) return [255, 255, 255];
+  var below = n ~/ 2, raw = 0;
+  while (raw < 255 && below >= rawLuma[raw]) {
+    below -= rawLuma[raw++];
+  }
+  if (raw < _minPaperRaw) return [255, 255, 255];
   final guess = _medians(samples, n, null)!;
   return _medians(samples, n, guess) ?? guess;
 }

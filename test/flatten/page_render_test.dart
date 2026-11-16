@@ -252,7 +252,7 @@ void main() {
       }),
       (int x, int y) => y < 60,
       190,
-      170,
+      158,
     ),
   ];
   for (final (name, src, isPaper, paperMin, content) in table) {
@@ -367,14 +367,14 @@ void main() {
       shot((x, y) => grey(y < 16 ? 240 : 63), sigma: 4),
       (int x, int y) => y >= 16,
       251,
-      177,
+      147,
     ),
     (
       'dark page under a 16 px strip, slightly noisy',
       shot((x, y) => grey(y < 16 ? 240 : 63), sigma: 1),
       (int x, int y) => y >= 16,
       255,
-      176,
+      163,
     ),
     (
       'plain page shaded toward the gutter, slightly noisy',
