@@ -46,7 +46,10 @@ Raster blackWhite(Raster rgb) {
   );
   final local = Uint8List(w * h);
   for (var i = 0; i < local.length; i++) {
-    final v = lit.bytes[i] * _paperLevel / math.max(paperNear[i], floor);
+    final v =
+        lit.bytes[i] *
+        _paperLevel /
+        math.max(paperNear[i], math.max(floor, 1.0));
     local[i] = math.min(255, v.round());
   }
   final counts = _histogram(local);

@@ -64,4 +64,15 @@ void main() {
   test('an isolated speck on the paper is cleared', () {
     expect(at(300, 625), 255);
   });
+
+  test('a page that is all black returns without throwing', () {
+    final black = Raster(300, 400, 3, Uint8List(300 * 400 * 3));
+    expect(blackWhite(black).bytes.length, 300 * 400);
+  });
+
+  test('a text page whose lower 80 percent is black returns', () {
+    final page = _page();
+    page.bytes.fillRange(_h * 2 ~/ 10 * _w * 3, page.bytes.length, 0);
+    expect(blackWhite(page).bytes.length, _w * _h);
+  });
 }
