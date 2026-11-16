@@ -10,6 +10,7 @@ class TapSurface extends StatelessWidget {
     this.semanticLabel,
     this.selected,
     this.onLongPress,
+    this.onDoubleTap,
     this.excludeSemantics = false,
   });
 
@@ -19,6 +20,9 @@ class TapSurface extends StatelessWidget {
   final String? semanticLabel;
   final bool? selected;
   final VoidCallback? onLongPress;
+
+  /// When set, a single tap waits [kDoubleTapTimeout] to tell it from a double tap.
+  final VoidCallback? onDoubleTap;
   final bool excludeSemantics;
 
   @override
@@ -39,6 +43,7 @@ class TapSurface extends StatelessWidget {
           child: InkWell(
             onTap: onPressed,
             onLongPress: onLongPress,
+            onDoubleTap: onDoubleTap,
             customBorder: decoration.shape == BoxShape.circle
                 ? const CircleBorder()
                 : null,

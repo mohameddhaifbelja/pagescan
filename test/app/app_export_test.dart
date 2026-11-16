@@ -94,7 +94,7 @@ void main() {
       final doc = await h.seed('Rent contract', ['a', 'b']);
       await h.pump(tester);
       await h.tapText(tester, 'Rent contract');
-      await h.tap(tester, tile('a'));
+      await tapPage(tester, 'a');
       await h.tapText(tester, 'Delete');
 
       await tester.binding.handlePopRoute();

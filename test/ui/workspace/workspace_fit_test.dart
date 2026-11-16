@@ -222,7 +222,7 @@ void main() {
       await tester.pumpAndSettle();
 
       for (final select in [false, true]) {
-        if (select) await tester.tap(tile('a'));
+        if (select) await tapPage(tester, 'a');
         await tester.pumpAndSettle();
         final bar = find.widgetWithText(PrimaryButton, 'Review and export');
         final strip = select

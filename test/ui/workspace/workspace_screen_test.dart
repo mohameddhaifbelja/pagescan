@@ -684,15 +684,23 @@ void main() {
       await tester.pump();
       if (route.endsWith(' c')) {
         await tapPage(tester, 'c');
+        final tool = route == 'corners c' ? 'Corners' : 'Retake';
+        // The undo message now lies over the tools; press the tool itself.
+        tester
+            .widget<TapSurface>(
+              find.ancestor(
+                of: find.text(tool),
+                matching: find.byType(TapSurface),
+              ),
+            )
+            .onPressed!();
+      } else {
+        await tester.tap(switch (route) {
+          'export' => find.text('Review and export'),
+          'add 1' => addTile,
+          _ => find.bySemanticsLabel('Back to library'),
+        });
       }
-
-      await tester.tap(switch (route) {
-        'export' => find.text('Review and export'),
-        'add 1' => addTile,
-        'corners c' => find.text('Corners'),
-        'retake c' => find.text('Retake'),
-        _ => find.bySemanticsLabel('Back to library'),
-      });
       await tester.pumpAndSettle();
 
       expect(h.calls, [route]);
@@ -869,7 +877,7 @@ void main() {
     await loadAppFont();
     await h.pump(tester, ['a', 'b', 'c']);
     phone(tester, width: 320, textScale: 1.5);
-    await tester.tap(tile('a'));
+    await tapPage(tester, 'a');
     await tester.pumpAndSettle();
     tester.view.viewInsets = const FakeViewPadding(bottom: 300);
     addTearDown(tester.view.resetViewInsets);
@@ -909,7 +917,7 @@ void main() {
     await loadAppFont();
     await h.pump(tester, ['a', 'b', 'c', 'd']);
     phone(tester, width: 320, textScale: 2);
-    await tester.tap(tile('a'));
+    await tapPage(tester, 'a');
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);

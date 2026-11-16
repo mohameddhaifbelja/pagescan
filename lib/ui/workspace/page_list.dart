@@ -28,6 +28,9 @@ class PageList extends StatefulWidget {
     required this.onTap,
     required this.onTapOutside,
     required this.footer,
+    required this.onDoubleTap,
+    this.revealId,
+    this.onRevealed,
   });
 
   final Widget header;
@@ -42,6 +45,13 @@ class PageList extends StatefulWidget {
   /// Shown after the last page.
   final Widget footer;
 
+  /// A double tap on page [pageId], to zoom it.
+  final ValueChanged<String> onDoubleTap;
+
+  /// A page to scroll into view; [onRevealed] follows once it shows.
+  final String? revealId;
+  final VoidCallback? onRevealed;
+
   @override
   State<PageList> createState() => _PageListState();
 }
@@ -49,6 +59,41 @@ class PageList extends StatefulWidget {
 class _PageListState extends State<PageList> {
   /// Pixel sizes read from the flat files' headers, by flat path; a new flat image has a new path.
   final _sizes = <String, PixelSize?>{};
+  final _scroll = ScrollController();
+  final _headerKey = GlobalKey();
+
+  /// The reveal under way, so a rebuild does not start it again.
+  String? _revealing;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Height of page [index] in the list, gap below included, for pictures [picture] wide.
+  double _extent(int index, double picture) =>
+      picture * _ratio(widget.pages[index]) + 2 * AppSpace.s8 + AppSpace.s16;
+
+  /// Scrolls so page [id] starts at the top, or as near as the list's end allows.
+  Future<void> _reveal(String id, double picture) async {
+    final index = widget.pages.indexWhere((p) => p.id == id);
+    final header = _headerKey.currentContext?.size?.height;
+    if (index != -1 && header != null && _scroll.hasClients) {
+      var top = header;
+      for (var i = 0; i < index; i++) {
+        top += _extent(i, picture);
+      }
+      await _scroll.animateTo(
+        math.min(top, _scroll.position.maxScrollExtent),
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    }
+    if (!mounted) return;
+    _revealing = null;
+    widget.onRevealed?.call();
+  }
 
   /// Height over width of [page] as shown, turns included.
   double _ratio(DocPage page) {
@@ -71,22 +116,29 @@ class _PageListState extends State<PageList> {
       final picture = width - 2 * AppSpace.s8;
       final decodeWidth = (picture * MediaQuery.devicePixelRatioOf(context))
           .ceil();
+      final reveal = widget.revealId;
+      if (reveal != null && reveal != _revealing) {
+        _revealing = reveal;
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _reveal(reveal, picture),
+        );
+      }
       return GestureDetector(
         onTap: widget.onTapOutside,
         excludeFromSemantics: true,
         child: CustomScrollView(
           key: const PageStorageKey('pages'),
+          controller: _scroll,
           slivers: [
-            SliverToBoxAdapter(child: widget.header),
+            SliverToBoxAdapter(
+              child: KeyedSubtree(key: _headerKey, child: widget.header),
+            ),
             SliverPadding(
               padding: EdgeInsets.fromLTRB(side, 0, side, AppSpace.s16),
               sliver: SliverVariedExtentList.builder(
                 itemCount: widget.pages.length,
-                itemExtentBuilder: (i, _) => i < widget.pages.length
-                    ? picture * _ratio(widget.pages[i]) +
-                          2 * AppSpace.s8 +
-                          AppSpace.s16
-                    : null,
+                itemExtentBuilder: (i, _) =>
+                    i < widget.pages.length ? _extent(i, picture) : null,
                 itemBuilder: (context, i) => Padding(
                   padding: const EdgeInsets.only(bottom: AppSpace.s16),
                   child: _page(i, decodeWidth),
@@ -117,6 +169,7 @@ class _PageListState extends State<PageList> {
             selected: selected,
             excludeSemantics: true,
             onPressed: () => widget.onTap(page.id),
+            onDoubleTap: () => widget.onDoubleTap(page.id),
             child: PaperThumbnail(
               selected: selected,
               child: SizedBox.expand(

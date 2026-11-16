@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -13,9 +14,14 @@ Finder get pageScroll => find.descendant(
   matching: find.byType(Scrollable),
 );
 
-/// Drags the list until the middle of page [id] shows, then taps it.
-Future<void> tapPage(WidgetTester tester, String id) =>
-    tapInList(tester, find.byKey(ValueKey('page-$id'), skipOffstage: false));
+/// Drags the list until the middle of page [id] shows, then taps it and waits out the double-tap timeout.
+Future<void> tapPage(WidgetTester tester, String id) async {
+  await tapInList(
+    tester,
+    find.byKey(ValueKey('page-$id'), skipOffstage: false),
+  );
+  await tester.pump(kDoubleTapTimeout);
+}
 
 /// Drags the list until the middle of [target], found offstage too and further down when not built, shows, then taps it.
 Future<void> tapInList(WidgetTester tester, Finder target) async {

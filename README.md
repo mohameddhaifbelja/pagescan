@@ -56,7 +56,11 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    filters, keeps them until you pick a style. Tap a page to select it and show
    its tools (**Corners**, **Retake**, **Turn left**, **Turn right**,
    **Add after**, **Delete**) under the pages; tap it again or beside it to
-   unselect. **Undo** in the message brings a deleted page back.
+   unselect. Double-tap a page to see it full screen and pinch it up to 5x;
+   **Close** or back returns to the same place in the list. After you add
+   or retake a page, or redo its corners, the list scrolls to it; a style
+   or a turn leaves the list where it was. **Undo** in the message brings a
+   deleted page back.
    **Reorder** (two pages or more) shows the pages as a grid: hold and drag
    one to move it, then tap **Done** or back. **Add page** under the last
    page adds a page at the end, and **Add after** adds one after the

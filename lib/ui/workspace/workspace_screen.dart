@@ -19,6 +19,7 @@ import 'preview_cache.dart';
 import 'style_picker.dart';
 import 'workspace_dialogs.dart';
 import 'workspace_header.dart';
+import 'zoom_view.dart';
 
 /// One document's style, and its pages, one below the other, to select, turn, retake, reorder and delete, saved after every change.
 class WorkspaceScreen extends StatefulWidget {
@@ -69,6 +70,9 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   ScanDocument? _document;
   String? _selectedId;
 
+  /// A page with a new flat image (added, retaken, corners redone) to scroll to once this screen is on top.
+  String? _revealId;
+
   /// Whether the pages show as the grid to drag into a new order.
   var _reordering = false;
   Future<void> _saves = Future.value();
@@ -115,7 +119,14 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     }
     if (!mounted || ticket != _reloadTicket || _pendingSaves > 0) return;
     if (document == null) return _leave(documentGone);
-    setState(() => _document = document);
+    final shown = {for (final p in _document?.pages ?? <DocPage>[]) p.flatPath};
+    final fresh = _document == null
+        ? null
+        : document.pages.where((p) => !shown.contains(p.flatPath)).firstOrNull;
+    setState(() {
+      _document = document;
+      if (fresh != null) _revealId = fresh.id;
+    });
   }
 
   void _leave(String message) {
@@ -338,11 +349,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                   _padded(
                     PageGrid(
                       pages: pages,
-                      selectedId: selected?.id,
                       previews: _previews,
-                      onTap: _select,
                       onMove: (id, before) => _apply(moveBefore(id, before)),
-                      onAdd: () => _addAfter(_selectedId),
                     ),
                   ),
                 ],
@@ -369,6 +377,16 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
             previews: _previews,
             onTap: _select,
             onTapOutside: () => setState(() => _selectedId = null),
+            onDoubleTap: (id) => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) =>
+                    ZoomView(page: pageOf(document, id)!, previews: _previews),
+              ),
+            ),
+            revealId: ModalRoute.isCurrentOf(context) == false
+                ? null
+                : _revealId,
+            onRevealed: () => setState(() => _revealId = null),
             footer: TintButton(
               label: 'Add page',
               icon: Icons.add,

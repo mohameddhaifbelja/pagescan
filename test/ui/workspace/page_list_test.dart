@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pagescan/core/model/doc_page.dart';
@@ -52,6 +53,7 @@ void main() {
             ),
             onTap: taps.add,
             onTapOutside: () => taps.add('outside'),
+            onDoubleTap: (id) => taps.add('zoom $id'),
             footer: TextButton(
               onPressed: () => taps.add('footer'),
               child: const Text('Add page'),
@@ -83,7 +85,7 @@ void main() {
     );
     expect(find.text('1 / 3'), findsOneWidget);
     await tester.drag(pageScroll.first, const Offset(0, -900));
-    await tester.pump();
+    await tester.pump(kDoubleTapTimeout);
     expect(
       tester.getTopLeft(tile('c')).dy,
       tester.getBottomLeft(tile('b')).dy + 16,
@@ -100,7 +102,7 @@ void main() {
     expect(previews.evaluate().length, inInclusiveRange(1, 3));
 
     await tester.drag(pageScroll.first, const Offset(0, -6000));
-    await tester.pump();
+    await tester.pump(kDoubleTapTimeout);
     expect(previews.evaluate().length, inInclusiveRange(1, 4));
     expect(built('p0'), findsNothing);
   });
@@ -164,6 +166,7 @@ void main() {
     await pumpList(tester, pagesOf(['a']), selectedId: 'a');
 
     await tester.tap(tile('a'));
+    await tester.pump(kDoubleTapTimeout);
     await tester.tapAt(tester.getTopLeft(tile('a')) + const Offset(-8, 40));
     await tester.tap(find.text('Add page'));
 

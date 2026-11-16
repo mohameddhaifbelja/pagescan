@@ -114,7 +114,7 @@ void main() {
     final doc = await open(tester);
     await tester.runAsync(() => precache(doc.pages.first.originalPath!));
 
-    await h.tap(tester, tile('a'));
+    await tapPage(tester, 'a');
     await h.tapText(tester, 'Add after');
     expect(find.byType(CameraScreen), findsOneWidget);
     await h.back(tester);
@@ -136,7 +136,7 @@ void main() {
     await h.back(tester);
     await h.tapText(tester, 'Rent contract');
 
-    await h.tap(tester, tile('a'));
+    await tapPage(tester, 'a');
     await tester.tap(find.text('Corners'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text(cornersUnavailable), findsOneWidget);
