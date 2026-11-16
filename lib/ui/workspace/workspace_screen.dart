@@ -12,15 +12,16 @@ import '../theme/tokens.dart';
 import '../widgets/buttons.dart';
 import 'document_edits.dart';
 import 'empty_workspace.dart';
-import 'fit_or_scroll.dart';
 import 'page_grid.dart';
+import 'page_list.dart';
 import 'page_tools.dart';
 import 'preview_cache.dart';
 import 'style_picker.dart';
 import 'workspace_dialogs.dart';
 import 'workspace_header.dart';
+import 'zoom_view.dart';
 
-/// One document's style, and its pages to select, turn, retake, reorder and delete, saved after every change.
+/// One document's style, and its pages, one below the other, to select, turn, retake, reorder and delete, saved after every change.
 class WorkspaceScreen extends StatefulWidget {
   const WorkspaceScreen({
     super.key,
@@ -68,7 +69,12 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
   ScanDocument? _document;
   String? _selectedId;
-  final _toolsKey = GlobalKey();
+
+  /// A page with a new flat image (added, retaken, corners redone) to scroll to once this screen is on top.
+  String? _revealId;
+
+  /// Whether the pages show as the grid to drag into a new order.
+  var _reordering = false;
   Future<void> _saves = Future.value();
   var _pendingSaves = 0;
   var _left = false;
@@ -80,6 +86,8 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
 
   /// Pages deleted on screen whose undo window is still open; the store keeps them, and their files, until it closes.
   final _deleting = <String>{};
+  BuildContext? _undoContext;
+  double _undoHeight = 0;
 
   /// Pages drawn so far with the style just picked; null when none are being drawn.
   StyleProgress? _styleProgress;
@@ -113,7 +121,17 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     }
     if (!mounted || ticket != _reloadTicket || _pendingSaves > 0) return;
     if (document == null) return _leave(documentGone);
-    setState(() => _document = document);
+    final shown = {for (final p in _document?.pages ?? <DocPage>[]) p.flatPath};
+    final fresh = _document == null
+        ? null
+        : document.pages.where((p) => !shown.contains(p.flatPath)).firstOrNull;
+    setState(() {
+      _document = document;
+      if (fresh != null) {
+        _revealId = fresh.id;
+        _selectedId = fresh.id;
+      }
+    });
   }
 
   void _leave(String message) {
@@ -171,7 +189,12 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     messenger
         .showSnackBar(
           SnackBar(
-            content: Text('Page $number deleted'),
+            content: Builder(
+              builder: (context) {
+                _undoContext = context;
+                return Text('Page $number deleted');
+              },
+            ),
             persist: false,
             action: undo,
           ),
@@ -180,6 +203,32 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
         .then((reason) {
           if (reason != SnackBarClosedReason.action) _remove(page.id);
         });
+    _measureUndo();
+  }
+
+  RenderBox? _undoBox() {
+    final context = _undoContext;
+    if (context == null || !context.mounted) return null;
+    RenderBox? box;
+    context.visitAncestorElements((element) {
+      if (element.widget is! SnackBar) return true;
+      box = element.renderObject as RenderBox?;
+      return false;
+    });
+    return box;
+  }
+
+  /// Follows the height of the undo message as it slides in, so the list can end above it.
+  void _measureUndo([double? last]) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _deleting.isEmpty) return;
+      final height = _undoBox()?.size.height ?? 0;
+      if (height != _undoHeight) setState(() => _undoHeight = height);
+      if (height == 0 || height != last) {
+        WidgetsBinding.instance.scheduleFrame();
+        _measureUndo(height);
+      }
+    });
   }
 
   /// Saves the removal of page [pageId] if it is still in its undo window; a failed save shows the page again.
@@ -214,25 +263,18 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     }
   }
 
-  /// Selects or unselects page [pageId]; where the body scrolls, the tools then scroll into view.
-  void _select(String pageId) {
-    setState(() => _selectedId = _selectedId == pageId ? null : pageId);
-    if (_selectedId == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final tools = _toolsKey.currentContext;
-      if (tools == null) return;
-      Scrollable.ensureVisible(
-        tools,
-        duration: const Duration(milliseconds: 250),
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      );
-    });
-  }
+  /// Selects page [pageId], or unselects it when it is selected.
+  void _select(String pageId) =>
+      setState(() => _selectedId = _selectedId == pageId ? null : pageId);
 
-  Future<void> _addPage() => _leaveFor(() {
+  /// Scans a new page in after page [pageId], or at the end when null, once removals are saved.
+  Future<void> _addAfter(String? pageId) => _leaveFor(() {
     final pages = _document!.pages;
-    final selected = pages.indexWhere((p) => p.id == _selectedId);
-    widget.onAddPage(selected == -1 ? pages.length - 1 : selected);
+    widget.onAddPage(
+      pageId == null
+          ? pages.length - 1
+          : pages.indexWhere((p) => p.id == pageId),
+    );
   });
 
   Future<void> _pickStyle(ScanDocument document) async {
@@ -276,9 +318,12 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
   Widget build(BuildContext context) {
     final document = _document;
     return PopScope(
-      canPop: _deleting.isEmpty && !_leaving,
+      canPop: _deleting.isEmpty && !_leaving && !_reordering,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _leaveFor(widget.onBack);
+        if (didPop) return;
+        _reordering
+            ? setState(() => _reordering = false)
+            : _leaveFor(widget.onBack);
       },
       child: Scaffold(
         backgroundColor: AppColors.ground,
@@ -297,8 +342,14 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
                 ignoring: _leaving,
                 child: SafeArea(
                   top: false,
-                  child: _bottomBar(
-                    document.pages.any((p) => !_deleting.contains(p.id)),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ?_pinned(document),
+                      _bottomBar(
+                        document.pages.any((p) => !_deleting.contains(p.id)),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -306,12 +357,46 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     );
   }
 
-  /// Header, pages and tools; the tools stay over the bottom bar while a row of pages fits above them, else all three scroll.
+  List<DocPage> _shown(ScanDocument document) => [
+    for (final p in document.pages)
+      if (!_deleting.contains(p.id)) p,
+  ];
+
+  /// The tools for the selected page, or the way to reorder, above the bottom bar so the undo message sits over neither.
+  Widget? _pinned(ScanDocument document) {
+    final pages = _shown(document);
+    if (pages.isEmpty) return null;
+    if (_reordering) {
+      return _strip(
+        'Hold and drag a page to move it.',
+        TintButton(
+          label: 'Done',
+          onPressed: () => setState(() => _reordering = false),
+        ),
+      );
+    }
+    final selected = pageOf(document, _selectedId);
+    if (selected != null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: AppSpace.s8),
+        child: _padded(_tools(selected, pages.indexOf(selected) + 1)),
+      );
+    }
+    return _strip(
+      'Tap a page to edit it.',
+      pages.length < 2
+          ? null
+          : TintButton(
+              label: 'Reorder',
+              icon: Icons.swap_vert,
+              onPressed: () => setState(() => _reordering = true),
+            ),
+    );
+  }
+
+  /// The header and pages, or the reorder grid.
   Widget _workspace(ScanDocument document) {
-    final pages = [
-      for (final p in document.pages)
-        if (!_deleting.contains(p.id)) p,
-    ];
+    final pages = _shown(document);
     final selected = pageOf(document, _selectedId);
     final header = WorkspaceHeader(
       document: document,
@@ -325,50 +410,60 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
       return Column(
         children: [
           header,
-          Expanded(child: EmptyWorkspace(onAdd: _addPage)),
+          Expanded(child: EmptyWorkspace(onAdd: () => _addAfter(null))),
         ],
       );
     }
-    final grid = Column(
-      children: [
-        _padded(
-          PageGrid(
-            pages: pages,
-            selectedId: selected?.id,
-            previews: _previews,
-            onTap: _select,
-            onMove: (id, before) => _apply(moveBefore(id, before)),
-            onAdd: _addPage,
-          ),
+    if (_reordering) {
+      return SingleChildScrollView(
+        child: Column(
+          children: [
+            header,
+            _padded(
+              PageGrid(
+                pages: pages,
+                previews: _previews,
+                onMove: (id, before) => _apply(moveBefore(id, before)),
+              ),
+            ),
+          ],
         ),
-        _padded(
-          _hint(
-            'Hold and drag to reorder. '
-            'A new page lands after the selected one.',
-          ),
+      );
+    }
+    return PageList(
+      header: header,
+      pages: pages,
+      selectedId: selected?.id,
+      previews: _previews,
+      onTap: _select,
+      onTapOutside: () => setState(() => _selectedId = null),
+      onDoubleTap: (id) => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              ZoomView(page: pageOf(document, id)!, previews: _previews),
         ),
-      ],
-    );
-    final tools = KeyedSubtree(
-      key: _toolsKey,
-      child: _padded(
-        selected == null
-            ? _hint('Tap a page to turn, retake or delete it.')
-            : _tools(selected, pages.indexOf(selected) + 1),
       ),
-    );
-    return LayoutBuilder(
-      builder: (context, box) => SingleChildScrollView(
-        child: FitOrScroll(
-          height: box.maxHeight,
-          minPages: tileHeight(context, box.maxWidth - 2 * AppSpace.s16),
-          header: header,
-          pages: SingleChildScrollView(primary: false, child: grid),
-          tools: tools,
-        ),
+      bottomInset: _deleting.isEmpty ? 0 : _undoHeight,
+      revealId: _revealId,
+      onRevealed: () => setState(() => _revealId = null),
+      footer: TintButton(
+        label: 'Add page',
+        icon: Icons.add,
+        onPressed: () => _addAfter(null),
       ),
     );
   }
+
+  /// A hint, with [action] beside it or under it when it does not fit, pinned under the pages.
+  Widget _strip(String hint, Widget? action) => _padded(
+    Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: AppSpace.s12,
+      runSpacing: AppSpace.s8,
+      children: [_hint(hint), ?action],
+    ),
+  );
 
   static Widget _padded(Widget child) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: AppSpace.s16),
@@ -382,6 +477,7 @@ class _WorkspaceScreenState extends State<WorkspaceScreen> {
     onTurnLeft: () => _apply(onPage(page.id, (d) => d.rotatePageLeft(page.id))),
     onTurnRight: () =>
         _apply(onPage(page.id, (d) => d.rotatePageRight(page.id))),
+    onAddAfter: () => _addAfter(page.id),
     onDelete: () => _delete(page, number),
   );
 

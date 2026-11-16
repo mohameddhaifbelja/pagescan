@@ -353,7 +353,7 @@ void main() {
       await open(tester);
       await h.nextShot(tester, 'shot');
 
-      await tester.tap(addTile);
+      await tapInList(tester, addTile);
       await tester.pump(const Duration(milliseconds: 30));
       await tester.tap(addTile);
       store().getGate!.complete();
@@ -424,8 +424,7 @@ void main() {
     ) async {
       await open(tester);
 
-      await tester.tap(addTile);
-      await tester.pump();
+      await tapInList(tester, addTile);
       await h.store.delete(id);
       store().getGate!.complete();
       await tester.pumpAndSettle();
@@ -459,7 +458,8 @@ void main() {
       await h.pump(tester);
       await h.tapText(tester, 'Rent contract');
       await h.nextShot(tester, 'shot');
-      await h.tap(tester, addTile);
+      await tapInList(tester, addTile);
+      await tester.pumpAndSettle();
       await h.shoot(tester);
       h.flattener.gate = Completer<void>();
 

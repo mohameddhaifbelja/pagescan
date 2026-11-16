@@ -12,8 +12,8 @@ class PreviewCache {
   final PageFlattener flattener;
   final Directory directory;
 
-  /// Previews are shown at most 360 px wide, so twice that is enough for any turn.
-  static const maxDimension = 720;
+  /// A page shows up to 600 dp wide, about 1600 px on a phone; renders this small read the flattener's kept 1600 px copy.
+  static const maxDimension = 1600;
 
   final _inFlight = <String, Future<File>>{};
   Future<void> _queue = Future.value();
@@ -78,7 +78,7 @@ class PreviewCache {
     return flat;
   }
 
-  /// The flat file name and modification time a preview was made from.
+  /// The flat file name, preview size and modification time a preview was made from.
   static String _sourceOf(String path) {
     final parts = File(path).uri.pathSegments.last.split('_');
     return [
@@ -91,7 +91,7 @@ class PreviewCache {
     final flat = File(page.flatPath);
     final name = flat.uri.pathSegments.last.split('.').first;
     final modified = flat.lastModifiedSync().microsecondsSinceEpoch;
-    return '${directory.path}/${page.id}/${name}_${page.filter.name}_'
-        '${page.quarterTurns}_$modified.jpg';
+    return '${directory.path}/${page.id}/${name}_${maxDimension}_'
+        '${page.filter.name}_${page.quarterTurns}_$modified.jpg';
   }
 }

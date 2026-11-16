@@ -28,8 +28,8 @@ void main() {
     await openWorkspace(tester, 'Rent contract');
     await h.nextShot(tester, 'shot');
 
-    await h.tap(tester, tile('a'));
-    await h.tap(tester, addTile);
+    await tapPage(tester, 'a');
+    await h.tapText(tester, 'Add after');
     await h.shoot(tester);
     expect(find.text('Adjust page 2'), findsOneWidget);
     await h.tapText(tester, 'Flatten page');
@@ -47,7 +47,8 @@ void main() {
     await openWorkspace(tester, 'Rent contract');
     await h.nextShot(tester, 'shot');
 
-    await h.tap(tester, tile('b'));
+    await tapPage(tester, 'b');
+    await tester.pumpAndSettle();
     await h.tapText(tester, 'Retake');
     await h.shoot(tester);
     expect(find.text('Adjust page 2'), findsOneWidget);
@@ -66,7 +67,7 @@ void main() {
     await openWorkspace(tester, 'Rent contract');
     await tester.runAsync(() => precache(old.originalPath!));
 
-    await h.tap(tester, tile('a'));
+    await tapPage(tester, 'a');
     await h.tapText(tester, 'Corners');
     expect(find.text('Adjust page 1'), findsOneWidget);
     expect(h.detector.calls, 0, reason: 'starts from the stored outline');

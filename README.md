@@ -45,8 +45,9 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    in Many pages, even the last one, or more than one photo; a One page shot
    or a gallery import goes back to where the scan started (library or
    document) without asking.
-4. **Document.** Back leads to the library. The flattened pages show in a
-   grid, up to three to a row. **Style**, under the name, opens a sheet
+4. **Document.** Back leads to the library. The flattened pages show one below
+   the other, each as wide as the screen (up to 600 dp) at its own shape,
+   numbered "2 / 5". **Style**, under the name, opens a sheet
    with **Original**, **Enhance**, **Gray** and **B&W**; the style you pick
    is saved for every page, pages added, retaken or imported later take it,
    and the preview, the library tile and the export all show it. While the
@@ -54,9 +55,19 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    progress bar; a page that cannot be drawn is counted in "Could not show
    1 page with B&W.", and a style that cannot be saved leaves every page as
    it was. A document saved before this version, whose pages have different
-   filters, keeps them until you pick a style. Tap a page to turn, retake or
-   delete it; **Undo** in the message brings a deleted page back.
-   Hold and drag to reorder. **Add page** adds a page after the selected one.
+   filters, keeps them until you pick a style. Tap a page to select it and show
+   its tools (**Corners**, **Retake**, **Turn left**, **Turn right**,
+   **Add after**, **Delete**) under the pages; tap it again or beside it to
+   unselect. Double-tap a page to see it full screen and pinch it up to 5x;
+   **Close** or back returns to the same place in the list. After you add
+   or retake a page, or redo its corners, the list scrolls to it and selects
+   it, so its tools show; a style or a turn leaves the list where it was.
+   **Undo** in the message, which shows above the tools and leaves **Add
+   page** free at the end of the list, brings a deleted page back.
+   **Reorder** (two pages or more) shows the pages as a grid: hold and drag
+   one to move it, then tap **Done** or back. **Add page** under the last
+   page adds a page at the end, and **Add after** adds one after the
+   selected page.
    **Corners** opens the original photo again to redo the outline. The pencil
    button renames the document. When you leave the document (back to the
    library, or **Back to your scans** or **Scan something else** after an

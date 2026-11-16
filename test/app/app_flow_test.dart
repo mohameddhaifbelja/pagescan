@@ -89,7 +89,8 @@ void main() {
     await h.seed('Rent contract', ['a']);
     await openWorkspace(tester, 'Rent contract');
     final shot = await h.nextShot(tester, 'shot');
-    await h.tap(tester, addTile);
+    await tapInList(tester, addTile);
+    await tester.pumpAndSettle();
     await h.shoot(tester);
 
     await h.back(tester);

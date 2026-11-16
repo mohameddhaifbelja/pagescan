@@ -17,13 +17,13 @@ void main() {
   late Directory dir;
   late WritingFlattener flattener;
   PreviewCache? cache;
-  late List<String> taps;
+  late List<String> moves;
 
   setUp(() {
     dir = Directory.systemTemp.createTempSync('page_grid_test');
     flattener = WritingFlattener();
     cache = null;
-    taps = [];
+    moves = [];
   });
 
   tearDown(() => dir.deleteSync(recursive: true));
@@ -37,7 +37,6 @@ void main() {
   Future<void> pumpGrid(
     WidgetTester tester,
     List<DocPage> pages, {
-    String? selectedId,
     double width = 358,
   }) async {
     await tester.pumpWidget(
@@ -46,11 +45,8 @@ void main() {
           width: width,
           child: PageGrid(
             pages: pages,
-            selectedId: selectedId,
             previews: previews(),
-            onTap: (id) => taps.add(id),
-            onAdd: () => taps.add('add'),
-            onMove: (id, before) => taps.add('move $id before $before'),
+            onMove: (id, before) => moves.add('move $id before $before'),
           ),
         ),
       ),
@@ -58,25 +54,13 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('numbers the pages, labels the selected one and taps through', (
-    tester,
-  ) async {
-    final semantics = tester.ensureSemantics();
-    final pages = [realPage(dir, 'a'), realPage(dir, 'b')];
-    await pumpGrid(tester, pages, selectedId: 'b');
+  testWidgets('numbers the pages and has no add tile', (tester) async {
+    await pumpGrid(tester, [realPage(dir, 'a'), realPage(dir, 'b')]);
 
     expect(find.text('1'), findsOneWidget);
-    expect(find.text('2 selected'), findsOneWidget);
-    expect(find.text('Add page'), findsOneWidget);
-    expect(
-      find.bySemanticsLabel('Add a page after the selected one'),
-      findsOneWidget,
-    );
-
-    await tester.tap(tile('a'));
-    await tester.tap(addTile);
-    expect(taps, ['a', 'add']);
-    semantics.dispose();
+    expect(find.text('2'), findsOneWidget);
+    expect(addTile, findsNothing);
+    expect(moves, isEmpty);
   });
 
   testWidgets(
@@ -210,24 +194,16 @@ void main() {
     },
   );
 
-  testWidgets(
-    'a selected page is one semantics node with its label and state',
-    (tester) async {
-      final semantics = tester.ensureSemantics();
-      await pumpGrid(tester, [realPage(dir, 'a')], selectedId: 'a');
+  testWidgets('a page is one semantics node with its label', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpGrid(tester, [realPage(dir, 'a')]);
 
-      expect(
-        tester.getSemantics(tile('a')),
-        isSemantics(
-          label: 'Page 1',
-          isButton: true,
-          isSelected: true,
-          children: <Matcher>[],
-        ),
-      );
-      semantics.dispose();
-    },
-  );
+    expect(
+      tester.getSemantics(tile('a')),
+      isSemantics(label: 'Page 1', children: <Matcher>[]),
+    );
+    semantics.dispose();
+  });
 
   testWidgets('a new flat file (corners redone, retaken) refreshes the tile', (
     tester,
@@ -276,10 +252,10 @@ void main() {
     final pages = [
       for (final id in ['a', 'b', 'c']) realPage(dir, id),
     ];
-    await pumpGrid(tester, pages, selectedId: 'c', width: 288);
+    await pumpGrid(tester, pages, width: 288);
 
     expect(tester.takeException(), isNull);
-    expectWhole(tester, ['1', '2', '3 selected', 'Add page']);
+    expectWhole(tester, ['1', '2', '3']);
   });
 
   group('with the real font', () {
@@ -291,15 +267,15 @@ void main() {
       ) async {
         phone(tester, width: width, textScale: scale);
         final pages = [
-          for (final id in ['a', 'b']) realPage(dir, id),
+          for (final id in ['a', 'b', 'c']) realPage(dir, id),
         ];
         await pumpGrid(tester, pages, width: width - 32);
 
         final top = tester.getTopLeft(tile('a')).dy;
-        expect(tester.getTopLeft(tile('b')).dy, top);
+        expect(tester.getTopLeft(tile('c')).dy, top);
         expect(
           tester.getTopRight(tile('b')).dx,
-          lessThan(tester.getTopLeft(find.text('Add page')).dx),
+          lessThan(tester.getTopLeft(tile('c')).dx),
         );
       });
     }
@@ -311,17 +287,17 @@ void main() {
         ) async {
           phone(tester, width: width, textScale: scale);
           final pages = [
-            for (final id in ['a', 'b']) realPage(dir, id),
+            for (final id in ['a', 'b', 'c', 'd']) realPage(dir, id),
           ];
-          await pumpGrid(tester, pages, selectedId: 'b', width: width - 32);
+          await pumpGrid(tester, pages, width: width - 32);
 
           await expectNothingCut(tester);
           if (scale == 1 && width >= 360) {
             final y = tester.getTopLeft(tile('a')).dy;
-            expect(tester.getTopLeft(find.text('Add page')).dy, greaterThan(y));
+            expect(tester.getTopLeft(tile('d')).dy, greaterThan(y));
             expect(
               tester.getTopRight(tile('b')).dx,
-              lessThan(tester.getTopLeft(find.text('Add page')).dx),
+              lessThan(tester.getTopLeft(tile('c')).dx),
             );
           }
         });

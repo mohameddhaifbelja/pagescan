@@ -31,6 +31,7 @@ void main() {
               onRetake: () => calls.add('retake'),
               onTurnLeft: () => calls.add('left'),
               onTurnRight: () => calls.add('right'),
+              onAddAfter: () => calls.add('add'),
               onDelete: () => calls.add('delete'),
             ),
           ),
@@ -45,12 +46,13 @@ void main() {
       'Retake',
       'Turn left',
       'Turn right',
+      'Add after',
       'Delete',
     ]) {
       await tester.tap(find.text(label));
     }
 
-    expect(calls, ['corners', 'retake', 'left', 'right', 'delete']);
+    expect(calls, ['corners', 'retake', 'left', 'right', 'add', 'delete']);
   });
 
   testWidgets('corners without the original photo are disabled and say why', (
@@ -66,7 +68,14 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 2));
   });
 
-  const tools = ['Corners', 'Retake', 'Turn left', 'Turn right', 'Delete'];
+  const tools = [
+    'Corners',
+    'Retake',
+    'Turn left',
+    'Turn right',
+    'Add after',
+    'Delete',
+  ];
 
   testWidgets('at large text the tools wrap to two rows, in full', (
     tester,
