@@ -1,4 +1,4 @@
-# pagescan
+# Docscan
 
 Offline Android document scanner. It finds the page in a photo, lets you fix
 the corners and curled edges, flattens the page, keeps your documents on the
@@ -350,37 +350,3 @@ style:
 - **mid**: the share of pixels neither near black (32 or less) nor near white
   (224 or more); for B&W, above 0 means soft letter edges.
 - **ms**: the time to draw the style; the summary gives the median.
-
-## Known limits
-
-- Tested on an Android 14 x86_64 emulator only, never on a real phone.
-  Cold start, from end-to-end run 2 on the release build of `b0c157f` on
-  that emulator with `adb shell am start -W` (TotalTime): 6447 ms from a
-  fresh install to the empty library (one run) and 6001 ms to a library of
-  2 documents after a force-stop (one run).
-- On the export screen the first preview appeared 1.8 to 5.4 s after the
-  tap (3 pages, one run).
-- Light screens show dark-grey status bar icons on a grey band at 4.48:1
-  contrast, measured from screenshots; it is the weakest of the bars.
-- `test/store/file_document_store_test.dart` "a page written while a sweep
-  runs survives it" sits near the 30 s test timeout under load: the file took
-  14 to 31 s alone and timed out in 1 of 2 full-suite runs on 2026-11-15.
-- Flattening on that emulator, from tapping **Flatten page** to the
-  document (screen polled every few seconds), took 6.9 to 10.7 s for a
-  camera photo, 15.0 to 17.4 s for a retaken page and 80.6 to 84.0 s for a
-  3000 x 4000 imported photo.
-- Automatic page detection is right on about half of real photos. On 300
-  public photos with marked corners (tuning set, `3de2dfa`) it found the page
-  on 142 (47.3%) and a wrong outline on 135; as live frames, 127 (42.3%) and
-  145. A held-out 200 gave 91 (45.5%) on an earlier commit of the
-  same detector. It misses most on
-  stacked sheets, hand-held curved pages and pages with a printed box. When
-  it finds no page it shows a default outline to drag.
-- The steadied live outline has not been tried with a real camera feed.
-- There is no crash report; see What is logged.
-- Dependency versions are held back by the Dart 3.11 that ships with Flutter
-  3.41.2: `image` 4.10.x, `pdf` 3.12, `camera` 0.12.0.
-- B&W erases a mark smaller than about 1/400 of the page that has no other ink
-  within 1/100 of the page, such as a lone dash in a table cell.
-- B&W washes out a photo and blanks a page of light text on dark paper; only
-  solid dark areas survive.
