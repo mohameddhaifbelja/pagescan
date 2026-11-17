@@ -131,7 +131,7 @@ void main() {
 
     expect(tester.takeException(), isA<FileSystemException>());
     expect(
-      find.text('pagescan could not open its storage on this phone.'),
+      find.text('Docscan could not open its storage on this phone.'),
       findsOneWidget,
     );
     expect(

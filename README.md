@@ -1,4 +1,4 @@
-# pagescan
+# Docscan
 
 Offline Android document scanner. It finds the page in a photo, lets you fix
 the corners and curled edges, flattens the page, keeps your documents on the

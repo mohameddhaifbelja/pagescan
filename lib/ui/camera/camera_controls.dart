@@ -263,7 +263,7 @@ class CameraFailureView extends StatelessWidget {
     CameraFailure.noCamera => 'No camera found on this device.',
     CameraFailure.permissionDenied =>
       'Camera access is off. Allow it when asked, or in Settings > Apps > '
-          'pagescan > Permissions.',
+          'Docscan > Permissions.',
     CameraFailure.failed => 'Could not start the camera.',
   };
 

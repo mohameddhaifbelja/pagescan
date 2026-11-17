@@ -16,7 +16,7 @@ class PagescanApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'pagescan',
+    title: 'Docscan',
     theme: AppTheme.light,
     navigatorKey: coordinator.navigatorKey,
     scaffoldMessengerKey: coordinator.messengerKey,

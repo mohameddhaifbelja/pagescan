@@ -54,7 +54,7 @@ class _StorageFailed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: 'pagescan',
+    title: 'Docscan',
     theme: AppTheme.light,
     home: withBars(
       onLightScreen,
@@ -67,13 +67,13 @@ class _StorageFailed extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'pagescan could not open its storage on this phone.',
+                    'Docscan could not open its storage on this phone.',
                     style: AppType.title,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: AppSpace.s12),
                   Text(
-                    'Check there is free space, then close pagescan and open it again.',
+                    'Check there is free space, then close Docscan and open it again.',
                     style: AppType.body,
                     textAlign: TextAlign.center,
                   ),
