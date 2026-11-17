@@ -309,7 +309,8 @@ three-photo example.
   shadow goes white too. The page's own ink level (its darkest 2%) becomes
   black and its paper level white on a steep curve, so letter edges and faint
   pencil keep soft grays. Small isolated specks on the paper are cleared.
-  Large dark areas, such as a photo, stay dark.
+  Solid dark areas stay dark; a photo is washed out, and a page of light text
+  on dark paper comes out blank.
 
 ### Measuring them on real photos
 
@@ -323,7 +324,8 @@ tool/flutter.sh test tool/filter_eval_test.dart --dart-define=truth=/abs/path/tr
 Each photo is flattened with its truth corners as the app does it, shrunk to
 1600 px like the preview (`--dart-define=max=0` keeps the full size), and
 drawn in every style, plus the old hard-threshold B&W (`oldBlackWhite`, kept
-only in the tool for comparison). `--dart-define=limit=N` stops after N
+only in the tool for comparison; it is slower than the code it replaced, so
+its **ms** is no measure of the old speed). `--dart-define=limit=N` stops after N
 photos. With `out`, which must be outside the repo, the first 10 photos
 (`--dart-define=sheets=N`) each get a JPEG sheet: Original, old B&W, new B&W.
 It prints one line per photo, numbered, then the mean of each number per
@@ -370,3 +372,7 @@ style:
 - There is no crash report; see What is logged.
 - Dependency versions are held back by the Dart 3.11 that ships with Flutter
   3.41.2: `image` 4.10.x, `pdf` 3.12, `camera` 0.12.0.
+- B&W erases a mark smaller than about 1/400 of the page that has no other ink
+  within 1/100 of the page, such as a lone dash in a table cell.
+- B&W washes out a photo and blanks a page of light text on dark paper; only
+  solid dark areas survive.
