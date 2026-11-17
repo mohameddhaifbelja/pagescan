@@ -58,7 +58,8 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    photo strip from a corner, or a rule on the very edge with text touching
    it looks like a strip of desk and is whitened. The style you pick
    is saved for every page, pages added, retaken or imported later take it,
-   and the preview, the library tile and the export all show it. While the
+   and the preview, the library tile and the export all show it (see
+   [Page styles](#page-styles)). While the
    pages are drawn in the new style, "Applying B&W to 3 pages" shows with a
    progress bar; a page that cannot be drawn is counted in "Could not show
    1 page with B&W.", and a style that cannot be saved leaves every page as
@@ -304,6 +305,52 @@ the hit rate and how many photos got a wrong page (a page off by more than the
 tolerance, or one found where there is none), and fails below the 90% bar. `test/detect/fixtures/eval/` is a
 three-photo example.
 
+## Page styles
+
+`lib/flatten/page_render.dart` draws a flat page in its style.
+
+- **Original** is the page as flattened.
+- **Enhance** divides out the light, whitens the paper and keeps the colours.
+- **Gray** is plain grayscale.
+- **B&W** (`black_white.dart`) is one gray channel. It divides out the light
+  as Enhance does, then again against the paper around each pixel, so a hard
+  shadow goes white too. The page's own ink level (its darkest 2%) becomes
+  black and its paper level white on a steep curve, so letter edges and faint
+  pencil keep soft grays. Small isolated specks on the paper are cleared.
+  Solid dark areas stay dark; a photo is washed out, and a page of light text
+  on dark paper comes out blank.
+
+### Measuring them on real photos
+
+Use a `truth.json` like the detector's (photos without `corners` are left
+out), then run:
+
+```sh
+tool/flutter.sh test tool/filter_eval_test.dart --dart-define=truth=/abs/path/truth.json --dart-define=out=/abs/outdir
+```
+
+Each photo is flattened with its truth corners as the app does it, shrunk to
+1600 px like the preview (`--dart-define=max=0` keeps the full size), and
+drawn in every style, plus the old hard-threshold B&W (`oldBlackWhite`, kept
+only in the tool for comparison; it is slower than the code it replaced, so
+its **ms** is no measure of the old speed). `--dart-define=limit=N` stops after N
+photos. With `out`, which must be outside the repo, the first 10 photos
+(`--dart-define=sheets=N`) each get a JPEG sheet: Original, old B&W, new B&W.
+It prints one line per photo, numbered, then the mean of each number per
+style:
+
+- **paper**: the median of the brightest half of the pixels; higher is a
+  brighter page.
+- **even**: how far apart the paper levels of a 16 x 16 grid of cells are
+  (90th minus 10th percentile); lower is more even. A dark area kept dark
+  also raises it.
+- **specks**: dark blobs (below 128) that fit in a square 1/400 of the page
+  wide with no other dark pixel within 1/100 of the page, per megapixel.
+  B&W clears exactly these, so it scores near 0 by design.
+- **mid**: the share of pixels neither near black (32 or less) nor near white
+  (224 or more); for B&W, above 0 means soft letter edges.
+- **ms**: the time to draw the style; the summary gives the median.
+
 ## Known limits
 
 - Tested on an Android 14 x86_64 emulator only, never on a real phone.
@@ -333,3 +380,7 @@ three-photo example.
 - There is no crash report; see What is logged.
 - Dependency versions are held back by the Dart 3.11 that ships with Flutter
   3.41.2: `image` 4.10.x, `pdf` 3.12, `camera` 0.12.0.
+- B&W erases a mark smaller than about 1/400 of the page that has no other ink
+  within 1/100 of the page, such as a lone dash in a table cell.
+- B&W washes out a photo and blanks a page of light text on dark paper; only
+  solid dark areas survive.

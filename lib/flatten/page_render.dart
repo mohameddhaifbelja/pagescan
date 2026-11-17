@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../core/model/scan_filter.dart';
 import '../imaging/raster.dart';
+import 'black_white.dart';
 import 'border_band.dart';
 
 /// The page as shown and exported: shrunk to fit [maxDimension] if given, filtered, then turned clockwise.
@@ -17,7 +18,7 @@ Raster renderPage(
     ScanFilter.original => small,
     ScanFilter.enhance => enhance(small),
     ScanFilter.grayscale => toGrayscale(small),
-    ScanFilter.blackWhite => binarize(toGrayscale(small)),
+    ScanFilter.blackWhite => blackWhite(small),
   };
   return rotateClockwise(filtered, quarterTurns);
 }
@@ -107,7 +108,7 @@ const _sharpenCore = 4;
 
 /// Evens the light, maps the paper colour to white, stretches [_black].. [_white], sharpens and whitens border bands.
 Raster enhance(Raster rgb) {
-  final light = _illumination(toGrayscale(rgb));
+  final light = illumination(toGrayscale(rgb));
   final w = rgb.width;
   final h = rgb.height;
   double paperAt(int x, int y) =>
@@ -228,7 +229,7 @@ Raster _sharpen(Raster rgb) {
 /// Cells darker than the fit (photos, stamps, dense ink) are dropped and the fit repeated until it settles,
 /// so only paper shapes the light; too little paper to fit a surface gives a flat light,
 /// and the light never exceeds the brightest cell.
-double Function(double u, double v) _illumination(Raster gray) {
+double Function(double u, double v) illumination(Raster gray) {
   final cols = math.min(_grid, gray.width);
   final rows = math.min(_grid, gray.height);
   final fine = [

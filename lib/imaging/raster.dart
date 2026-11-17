@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'homography.dart';
@@ -59,32 +60,125 @@ Raster toGrayscale(Raster rgb) {
   return Raster(rgb.width, rgb.height, 1, out);
 }
 
-/// Bradley-Roth adaptive threshold: a pixel is ink when it is [darkness] below its local mean.
-///
-/// The local mean over a window about 1/8 of the page wide follows shadows and uneven light.
-Raster binarize(Raster gray, {double darkness = 0.15}) {
+/// Blobs below [dark] that fit a 1/400-of-the-page square with nothing else below [dark] within 1/100 of the page, and, if [near] is given, whose ink below [near] ends within [reach] pixels, as pixel indices.
+List<List<int>> isolatedSpecks(
+  Raster gray,
+  int dark, {
+  int? near,
+  int reach = 8,
+}) {
   final w = gray.width;
   final h = gray.height;
-  final r = (w > h ? w : h) ~/ 16 + 1;
-  final sums = _integral(gray);
-  final out = Uint8List(w * h);
-  for (var y = 0; y < h; y++) {
-    final ya = y - r < 0 ? 0 : y - r;
-    final yb = y + r + 1 > h ? h : y + r + 1;
-    for (var x = 0; x < w; x++) {
-      final xa = x - r < 0 ? 0 : x - r;
-      final xb = x + r + 1 > w ? w : x + r + 1;
-      final area = (xb - xa) * (yb - ya);
-      final sum =
-          sums[yb * (w + 1) + xb] -
-          sums[ya * (w + 1) + xb] -
-          sums[yb * (w + 1) + xa] +
-          sums[ya * (w + 1) + xa];
-      final v = gray.bytes[y * w + x];
-      out[y * w + x] = v * area <= sum * (1 - darkness) ? 0 : 255;
+  final long = math.max(w, h);
+  final maxArea = math.pow(math.max(2, long ~/ 400), 2);
+  final margin = math.max(2, long ~/ 100);
+  final mask = Uint8List(w * h);
+  for (var i = 0; i < mask.length; i++) {
+    if (gray.bytes[i] < dark) mask[i] = 1;
+  }
+  final darkSums = _integral(Raster(w, h, 1, mask));
+  double countIn(int x0, int y0, int x1, int y1) {
+    final (a, b) = (math.max(0, x0), math.max(0, y0));
+    final (c, d) = (math.min(w, x1), math.min(h, y1));
+    return darkSums[d * (w + 1) + c] -
+        darkSums[b * (w + 1) + c] -
+        darkSums[d * (w + 1) + a] +
+        darkSums[b * (w + 1) + a];
+  }
+
+  final specks = <List<int>>[];
+  for (var start = 0; start < mask.length; start++) {
+    if (mask[start] != 1) continue;
+    mask[start] = 2;
+    final blob = [start];
+    var (x0, y0, x1, y1) = (w, h, 0, 0);
+    for (var k = 0; k < blob.length; k++) {
+      final (x, y) = (blob[k] % w, blob[k] ~/ w);
+      (x0, y0) = (math.min(x0, x), math.min(y0, y));
+      (x1, y1) = (math.max(x1, x), math.max(y1, y));
+      for (var ny = math.max(0, y - 1); ny <= math.min(h - 1, y + 1); ny++) {
+        for (var nx = math.max(0, x - 1); nx <= math.min(w - 1, x + 1); nx++) {
+          if (mask[ny * w + nx] != 1) continue;
+          mask[ny * w + nx] = 2;
+          blob.add(ny * w + nx);
+        }
+      }
+    }
+    if (blob.length <= maxArea &&
+        countIn(x0 - margin, y0 - margin, x1 + 1 + margin, y1 + 1 + margin) ==
+            blob.length &&
+        (near == null ||
+            near <= dark ||
+            !_inkLeaves(gray, blob, (x0, y0, x1, y1), near, reach))) {
+      specks.add(blob);
     }
   }
-  return Raster(w, h, 1, out);
+  return specks;
+}
+
+/// Whether ink below [near] connected to [blob] reaches the edge of its box [box] grown by [reach], unless that edge is the page edge.
+bool _inkLeaves(
+  Raster gray,
+  List<int> blob,
+  (int, int, int, int) box,
+  int near,
+  int reach,
+) {
+  final (w, h) = (gray.width, gray.height);
+  final (x0, y0, x1, y1) = box;
+  final (ax, ay) = (math.max(0, x0 - reach), math.max(0, y0 - reach));
+  final (bx, by) = (math.min(w - 1, x1 + reach), math.min(h - 1, y1 + reach));
+  final (openL, openT) = (x0 - reach > 0, y0 - reach > 0);
+  final (openR, openB) = (x1 + reach < w - 1, y1 + reach < h - 1);
+  final bw = bx - ax + 1;
+  final seen = Uint8List(bw * (by - ay + 1));
+  final queue = <int>[];
+  for (final i in blob) {
+    final j = (i ~/ w - ay) * bw + i % w - ax;
+    seen[j] = 1;
+    queue.add(i);
+  }
+  for (var k = 0; k < queue.length; k++) {
+    final (x, y) = (queue[k] % w, queue[k] ~/ w);
+    if ((openL && x == ax) ||
+        (openR && x == bx) ||
+        (openT && y == ay) ||
+        (openB && y == by)) {
+      return true;
+    }
+    for (var ny = math.max(ay, y - 1); ny <= math.min(by, y + 1); ny++) {
+      for (var nx = math.max(ax, x - 1); nx <= math.min(bx, x + 1); nx++) {
+        final j = (ny - ay) * bw + nx - ax;
+        if (seen[j] == 1 || gray.bytes[ny * w + nx] >= near) continue;
+        seen[j] = 1;
+        queue.add(ny * w + nx);
+      }
+    }
+  }
+  return false;
+}
+
+/// The mean of [gray] over the (2 * [radius] + 1)-pixel square around each pixel, clipped at the edges.
+Float64List boxMean(Raster gray, int radius) {
+  final w = gray.width;
+  final h = gray.height;
+  final sums = _integral(gray);
+  final out = Float64List(w * h);
+  for (var y = 0; y < h; y++) {
+    final ya = math.max(0, y - radius);
+    final yb = math.min(h, y + radius + 1);
+    for (var x = 0; x < w; x++) {
+      final xa = math.max(0, x - radius);
+      final xb = math.min(w, x + radius + 1);
+      out[y * w + x] =
+          (sums[yb * (w + 1) + xb] -
+              sums[ya * (w + 1) + xb] -
+              sums[yb * (w + 1) + xa] +
+              sums[ya * (w + 1) + xa]) /
+          ((xb - xa) * (yb - ya));
+    }
+  }
+  return out;
 }
 
 /// Summed-area table with a zero first row and column, (w+1) x (h+1).
