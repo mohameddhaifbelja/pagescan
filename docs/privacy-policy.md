@@ -14,5 +14,3 @@ Docscan is a document scanner that works on your phone only.
   the app.
 - **Deleting your data.** Delete a document in the app, or uninstall Docscan
   to remove everything it stored.
-
-Contact: [YOUR CONTACT EMAIL]
