@@ -60,9 +60,13 @@ Raster toGrayscale(Raster rgb) {
   return Raster(rgb.width, rgb.height, 1, out);
 }
 
-/// Blobs below [dark] that fit a 1/400-of-the-page square with nothing else below [near] within 1/100 of the page beyond 2 pixels of them, as pixel indices.
-List<List<int>> isolatedSpecks(Raster gray, int dark, {int? near}) {
-  final nearLevel = near ?? dark;
+/// Blobs below [dark] that fit a 1/400-of-the-page square with nothing else below [dark] within 1/100 of the page, and, if [near] is given, whose ink below [near] ends within [reach] pixels, as pixel indices.
+List<List<int>> isolatedSpecks(
+  Raster gray,
+  int dark, {
+  int? near,
+  int reach = 8,
+}) {
   final w = gray.width;
   final h = gray.height;
   final long = math.max(w, h);
@@ -72,19 +76,14 @@ List<List<int>> isolatedSpecks(Raster gray, int dark, {int? near}) {
   for (var i = 0; i < mask.length; i++) {
     if (gray.bytes[i] < dark) mask[i] = 1;
   }
-  final nearMask = Uint8List(w * h);
-  for (var i = 0; i < nearMask.length; i++) {
-    if (gray.bytes[i] < nearLevel) nearMask[i] = 1;
-  }
   final darkSums = _integral(Raster(w, h, 1, mask));
-  final nearSums = _integral(Raster(w, h, 1, nearMask));
-  double countIn(Float64List sums, int x0, int y0, int x1, int y1) {
+  double countIn(int x0, int y0, int x1, int y1) {
     final (a, b) = (math.max(0, x0), math.max(0, y0));
     final (c, d) = (math.min(w, x1), math.min(h, y1));
-    return sums[d * (w + 1) + c] -
-        sums[b * (w + 1) + c] -
-        sums[d * (w + 1) + a] +
-        sums[b * (w + 1) + a];
+    return darkSums[d * (w + 1) + c] -
+        darkSums[b * (w + 1) + c] -
+        darkSums[d * (w + 1) + a] +
+        darkSums[b * (w + 1) + a];
   }
 
   final specks = <List<int>>[];
@@ -106,26 +105,57 @@ List<List<int>> isolatedSpecks(Raster gray, int dark, {int? near}) {
       }
     }
     if (blob.length <= maxArea &&
-        countIn(
-              darkSums,
-              x0 - margin,
-              y0 - margin,
-              x1 + 1 + margin,
-              y1 + 1 + margin,
-            ) ==
+        countIn(x0 - margin, y0 - margin, x1 + 1 + margin, y1 + 1 + margin) ==
             blob.length &&
-        countIn(
-              nearSums,
-              x0 - margin,
-              y0 - margin,
-              x1 + 1 + margin,
-              y1 + 1 + margin,
-            ) ==
-            countIn(nearSums, x0 - 2, y0 - 2, x1 + 3, y1 + 3)) {
+        (near == null ||
+            near <= dark ||
+            !_inkLeaves(gray, blob, (x0, y0, x1, y1), near, reach))) {
       specks.add(blob);
     }
   }
   return specks;
+}
+
+/// Whether ink below [near] connected to [blob] reaches the edge of its box [box] grown by [reach], unless that edge is the page edge.
+bool _inkLeaves(
+  Raster gray,
+  List<int> blob,
+  (int, int, int, int) box,
+  int near,
+  int reach,
+) {
+  final (w, h) = (gray.width, gray.height);
+  final (x0, y0, x1, y1) = box;
+  final (ax, ay) = (math.max(0, x0 - reach), math.max(0, y0 - reach));
+  final (bx, by) = (math.min(w - 1, x1 + reach), math.min(h - 1, y1 + reach));
+  final (openL, openT) = (x0 - reach > 0, y0 - reach > 0);
+  final (openR, openB) = (x1 + reach < w - 1, y1 + reach < h - 1);
+  final bw = bx - ax + 1;
+  final seen = Uint8List(bw * (by - ay + 1));
+  final queue = <int>[];
+  for (final i in blob) {
+    final j = (i ~/ w - ay) * bw + i % w - ax;
+    seen[j] = 1;
+    queue.add(i);
+  }
+  for (var k = 0; k < queue.length; k++) {
+    final (x, y) = (queue[k] % w, queue[k] ~/ w);
+    if ((openL && x == ax) ||
+        (openR && x == bx) ||
+        (openT && y == ay) ||
+        (openB && y == by)) {
+      return true;
+    }
+    for (var ny = math.max(ay, y - 1); ny <= math.min(by, y + 1); ny++) {
+      for (var nx = math.max(ax, x - 1); nx <= math.min(bx, x + 1); nx++) {
+        final j = (ny - ay) * bw + nx - ax;
+        if (seen[j] == 1 || gray.bytes[ny * w + nx] >= near) continue;
+        seen[j] = 1;
+        queue.add(ny * w + nx);
+      }
+    }
+  }
+  return false;
 }
 
 /// The mean of [gray] over the (2 * [radius] + 1)-pixel square around each pixel, clipped at the edges.

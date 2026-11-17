@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -95,6 +96,31 @@ void main() {
     }
   });
 
+  test('a speck is cleared beside soft gray text edges that end nearby', () {
+    final clean = blackWhite(_speckPage(speck: false));
+    final bw = blackWhite(_speckPage(speck: true));
+    int at(Raster r, int x, int y) => r.bytes[y * 1131 + x];
+    expect(at(bw, 500, 1000), 255);
+    expect(at(bw, 501, 1001), 255);
+    for (var y = 990; y < 1010; y++) {
+      for (var x = 514; x < 516; x++) {
+        expect(at(bw, x, y), at(clean, x, y));
+        expect(at(bw, x, y), lessThan(255));
+      }
+    }
+  });
+
+  test('a speck with a soft gray halo on clean paper is cleared', () {
+    final bw = blackWhite(_haloPage());
+    for (var y = 998; y < 1004; y++) {
+      expect(
+        [for (var x = 498; x < 504; x++) bw.bytes[y * 1131 + x]],
+        everyElement(255),
+        reason: 'row $y',
+      );
+    }
+  });
+
   test('a page that is all black returns without throwing', () {
     final black = Raster(300, 400, 3, Uint8List(300 * 400 * 3));
     expect(blackWhite(black).bytes.length, 300 * 400);
@@ -143,6 +169,50 @@ Raster _nickedRule({required bool vertical}) {
     fill(500, 1000, 502, 1002, 100);
   }
   return Raster(w, h, 3, bytes);
+}
+
+/// A 1131 x 1600 page of paper 240 with black bars, a gray 190 bar and, if [speck], a 2 x 2 speck of gray 100 12 pixels from it.
+Raster _speckPage({required bool speck}) {
+  const w = 1131;
+  final bytes = Uint8List(w * 1600 * 3)..fillRange(0, w * 1600 * 3, 240);
+  void fill(int x0, int y0, int x1, int y1, int v) {
+    for (var y = y0; y < y1; y++) {
+      bytes.fillRange((y * w + x0) * 3, (y * w + x1) * 3, v);
+    }
+  }
+
+  for (var y = 100; y < 600; y += 60) {
+    fill(100, y, 1000, y + 14, 0);
+  }
+  fill(514, 990, 516, 1010, 190);
+  if (speck) fill(500, 1000, 502, 1002, 100);
+  return Raster(w, 1600, 3, bytes);
+}
+
+/// A 1131 x 1600 page of paper 240 with black bars and a 2 x 2 speck at (500, 1000) whose gray rises from 100 to 215 over 3 pixels.
+Raster _haloPage() {
+  const w = 1131;
+  final bytes = Uint8List(w * 1600 * 3)..fillRange(0, w * 1600 * 3, 240);
+  void put(int x, int y, int v) =>
+      bytes.fillRange((y * w + x) * 3, (y * w + x) * 3 + 3, v);
+  for (var y = 100; y < 600; y += 60) {
+    for (var x = 100; x < 1000; x++) {
+      for (var d = 0; d < 14; d++) {
+        put(x, y + d, 0);
+      }
+    }
+  }
+  const levels = [100, 150, 190, 215];
+  for (var y = 996; y < 1006; y++) {
+    for (var x = 496; x < 506; x++) {
+      final d = math.max(
+        math.max(500 - x, x - 501),
+        math.max(1000 - y, y - 1001),
+      );
+      put(x, y, levels[math.max(0, d).clamp(0, 3)]);
+    }
+  }
+  return Raster(w, 1600, 3, bytes);
 }
 
 /// Multiplies the pixels of [page] inside the box by [tone].

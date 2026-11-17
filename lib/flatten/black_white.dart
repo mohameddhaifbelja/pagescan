@@ -19,6 +19,9 @@ const _noiseWidths = 4.0;
 const _minMargin = 8.0;
 const _minContrast = 80.0;
 
+/// Lighter ink joined to a speck must end within 1/this of the long side.
+const _reachDivisor = 100;
+
 /// Bends the curve so faint ink stays visible.
 const _gamma = 2.0;
 
@@ -92,6 +95,7 @@ void _clearSpecks(Raster page) {
       page,
       dark,
       near: dark == 128 ? 224 : null,
+      reach: math.max(2, math.max(w, h) ~/ _reachDivisor),
     )) {
       for (final i in speck) {
         final (x, y) = (i % w, i ~/ w);
