@@ -4,7 +4,7 @@ Offline Android document scanner. It finds the page in a photo, lets you fix
 the corners and curled edges, flattens the page, keeps your documents on the
 phone, and exports them as a PDF or as images.
 
-It runs on Android only. Package id: `com.docscan.app`. It has no accounts
+It runs on Android only. Package id: `com.snapfold.docscan`. It has no accounts
 and no cloud, and the release build cannot reach the network: its manifest
 declares no `INTERNET` permission, and a test enforces that (see Permissions).
 
@@ -194,7 +194,7 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 
 Both builds are signed with the debug key (`android/app/build.gradle.kts`),
 so one can be installed over the other with `adb install -r`.
-`adb uninstall com.docscan.app` removes the app and every stored
+`adb uninstall com.snapfold.docscan` removes the app and every stored
 document.
 
 `flutter install` uninstalls the existing app first, which deletes every
