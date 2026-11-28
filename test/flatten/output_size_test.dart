@@ -144,4 +144,42 @@ void main() {
     expect(bowedSize.width, greaterThan(flatSize.width));
     expect(flatSize, const PixelSize(600, 600));
   });
+
+  test('auto recovers the A4 aspect under the lens the EXIF names', () {
+    // A 13 mm equivalent ultrawide: 13 / 43.27 of the 5000 px diagonal.
+    final outline = _photographedA4(pitch: 35, yaw: 20, f: 1502);
+    final assumed = aspectError(outline);
+    final size = outputSize(
+      outline,
+      const AutoPageSize(),
+      _imageW,
+      _imageH,
+      focal35mm: 13,
+    );
+    final told = (_aspect(size) - _a4Aspect).abs() / _a4Aspect;
+    debugPrint(
+      'ultrawide: assumed ${(assumed * 100).toStringAsFixed(2)}%, '
+      'from EXIF ${(told * 100).toStringAsFixed(2)}%',
+    );
+    expect(assumed, greaterThan(0.03), reason: 'the 24 mm guess is off');
+    expect(told, lessThan(0.01));
+  });
+
+  test('an implausible EXIF focal falls back to the typical lens', () {
+    final outline = _photographedA4(pitch: 35, yaw: 20, f: _assumedLens);
+    for (final focal in [0, 2, 5000]) {
+      final size = outputSize(
+        outline,
+        const AutoPageSize(),
+        _imageW,
+        _imageH,
+        focal35mm: focal,
+      );
+      expect(
+        size,
+        outputSize(outline, const AutoPageSize(), _imageW, _imageH),
+        reason: '$focal mm',
+      );
+    }
+  });
 }

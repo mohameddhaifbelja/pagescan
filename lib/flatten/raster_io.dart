@@ -72,6 +72,22 @@ Raster readRgb(String path) {
   );
 }
 
+/// The 35 mm equivalent focal length in the EXIF of the JPEG at [path], or null without one.
+int? readFocal35mm(String path) {
+  final img.ExifData? exif;
+  try {
+    exif = img.decodeJpgExif(File(path).readAsBytesSync());
+  } on FileSystemException {
+    return null;
+  } on RangeError {
+    // A cut-off EXIF block reads past its end; the photo then just has no focal.
+    return null;
+  }
+  return exif?.exifIfd[_focal35mmTag]?.toInt();
+}
+
+const _focal35mmTag = 0xA405;
+
 /// Checks the size the header declares against [_maxPixels] before decoding.
 img.Image? _decodeCapped(Uint8List bytes, String path) {
   final decoder = img.findDecoderForData(bytes);

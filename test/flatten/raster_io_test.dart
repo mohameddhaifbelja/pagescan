@@ -197,4 +197,24 @@ void main() {
       expect(v, closeTo(180, 3));
     }
   });
+
+  test('the 35 mm equivalent focal length is read from the EXIF', () {
+    final image = img.Image(width: 8, height: 6);
+    image.exif.exifIfd[0xA405] = img.IfdValueShort(13);
+    final path = '${dir.path}/ultrawide.jpg';
+    File(path).writeAsBytesSync(img.encodeJpg(image));
+    expect(readFocal35mm(path), 13);
+  });
+
+  test('a photo without the focal tag, or not a JPEG, gives no focal', () {
+    final plain = '${dir.path}/plain.jpg';
+    File(plain).writeAsBytesSync(img.encodeJpg(img.Image(width: 8, height: 6)));
+    final png = '${dir.path}/plain.png';
+    File(png).writeAsBytesSync(img.encodePng(img.Image(width: 8, height: 6)));
+    final junk = '${dir.path}/junk.jpg';
+    File(junk).writeAsStringSync('not an image');
+    expect(readFocal35mm(plain), isNull);
+    expect(readFocal35mm(png), isNull);
+    expect(readFocal35mm(junk), isNull);
+  });
 }

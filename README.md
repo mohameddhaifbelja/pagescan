@@ -49,7 +49,10 @@ declares no `INTERNET` permission, and a test enforces that (see Permissions).
    found. Drag the corners yourself." shows. If you moved a handle while it
    searched, your changes stay and the message reads "Kept your changes."
    Pick the page size
-   (**Auto**, **A4**, **Letter** or **Custom**), then tap **Flatten page**; a
+   (**Auto**, **A4**, **Letter** or **Custom**). Auto works out the page's
+   proportions through the perspective using the lens named in the photo's
+   EXIF (its 35 mm equivalent focal length), on any phone, or a typical 24 mm
+   phone lens when the photo names none. Then tap **Flatten page**; a
    photo too large to flatten says so, and **Retake** goes back to the
    camera. Back from the editor asks first when it would drop a photo taken
    in Many pages, even the last one, or more than one photo; a One page shot
