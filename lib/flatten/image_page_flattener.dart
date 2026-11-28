@@ -40,7 +40,13 @@ final class ImagePageFlattener implements PageFlattener {
     return _queue.run(
       () => Isolate.run(() {
         final src = readRgb(sourcePath);
-        final size = outputSize(outline, pageSize, src.width, src.height);
+        final size = outputSize(
+          outline,
+          pageSize,
+          src.width,
+          src.height,
+          focal35mm: readFocal35mm(sourcePath),
+        );
         final map = PageMapping(outline, src.width, src.height);
         final flat = warpMesh(src, map, size.width, size.height);
         writeJpeg(flat, outputPath);
