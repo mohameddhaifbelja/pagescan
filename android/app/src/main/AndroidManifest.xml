@@ -4,7 +4,7 @@
     <!-- The camera plugin declares this for video; pagescan never records audio. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
     <application
-        android:label="pagescan"
+        android:label="Docscan"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

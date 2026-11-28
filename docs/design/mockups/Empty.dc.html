@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Empty library</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2459E0}a:hover{color:#1B46B8}
+.paper{background-color:#fff;background-image:repeating-linear-gradient(rgba(16,19,25,0.16) 0 2px,transparent 2px 12px);background-origin:content-box;background-clip:content-box,border-box}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F5F7; color: #101319; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 500; display: flex; flex-direction: column; overflow: hidden">
+
+  <div style="padding: 56px 24px 0">
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.5px">Your scans</h1>
+  </div>
+
+  <div style="flex-grow: 1; padding: 0 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px">
+    <div style="width: 200px; height: 200px; border-radius: 50%; background: rgba(36,89,224,0.06); position: relative">
+      <div class="paper" style="position: absolute; left: 56px; top: 36px; width: 88px; height: 120px; padding: 20px 12px; box-sizing: border-box; border-radius: 4px; transform: rotate(-6deg); box-shadow: 0 16px 32px rgba(36,89,224,0.24)"></div>
+      <svg aria-hidden="true" style="position: absolute; left: 32px; top: 16px" width="136" height="168" viewBox="0 0 136 168" fill="none" stroke="#2459E0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 28V12a8 8 0 0 1 8-8h16M108 4h16a8 8 0 0 1 8 8v16M132 140v16a8 8 0 0 1-8 8h-16M28 164H12a8 8 0 0 1-8-8v-16"/></svg>
+    </div>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+      <span style="font-size: 28px; font-weight: 700; letter-spacing: -0.5px">Scan your first page</span>
+      <span style="font-size: 16px; line-height: 24px; color: rgba(16,19,25,0.8); max-width: 296px">Point the camera at any paper. The edges are found for you, and the page comes out flat and ready to share.</span>
+    </div>
+    <div style="display: flex; gap: 8px">
+      <span style="height: 32px; padding: 0 12px; border-radius: 16px; background: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; box-shadow: 0 4px 16px rgba(36,89,224,0.06)">1 Shoot</span>
+      <span style="height: 32px; padding: 0 12px; border-radius: 16px; background: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; box-shadow: 0 4px 16px rgba(36,89,224,0.06)">2 Adjust</span>
+      <span style="height: 32px; padding: 0 12px; border-radius: 16px; background: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; box-shadow: 0 4px 16px rgba(36,89,224,0.06)">3 Share as PDF</span>
+    </div>
+  </div>
+
+  <div style="padding: 16px 24px 32px; display: flex; flex-direction: column; gap: 12px">
+    <a href="Camera.dc.html" style="height: 56px; border-radius: 16px; background: #2459E0; color: #fff; text-decoration: none; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.32), 0 12px 24px rgba(36,89,224,0.32)">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M8 12h8"/></svg>
+      Scan a page
+    </a>
+    <button style="height: 48px; border: 0; border-radius: 16px; background: transparent; color: #2459E0; font: inherit; font-size: 16px; font-weight: 700">Or import a photo from your gallery</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

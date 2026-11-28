@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Review and export</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2459E0}a:hover{color:#1B46B8}
+.paper{background-color:#fff;background-image:repeating-linear-gradient(rgba(16,19,25,0.16) 0 2px,transparent 2px 12px);background-origin:content-box;background-clip:content-box,border-box}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F4F5F7; color: #101319; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 500; display: flex; flex-direction: column; overflow: hidden">
+
+  <div style="padding: 56px 16px 24px; display: flex; align-items: center; gap: 12px">
+    <a href="Workspace.dc.html" aria-label="Back to document" style="width: 48px; height: 48px; border-radius: 16px; background: rgba(16,19,25,0.06); color: #101319; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </a>
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <span style="font-size: 16px; font-weight: 700">Looks good?</span>
+      <span style="font-size: 12px; color: rgba(16,19,25,0.64)">Swipe through all 5 pages before sending</span>
+    </div>
+  </div>
+
+  <div style="padding: 0 0 32px 24px; display: flex; gap: 16px; overflow: hidden">
+    <div style="flex-shrink: 0; width: 200px; height: 280px; border-radius: 16px; background: #fff; padding: 12px; box-sizing: border-box; box-shadow: 0 16px 32px rgba(36,89,224,0.16)"><div class="paper" style="width: 100%; height: 100%; padding: 24px 16px; box-sizing: border-box"></div></div>
+    <div style="flex-shrink: 0; width: 200px; height: 280px; border-radius: 16px; background: #fff; padding: 12px; box-sizing: border-box; box-shadow: 0 16px 32px rgba(36,89,224,0.16)"><div class="paper" style="width: 100%; height: 100%; padding: 24px 16px; box-sizing: border-box"></div></div>
+  </div>
+  <div style="display: flex; justify-content: center; align-items: center; gap: 8px">
+    <span style="width: 24px; height: 8px; border-radius: 4px; background: #2459E0"></span>
+    <span style="width: 8px; height: 8px; border-radius: 4px; background: rgba(16,19,25,0.16)"></span>
+    <span style="width: 8px; height: 8px; border-radius: 4px; background: rgba(16,19,25,0.16)"></span>
+    <span style="width: 8px; height: 8px; border-radius: 4px; background: rgba(16,19,25,0.16)"></span>
+    <span style="width: 8px; height: 8px; border-radius: 4px; background: rgba(16,19,25,0.16)"></span>
+  </div>
+
+  <div style="margin: 24px 16px 0; padding: 24px; border-radius: 24px; background: #fff; display: flex; flex-direction: column; gap: 24px; box-shadow: 0 4px 16px rgba(36,89,224,0.06)">
+    <label style="display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 12px; color: rgba(16,19,25,0.64)">File name</span>
+      <span style="display: flex; align-items: center; height: 48px; padding: 0 16px; border-radius: 12px; background: #F4F5F7">
+        <input type="text" value="Rent contract" aria-label="File name" style="flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 16px; font-weight: 700; color: #101319">
+        <span style="font-size: 16px; color: rgba(16,19,25,0.64)">.pdf</span>
+      </span>
+    </label>
+    <div style="display: flex; gap: 12px">
+      <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 12px; color: rgba(16,19,25,0.64)">Send as</span>
+        <div style="display: flex; padding: 4px; border-radius: 12px; background: #F4F5F7">
+          <button style="flex: 1 1 0; height: 40px; border: 0; border-radius: 8px; background: #101319; color: #fff; font: inherit; font-size: 14px; font-weight: 700">PDF</button>
+          <button style="flex: 1 1 0; height: 40px; border: 0; border-radius: 8px; background: transparent; color: #101319; font: inherit; font-size: 14px">Images</button>
+        </div>
+      </div>
+      <div style="flex: 1 1 0; display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 12px; color: rgba(16,19,25,0.64)">Page size</span>
+        <button style="height: 48px; padding: 0 16px; border: 0; border-radius: 12px; background: #F4F5F7; color: #101319; font: inherit; font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: space-between">
+          Auto
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top: auto; padding: 16px 16px 32px; display: flex; gap: 12px">
+    <button style="height: 56px; padding: 0 24px; border: 0; border-radius: 16px; background: rgba(36,89,224,0.06); box-shadow: inset 0 0 0 1px rgba(36,89,224,0.08); color: #2459E0; font: inherit; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>
+      Save
+    </button>
+    <a href="Done.dc.html" style="flex-grow: 1; height: 56px; border-radius: 16px; background: #2459E0; color: #fff; text-decoration: none; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.32), 0 12px 24px rgba(36,89,224,0.32)">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.5"/><circle cx="17" cy="6" r="2.5"/><circle cx="17" cy="18" r="2.5"/><path d="M8.2 10.8l6.6-3.6M8.2 13.2l6.6 3.6"/></svg>
+      Share PDF
+    </a>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

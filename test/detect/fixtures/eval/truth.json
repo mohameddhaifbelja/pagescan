@@ -1,0 +1,10 @@
+{
+  "tolerance": 0.02,
+  "photos": [
+    {"file": "page.jpg", "width": 300, "height": 400,
+     "corners": [[60, 60], [240, 80], [225, 340], [45, 320]]},
+    {"file": "blank.jpg", "width": 300, "height": 400, "corners": null},
+    {"file": "off_by_50px.jpg", "width": 300, "height": 400,
+     "corners": [[110, 60], [290, 80], [275, 340], [95, 320]]}
+  ]
+}

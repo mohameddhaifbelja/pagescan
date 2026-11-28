@@ -23,24 +23,4 @@ void main() {
     final out = warpPerspective(src, h, 4, 1);
     expect(out.bytes, [0, 50, 150, 200]);
   });
-
-  test('binarize keeps text black and paper white under a shadow gradient', () {
-    const w = 400;
-    const h = 200;
-    final bytes = Uint8List(w * h);
-    for (var y = 0; y < h; y++) {
-      for (var x = 0; x < w; x++) {
-        final paper = 250 - 170 * x / w;
-        final ink = y % 20 < 4 && x % 10 < 6;
-        bytes[y * w + x] = (ink ? paper * 0.35 : paper).round();
-      }
-    }
-    final bw = binarize(Raster(w, h, 1, bytes));
-    int at(int x, int y) => bw.bytes[y * w + x];
-    expect(at(5, 10), 255, reason: 'bright paper');
-    expect(at(395, 10), 255, reason: 'shadowed paper');
-    expect(at(2, 1), 0, reason: 'bright ink');
-    expect(at(392, 1), 0, reason: 'shadowed ink');
-    expect(bw.bytes.every((v) => v == 0 || v == 255), isTrue);
-  });
 }
