@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/banner.png" alt="Docscan: paper in, flat PDF out." width="720"></p>
+
 # Docscan
 
 Offline Android document scanner. It finds the page in a photo, lets you fix
@@ -7,6 +9,14 @@ phone, and exports them as a PDF or as images.
 It runs on Android only. Package id: `com.snapfold.docscan`. It has no accounts
 and no cloud, and the release build cannot reach the network: its manifest
 declares no `INTERNET` permission, and a test enforces that (see Permissions).
+
+## Screenshots
+
+| Library | Corners | Document |
+| :---: | :---: | :---: |
+| <img src="docs/images/01-library.png" alt="Library" width="240"> | <img src="docs/images/02-corners.png" alt="Corner editor" width="240"> | <img src="docs/images/03-document.png" alt="Document" width="240"> |
+| **Styles** | **Export** | **Done** |
+| <img src="docs/images/04-styles.png" alt="Page styles" width="240"> | <img src="docs/images/05-export.png" alt="Review and export" width="240"> | <img src="docs/images/06-done.png" alt="Done" width="240"> |
 
 ## Using the app
 
